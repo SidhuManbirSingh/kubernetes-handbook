@@ -1,0 +1,3162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kubernetes in the AI Era — 30-Day CKA Handbook & Visual Learning Atlas</title>
+  <style>
+/* ==========================================================================
+   Kubernetes in the AI Era — Print-First Textbook & Visual Atlas Stylesheet
+   ========================================================================== */
+
+:root {
+  --bg-page: #FFFFFF;
+  --bg-soft: #F8FAFC;
+  --bg-muted: #F1F5F9;
+  --text-main: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --border-light: #E2E8F0;
+  --border-mid: #CBD5E1;
+
+  /* 4 File-Connection Chains — Harmonized 3-Color System */
+  --traffic-fg: #1D4ED8;
+  --traffic-bg: #EFF6FF;
+  --traffic-bd: #93C5FD;
+
+  --config-fg: #334155;
+  --config-bg: #F1F5F9;
+  --config-bd: #CBD5E1;
+
+  --storage-fg: #C2410C;
+  --storage-bg: #FFF7ED;
+  --storage-bd: #FDBA74;
+
+  --identity-fg: #0F172A;
+  --identity-bg: #F8FAFC;
+  --identity-bd: #64748B;
+
+  --emerald-fg: #1D4ED8;
+  --emerald-bg: #EFF6FF;
+  --emerald-bd: #93C5FD;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 18mm 15mm 18mm 15mm;
+  @top-left {
+    content: "Kubernetes in the AI Era — 30-Day CKA Handbook";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+    border-bottom: 0.5pt solid #E2E8F0;
+    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+  }
+  @top-right {
+    content: "Online Order System Edition";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+    border-bottom: 0.5pt solid #E2E8F0;
+    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+  }
+  @bottom-left {
+    content: "Read • Trace • Audit • Debug • Pass CKA";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+    border-top: 0.5pt solid #E2E8F0;
+    padding-top: 4pt;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #334155;
+    border-top: 0.5pt solid #E2E8F0;
+    padding-top: 4pt;
+  }
+}
+
+@page :first {
+  margin: 0;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+@page atlas {
+  size: A4 portrait;
+  margin: 11mm 12mm 13mm 12mm;
+  @top-left {
+    content: "Part I — Master Visual Learning Atlas";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+  }
+  @top-right {
+    content: "Kubernetes in the AI Era";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+  }
+  @bottom-left {
+    content: "Visual Reference Chart";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #334155;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-size: 10pt;
+  line-height: 1.56;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ==========================================================================
+   Screen Layout (Sticky Sidebar TOC + Readable Centered Page)
+   ========================================================================== */
+@media screen {
+  body {
+    background: #F1F5F9;
+  }
+  .screen-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 280px;
+    height: 100vh;
+    overflow-y: auto;
+    background: #FFFFFF;
+    border-right: 1px solid var(--border-light);
+    padding: 18px 16px;
+    z-index: 50;
+    font-size: 9pt;
+  }
+  .screen-sidebar h3 {
+    margin: 0 0 10px 0;
+    font-size: 10pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+  .screen-sidebar .print-btn {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    margin-bottom: 14px;
+    background: #0F172A;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    font-size: 9pt;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .screen-sidebar .print-btn:hover {
+    background: #1E293B;
+  }
+  .screen-sidebar ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+  .screen-sidebar li {
+    margin: 4px 0;
+  }
+  .screen-sidebar a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    display: block;
+    padding: 3px 6px;
+    border-radius: 4px;
+  }
+  .screen-sidebar a:hover {
+    background: var(--bg-muted);
+    color: var(--traffic-fg);
+  }
+  .screen-sidebar .toc-sub {
+    padding-left: 12px;
+    font-size: 8.4pt;
+    color: var(--text-muted);
+  }
+  .book-shell {
+    margin-left: 300px;
+    max-width: 860px;
+    padding: 28px 36px 64px 36px;
+    background: #FFFFFF;
+    box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+    margin-top: 20px;
+    margin-bottom: 40px;
+    border-radius: 8px;
+  }
+}
+
+@media print {
+  .screen-sidebar {
+    display: none !important;
+  }
+  .book-shell {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    box-shadow: none;
+  }
+}
+
+/* ==========================================================================
+   Cover Page
+   ========================================================================== */
+.cover-page {
+  height: 297mm;
+  width: 100%;
+  padding: 26mm 22mm 22mm 22mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(160deg, #F8FAFC 0%, #FFFFFF 52%, #EFF6FF 100%);
+  border-left: 10px solid #1D4ED8;
+  break-after: page;
+}
+
+@media screen {
+  .cover-page {
+    height: auto;
+    min-height: 760px;
+    border-radius: 6px;
+    margin-bottom: 32px;
+    border: 1px solid var(--border-light);
+    border-left: 10px solid #1D4ED8;
+  }
+}
+
+.cover-kicker {
+  display: inline-block;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #1D4ED8;
+  background: #DBEAFE;
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+}
+
+.cover-title {
+  font-size: 32pt;
+  line-height: 1.12;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 14px 0;
+  letter-spacing: -0.02em;
+}
+
+.cover-subtitle {
+  font-size: 14pt;
+  line-height: 1.45;
+  font-weight: 400;
+  color: #334155;
+  margin: 0 0 24px 0;
+  max-width: 92%;
+}
+
+.cover-rule {
+  width: 84px;
+  height: 4px;
+  background: #1D4ED8;
+  border-radius: 2px;
+  margin: 0 0 24px 0;
+}
+
+.cover-pillars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.cover-pillar-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.cover-pillar-card strong {
+  display: block;
+  font-size: 9.5pt;
+  color: #0F172A;
+  margin-bottom: 3px;
+}
+
+.cover-pillar-card span {
+  font-size: 8.8pt;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.chain-legend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chain-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-size: 8.8pt;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.chain-pill.traffic { background: var(--traffic-bg); color: var(--traffic-fg); border-color: var(--traffic-bd); }
+.chain-pill.config  { background: var(--config-bg);  color: var(--config-fg);  border-color: var(--config-bd); }
+.chain-pill.storage { background: var(--storage-bg); color: var(--storage-fg); border-color: var(--storage-bd); }
+.chain-pill.identity{ background: var(--identity-bg);color: var(--identity-fg);border-color: var(--identity-bd); }
+
+.cover-footer {
+  border-top: 1px solid var(--border-mid);
+  padding-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 8.8pt;
+  color: #475569;
+}
+
+/* ==========================================================================
+   Table of Contents Page
+   ========================================================================== */
+.toc-page {
+  break-after: page;
+}
+
+.toc-title {
+  font-size: 20pt;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 6px 0;
+  border-bottom: 2px solid #0F172A;
+  padding-bottom: 6px;
+}
+
+.toc-intro {
+  font-size: 9.5pt;
+  color: var(--text-muted);
+  margin: 0 0 16px 0;
+}
+
+.toc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.toc-item {
+  display: flex;
+  align-items: baseline;
+  margin: 5px 0;
+  font-size: 9.6pt;
+}
+
+.toc-item.level-1 {
+  font-weight: 700;
+  color: #0F172A;
+  margin-top: 12px;
+  font-size: 10.2pt;
+}
+
+.toc-item.level-2 {
+  padding-left: 16px;
+  color: #334155;
+}
+
+.toc-item a {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  color: #1D4ED8;
+  text-decoration: none;
+}
+
+.toc-item.level-1 a {
+  color: #0F172A;
+}
+
+.toc-item a .toc-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: #93C5FD;
+}
+
+.toc-item.level-1 a .toc-label {
+  text-decoration-color: #64748B;
+}
+
+.toc-item a:hover .toc-label {
+  color: #1D4ED8;
+  text-decoration-color: #1D4ED8;
+}
+
+.toc-dots {
+  flex: 1;
+  border-bottom: 1px dotted #CBD5E1;
+  margin: 0 8px;
+}
+
+.toc-tag {
+  font-size: 8.2pt;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.atlas-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.atlas-toc-link {
+  font-size: 8pt;
+  font-weight: 600;
+  color: #1D4ED8;
+  text-decoration: none;
+  padding: 2px 7px;
+  border: 1px solid #93C5FD;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.back-to-toc {
+  text-align: right;
+  margin: 0 0 6px 0;
+  font-size: 8.4pt;
+}
+
+.back-to-toc a {
+  color: #1D4ED8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a {
+  color: #1D4ED8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ==========================================================================
+   Part I — Visual Learning Atlas (8 Full-Page Charts)
+   ========================================================================== */
+.atlas-page {
+  page: atlas;
+  break-before: page;
+  break-after: page;
+  break-inside: avoid;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.atlas-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #0F172A;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+
+.atlas-badge {
+  font-size: 8pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 3px 9px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.atlas-title {
+  font-size: 13pt;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+.atlas-svg-wrap {
+  width: 100%;
+  flex: 1;
+}
+
+.atlas-svg-wrap svg {
+  width: 100%;
+  height: auto;
+  max-height: 230mm;
+  display: block;
+}
+
+.atlas-takeaway {
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-left: 4px solid #1D4ED8;
+  border-radius: 4px;
+  font-size: 8.6pt;
+  line-height: 1.4;
+  color: #1E293B;
+}
+
+/* ==========================================================================
+   Chapters & Prose
+   ========================================================================== */
+.chapter-block {
+  break-before: page;
+}
+
+h1 {
+  font-size: 19pt;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 10px 0;
+  padding-bottom: 6px;
+  border-bottom: 2.5px solid #1D4ED8;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 13pt;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 20px 0 8px 0;
+  padding: 6px 10px;
+  background: #F8FAFC;
+  border-left: 4px solid #1D4ED8;
+  border-radius: 0 4px 4px 0;
+  break-after: avoid;
+}
+
+h3 {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #1E293B;
+  margin: 14px 0 6px 0;
+  break-after: avoid;
+}
+
+p {
+  margin: 0 0 9px 0;
+}
+
+ul, ol {
+  margin: 4px 0 10px 0;
+  padding-left: 20px;
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+blockquote {
+  margin: 10px 0;
+  padding: 9px 13px;
+  background: var(--traffic-bg);
+  border: 1px solid var(--traffic-bd);
+  border-left: 4px solid var(--traffic-fg);
+  border-radius: 5px;
+  color: #1E293B;
+  font-size: 9.5pt;
+  break-inside: avoid;
+}
+
+blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Callout classes usable inside Markdown via HTML blocks if needed */
+.callout-audit {
+  background: #FFF7ED;
+  border: 1px solid #FDBA74;
+  border-left: 4px solid #EA580C;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  break-inside: avoid;
+}
+
+.callout-solution {
+  background: var(--emerald-bg);
+  border: 1px solid var(--emerald-bd);
+  border-left: 4px solid var(--emerald-fg);
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  break-inside: avoid;
+}
+
+.inline-svg-diagram {
+  margin: 14px 0;
+  padding: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-mid);
+  border-radius: 6px;
+  break-inside: avoid;
+}
+
+.inline-svg-diagram svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ==========================================================================
+   Tables
+   ========================================================================== */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px 0;
+  font-size: 8.8pt;
+  line-height: 1.42;
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  break-inside: avoid;
+}
+
+th {
+  background: #0F172A;
+  color: #FFFFFF;
+  font-weight: 600;
+  text-align: left;
+  padding: 7px 8px;
+  border: 1px solid #0F172A;
+}
+
+td {
+  padding: 6px 8px;
+  border: 1px solid var(--border-mid);
+  vertical-align: top;
+}
+
+tbody tr:nth-child(even) {
+  background: #F8FAFC;
+}
+
+/* ==========================================================================
+   Code Blocks & GitHub-Light Syntax Highlighting
+   ========================================================================== */
+code {
+  font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+  font-size: 8.7pt;
+  background: #F1F5F9;
+  color: #0F172A;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+pre {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-left: 3.5px solid #334155;
+  border-radius: 6px;
+  padding: 9px 11px;
+  margin: 8px 0 12px 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.42;
+  break-inside: avoid-page;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 8.2pt;
+  color: #0F172A;
+}
+
+/* Highlight.js GitHub Light Theme (Offline Self-Contained) */
+.hljs-comment,
+.hljs-quote { color: #6A737D; font-style: italic; }
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst { color: #D73A49; font-weight: 600; }
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag .hljs-attr { color: #005CC5; }
+.hljs-string,
+.hljs-doctag { color: #032F62; }
+.hljs-title,
+.hljs-section,
+.hljs-selector-id { color: #6F42C1; font-weight: 600; }
+.hljs-type,
+.hljs-class .hljs-title { color: #458; font-weight: 600; }
+.hljs-tag,
+.hljs-name,
+.hljs-attribute,
+.hljs-attr { color: #22863A; font-weight: 600; }
+.hljs-built_in,
+.hljs-builtin-name { color: #005CC5; }
+.hljs-meta { color: #735C0F; font-weight: 600; }
+
+  </style>
+  <link rel="stylesheet" href="./assets/web-addons.css" />
+</head>
+<body>
+  <aside class="screen-sidebar">
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    <a class="sidebar-pdf-link" href="./Kubernetes-in-the-AI-Era-Preview.pdf" target="_blank" rel="noopener">Download PDF Version</a>
+    <h3>Handbook Contents</h3>
+    <ul>
+<li><a href="#atlas-chart-01">Part I: Master Visual Learning Atlas (8 Full-Page Charts)</a></li>
+<li class="toc-sub"><a href="#atlas-chart-01">Chart 1: Master 30-Day CKA Learning Roadmap &amp; Exam Weights</a></li>
+<li class="toc-sub"><a href="#atlas-chart-02">Chart 2: Cluster Architecture Internals &amp; Reconciliation Loop</a></li>
+<li class="toc-sub"><a href="#atlas-chart-03">Chart 3: The "Online Order System" (namespace: order-system) Blueprint</a></li>
+<li class="toc-sub"><a href="#atlas-chart-04">Chart 4: The 4 File-Connection Chains Visual Wiring Map</a></li>
+<li class="toc-sub"><a href="#atlas-chart-05">Chart 5: Workloads, Pod Lifecycle, Probes, QoS &amp; Scheduling</a></li>
+<li class="toc-sub"><a href="#atlas-chart-06">Chart 6: Networking, Service Discovery &amp; Zero-Trust Packet Flow</a></li>
+<li class="toc-sub"><a href="#atlas-chart-07">Chart 7: Storage, Hardening, Packaging &amp; Cluster Lifecycle</a></li>
+<li class="toc-sub"><a href="#atlas-chart-08">Chart 8: CKA Master Troubleshooting Tree &amp; Exam Speed Card</a></li>
+<li><a href="#chapter-00-glossary-tracker">Part II: Foundations &amp; 30-Day Handbook</a></li>
+<li><a href="#chapter-00-glossary-tracker-chapter-0-welcome-master-glossary-30-day-tracker">Chapter 0: Welcome, Master Glossary &amp; 30-Day Tracker</a></li>
+<li class="toc-sub"><a href="#chapter-00-glossary-tracker-how-to-use-this-handbook-in-the-ai-era">How to Use This Handbook in the AI Era</a></li>
+<li class="toc-sub"><a href="#chapter-00-glossary-tracker-the-master-plain-english-keyword-glossary-top-25-terms">The Master Plain-English Keyword Glossary (Top 25 Terms)</a></li>
+<li class="toc-sub"><a href="#chapter-00-glossary-tracker-30-day-cka-progress-tracker">30-Day CKA Progress Tracker</a></li>
+<li><a href="#day-01-cluster-architecture-day-1-cluster-architecture-control-plane-worker-nodes-the-reconciliation-loop">Day 1: Cluster Architecture — Control Plane, Worker Nodes &amp; The Reconciliation Loop</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-a-before-you-read-plain-english-keywords">Section A: Before You Read — Plain-English Keywords</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-b-the-big-picture-everyday-analogy">Section B: The Big Picture &amp; Everyday Analogy</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-c-deep-dive-textbook-walkthrough">Section C: Deep-Dive Textbook Walkthrough</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-d-multi-file-code-walkthrough-connection-map">Section D: Multi-File Code Walkthrough &amp; Connection Map</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-e-review-the-ai-s-code-audit-challenge">Section E: "Review the AI's Code" Audit Challenge</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-f-cka-exam-speed-inspection-toolkit">Section F: CKA Exam Speed &amp; Inspection Toolkit</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-section-g-end-of-day-cka-practice-exam-questions-2-tasks">Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)</a></li>
+<li class="toc-sub"><a href="#day-01-cluster-architecture-solution-verification">Solution &amp; Verification</a></li>
+</ul>
+  </aside>
+
+  <main class="book-shell">
+    <!-- COVER PAGE -->
+    <section class="cover-page" id="cover">
+      <div>
+        <div class="cover-kicker">CNCF CKA Exam &bull; AI-Era Engineering Handbook</div>
+        <h1 class="cover-title" style="border:none; padding:0; font-size:32pt;">Kubernetes in the AI Era</h1>
+        <p class="cover-subtitle">A 30-Day Handbook to Reading, Tracing, Debugging, and Passing the CKA Exam</p>
+        <div class="cover-rule"></div>
+
+        <div class="cover-pillars">
+          <div class="cover-pillar-card">
+            <strong>70% Read, Trace, Audit &amp; Debug</strong>
+            <span>Learn to read multi-file YAML, trace hidden connections, catch AI-generated bugs, and debug live clusters.</span>
+          </div>
+          <div class="cover-pillar-card">
+            <strong>30% Fast CKA Imperative CLI</strong>
+            <span>Master rapid <code>kubectl</code> creation, patching, dry-runs, and exam-speed inspection commands.</span>
+          </div>
+          <div class="cover-pillar-card">
+            <strong>8-Chart Visual Learning Atlas</strong>
+            <span>Full-page technical vector diagrams covering architecture, networking, storage, security, and troubleshooting.</span>
+          </div>
+          <div class="cover-pillar-card">
+            <strong>Online Order System Project</strong>
+            <span>One continuous microservices app (<code>order-system</code>) tying every concept to real production traffic.</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <strong style="font-size:9.2pt; color:#0F172A; text-transform:uppercase; letter-spacing:0.05em;">The 4 File-Connection Chains Color Key</strong>
+          <div class="chain-legend-grid">
+            <div class="chain-pill traffic">[1] Traffic Chain: Gateway &rarr; Service &rarr; Pod &rarr; EndpointSlices</div>
+            <div class="chain-pill config">[2] Config/Secret Chain: Deployment &rarr; ConfigMap / Secret</div>
+            <div class="chain-pill storage">[3] Storage Chain: Container &rarr; Volume &rarr; PVC &rarr; SC &rarr; PV</div>
+            <div class="chain-pill identity">[4] Identity Chain: Pod &rarr; ServiceAccount &rarr; Binding &rarr; Role</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        <div>
+          <strong>Milestone 1 Preview Edition</strong><br />
+          Includes: 8-Chart Visual Learning Atlas + Chapter 0 + Day 1 + Labs
+        </div>
+        <div style="text-align:right;">
+          CKA Weights: Troubleshooting 30% &bull; Architecture 25%<br />
+          Networking 20% &bull; Workloads 15% &bull; Storage 10%
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLE OF CONTENTS -->
+    <section class="toc-page" id="toc">
+      <h1 class="toc-title">Table of Contents</h1>
+      <p class="toc-intro">Click any chart, chapter, or section to jump directly to it. Every chapter follows the 7-part learning framework.</p>
+      <ul class="toc-list">
+<li class="toc-item level-1"><a class="toc-link" href="#atlas-chart-01"><span class="toc-label">Part I: Master Visual Learning Atlas (8 Full-Page Charts)</span><span class="toc-dots"></span><span class="toc-tag">Part I</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-01"><span class="toc-label">Chart 1: Master 30-Day CKA Learning Roadmap &amp; Exam Weights</span><span class="toc-dots"></span><span class="toc-tag">Atlas 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-02"><span class="toc-label">Chart 2: Cluster Architecture Internals &amp; Reconciliation Loop</span><span class="toc-dots"></span><span class="toc-tag">Atlas 2</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-03"><span class="toc-label">Chart 3: The "Online Order System" (namespace: order-system) Blueprint</span><span class="toc-dots"></span><span class="toc-tag">Atlas 3</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-04"><span class="toc-label">Chart 4: The 4 File-Connection Chains Visual Wiring Map</span><span class="toc-dots"></span><span class="toc-tag">Atlas 4</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-05"><span class="toc-label">Chart 5: Workloads, Pod Lifecycle, Probes, QoS &amp; Scheduling</span><span class="toc-dots"></span><span class="toc-tag">Atlas 5</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-06"><span class="toc-label">Chart 6: Networking, Service Discovery &amp; Zero-Trust Packet Flow</span><span class="toc-dots"></span><span class="toc-tag">Atlas 6</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-07"><span class="toc-label">Chart 7: Storage, Hardening, Packaging &amp; Cluster Lifecycle</span><span class="toc-dots"></span><span class="toc-tag">Atlas 7</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#atlas-chart-08"><span class="toc-label">Chart 8: CKA Master Troubleshooting Tree &amp; Exam Speed Card</span><span class="toc-dots"></span><span class="toc-tag">Atlas 8</span></a></li>
+<li class="toc-item level-1"><a class="toc-link" href="#chapter-00-glossary-tracker"><span class="toc-label">Part II: Foundations &amp; 30-Day Handbook</span><span class="toc-dots"></span><span class="toc-tag">Part II</span></a></li>
+<li class="toc-item level-1"><a class="toc-link" href="#chapter-00-glossary-tracker-chapter-0-welcome-master-glossary-30-day-tracker"><span class="toc-label">Chapter 0: Welcome, Master Glossary &amp; 30-Day Tracker</span><span class="toc-dots"></span><span class="toc-tag">Ch. 0</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#chapter-00-glossary-tracker-how-to-use-this-handbook-in-the-ai-era"><span class="toc-label">How to Use This Handbook in the AI Era</span><span class="toc-dots"></span><span class="toc-tag">Ch. 0</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#chapter-00-glossary-tracker-the-master-plain-english-keyword-glossary-top-25-terms"><span class="toc-label">The Master Plain-English Keyword Glossary (Top 25 Terms)</span><span class="toc-dots"></span><span class="toc-tag">Ch. 0</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#chapter-00-glossary-tracker-30-day-cka-progress-tracker"><span class="toc-label">30-Day CKA Progress Tracker</span><span class="toc-dots"></span><span class="toc-tag">Ch. 0</span></a></li>
+<li class="toc-item level-1"><a class="toc-link" href="#day-01-cluster-architecture-day-1-cluster-architecture-control-plane-worker-nodes-the-reconciliation-loop"><span class="toc-label">Day 1: Cluster Architecture — Control Plane, Worker Nodes &amp; The Reconciliation Loop</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-a-before-you-read-plain-english-keywords"><span class="toc-label">Section A: Before You Read — Plain-English Keywords</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-b-the-big-picture-everyday-analogy"><span class="toc-label">Section B: The Big Picture &amp; Everyday Analogy</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-c-deep-dive-textbook-walkthrough"><span class="toc-label">Section C: Deep-Dive Textbook Walkthrough</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-d-multi-file-code-walkthrough-connection-map"><span class="toc-label">Section D: Multi-File Code Walkthrough &amp; Connection Map</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-e-review-the-ai-s-code-audit-challenge"><span class="toc-label">Section E: "Review the AI's Code" Audit Challenge</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-f-cka-exam-speed-inspection-toolkit"><span class="toc-label">Section F: CKA Exam Speed &amp; Inspection Toolkit</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-section-g-end-of-day-cka-practice-exam-questions-2-tasks"><span class="toc-label">Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+<li class="toc-item level-2"><a class="toc-link" href="#day-01-cluster-architecture-solution-verification"><span class="toc-label">Solution &amp; Verification</span><span class="toc-dots"></span><span class="toc-tag">Day 1</span></a></li>
+</ul>
+    </section>
+
+    <!-- PART I: VISUAL LEARNING ATLAS -->
+    <section id="part-atlas">
+      <div class="atlas-page" id="atlas-chart-01">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 1: Master 30-Day CKA Learning Roadmap &amp; Exam Weights</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 1 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- Section 1: CKA Exam Weights Bar (3-Color Tonal Palette) -->
+  <rect x="12" y="10" width="696" height="128" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="26" y="32" font-size="13" font-weight="800" fill="#0F172A">1. CNCF CKA EXAM WEIGHTS — WHERE YOUR STUDY TIME GOES</text>
+  <text x="26" y="48" font-size="10" fill="#475569">Troubleshooting + Architecture + Networking = 75% of your exam score</text>
+
+  <!-- Stacked proportional bar (total width = 668px from x=26 to x=694) -->
+  <rect x="26"  y="58" width="200" height="32" rx="4" fill="#C2410C"/>
+  <text x="126" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Troubleshooting 30%</text>
+
+  <rect x="228" y="58" width="165" height="32" rx="4" fill="#0F172A"/>
+  <text x="310" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Architecture 25%</text>
+
+  <rect x="395" y="58" width="132" height="32" rx="4" fill="#1D4ED8"/>
+  <text x="461" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Networking 20%</text>
+
+  <rect x="529" y="58" width="98"  height="32" rx="4" fill="#475569"/>
+  <text x="578" y="78" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Workloads 15%</text>
+
+  <rect x="629" y="58" width="65"  height="32" rx="4" fill="#60A5FA"/>
+  <text x="661" y="78" text-anchor="middle" font-size="10" font-weight="700" fill="#0F172A">Stor 10%</text>
+
+  <!-- Legend pills under bar -->
+  <circle cx="34"  cy="112" r="5" fill="#C2410C"/><text x="44"  y="116" font-size="9.5" fill="#334155">Debug Nodes, Pods, DNS, NetPol</text>
+  <circle cx="220" cy="112" r="5" fill="#0F172A"/><text x="230" y="116" font-size="9.5" fill="#334155">RBAC, kubeadm, etcd, Helm/CRDs</text>
+  <circle cx="425" cy="112" r="5" fill="#1D4ED8"/><text x="435" y="116" font-size="9.5" fill="#334155">Services, Gateway API, CoreDNS</text>
+  <circle cx="600" cy="112" r="5" fill="#60A5FA"/><text x="610" y="116" font-size="9.5" fill="#334155">PV/PVC/SC</text>
+
+  <!-- Section 2: 4-Week 30-Day Curriculum Grid -->
+  <text x="14" y="160" font-size="13" font-weight="800" fill="#0F172A">2. THE 30-DAY MASTER SYLLABUS (WEEK 1 TO WEEK 4)</text>
+
+  <!-- WEEK 1 (Ocean Blue) -->
+  <rect x="12" y="170" width="342" height="295" rx="8" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.2"/>
+  <rect x="12" y="170" width="342" height="28" rx="8" fill="#1D4ED8"/>
+  <text x="24" y="189" font-size="11.5" font-weight="700" fill="#FFFFFF">WEEK 1: Foundations, File Wiring &amp; Workloads</text>
+
+  <g font-size="10" fill="#0F172A">
+    <rect x="22" y="208" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <circle cx="34" cy="224" r="4.5" fill="#0F172A"/>
+    <text x="45" y="221" font-weight="700">Day 1: Cluster Architecture</text>
+    <text x="45" y="234" font-size="9" fill="#475569">Control Plane, Worker Nodes, CRI/CNI/CSI, Reconcile Loop</text>
+
+    <rect x="22" y="244" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <circle cx="34" cy="260" r="4.5" fill="#1D4ED8"/>
+    <text x="45" y="257" font-weight="700">Day 2: Reading YAML &amp; 4 Connection Chains</text>
+    <text x="45" y="270" font-size="9" fill="#475569">Traffic, Config/Secret, Storage, Identity field tracing</text>
+
+    <rect x="22" y="280" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <circle cx="34" cy="296" r="4.5" fill="#475569"/>
+    <text x="45" y="293" font-weight="700">Day 3: Pods, Multi-Container &amp; Lifecycle</text>
+    <text x="45" y="306" font-size="9" fill="#475569">Init Containers, Sidecars, preStop, SIGTERM</text>
+
+    <rect x="22" y="316" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <circle cx="34" cy="332" r="4.5" fill="#475569"/>
+    <text x="45" y="329" font-weight="700">Day 4: Deployments, Rollbacks &amp; Probes</text>
+    <text x="45" y="342" font-size="9" fill="#475569">ReplicaSets, Startup/Readiness/Liveness probes</text>
+
+    <rect x="22" y="352" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <circle cx="34" cy="368" r="4.5" fill="#C2410C"/>
+    <text x="45" y="365" font-weight="700">Day 5: StatefulSets, DaemonSets, Jobs/Cron</text>
+    <text x="45" y="378" font-size="9" fill="#475569">Building Customer DB (D1) &amp; Inventory DB (D2)</text>
+
+    <rect x="22" y="388" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <circle cx="34" cy="404" r="4.5" fill="#0F172A"/>
+    <text x="45" y="401" font-weight="700">Day 6: ConfigMaps, Secrets &amp; Leak Safety</text>
+    <text x="45" y="414" font-size="9" fill="#475569">envFrom, volume mounts, protecting CyberCheck API keys</text>
+
+    <rect x="22" y="424" width="322" height="32" rx="4" fill="#DBEAFE" stroke="#3B82F6"/>
+    <text x="32" y="438" font-weight="700" fill="#1E40AF">Day 7: Week 1 Capstone Lab</text>
+    <text x="32" y="450" font-size="9" fill="#1E3A8A">Wire the core Online Order System in order-system ns</text>
+  </g>
+
+  <!-- WEEK 2 (Navy / Slate) -->
+  <rect x="366" y="170" width="342" height="295" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <rect x="366" y="170" width="342" height="28" rx="8" fill="#0F172A"/>
+  <text x="378" y="189" font-size="11.5" font-weight="700" fill="#FFFFFF">WEEK 2: Storage, Scheduling &amp; Networking</text>
+
+  <g font-size="10" fill="#0F172A">
+    <rect x="376" y="208" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="224" r="4.5" fill="#C2410C"/>
+    <text x="399" y="221" font-weight="700">Day 8: Storage Chains (PV, PVC, StorageClass)</text>
+    <text x="399" y="234" font-size="9" fill="#475569">RWO/RWX, Retain vs Delete, WaitForFirstConsumer</text>
+
+    <rect x="376" y="244" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="260" r="4.5" fill="#475569"/>
+    <text x="399" y="257" font-weight="700">Day 9: Resources, QoS, OOMKilled &amp; PDB</text>
+    <text x="399" y="270" font-size="9" fill="#475569">Requests/Limits, Exit 137, ResourceQuota, LimitRange</text>
+
+    <rect x="376" y="280" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="296" r="4.5" fill="#475569"/>
+    <text x="399" y="293" font-weight="700">Day 10: Pod Scheduling &amp; HPA</text>
+    <text x="399" y="306" font-size="9" fill="#475569">nodeSelector, Affinity, Taints/Tolerations, Static Pods</text>
+
+    <rect x="376" y="316" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="332" r="4.5" fill="#1D4ED8"/>
+    <text x="399" y="329" font-weight="700">Day 11: Service Discovery &amp; CoreDNS</text>
+    <text x="399" y="342" font-size="9" fill="#475569">ClusterIP, NodePort, LoadBalancer, Headless, Endpoints</text>
+
+    <rect x="376" y="352" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="368" r="4.5" fill="#1D4ED8"/>
+    <text x="399" y="365" font-weight="700">Day 12: North-South Traffic (Ingress &amp; Gateway)</text>
+    <text x="399" y="378" font-size="9" fill="#475569">TLS/cert-manager, GatewayClass -&gt; Gateway -&gt; HTTPRoute</text>
+
+    <rect x="376" y="388" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="404" r="4.5" fill="#C2410C"/>
+    <text x="399" y="401" font-weight="700">Day 13: Zero-Trust NetworkPolicies</text>
+    <text x="399" y="414" font-size="9" fill="#475569">Default-Deny, AND vs OR YAML trap, Egress lock</text>
+
+    <rect x="376" y="424" width="322" height="32" rx="4" fill="#E2E8F0" stroke="#64748B"/>
+    <text x="386" y="438" font-weight="700" fill="#0F172A">Day 14: Week 2 Networking &amp; Storage Lab</text>
+    <text x="386" y="450" font-size="9" fill="#334155">Troubleshoot broken PVCs, DNS, and NetPols</text>
+  </g>
+
+  <!-- WEEK 3 (Warm Rust) -->
+  <rect x="12" y="478" width="342" height="295" rx="8" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.2"/>
+  <rect x="12" y="478" width="342" height="28" rx="8" fill="#C2410C"/>
+  <text x="24" y="497" font-size="11.5" font-weight="700" fill="#FFFFFF">WEEK 3: Security, Packaging &amp; Cluster Admin</text>
+
+  <g font-size="10" fill="#0F172A">
+    <rect x="22" y="516" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#FED7AA"/>
+    <circle cx="34" cy="532" r="4.5" fill="#C2410C"/>
+    <text x="45" y="529" font-weight="700">Day 15: RBAC Identity Chain</text>
+    <text x="45" y="542" font-size="9" fill="#475569">ServiceAccounts, Roles, Bindings, kubectl auth can-i</text>
+
+    <rect x="22" y="552" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#FED7AA"/>
+    <circle cx="34" cy="568" r="4.5" fill="#C2410C"/>
+    <text x="45" y="565" font-weight="700">Day 16: Container Hardening &amp; PSS</text>
+    <text x="45" y="578" font-size="9" fill="#475569">securityContext, non-root, Pod Security Standards</text>
+
+    <rect x="22" y="588" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#FED7AA"/>
+    <circle cx="34" cy="604" r="4.5" fill="#0F172A"/>
+    <text x="45" y="601" font-weight="700">Day 17: Helm &amp; Kustomize Auditing</text>
+    <text x="45" y="614" font-size="9" fill="#475569">Templates vs auditing final rendered YAML output</text>
+
+    <rect x="22" y="624" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#FED7AA"/>
+    <circle cx="34" cy="640" r="4.5" fill="#0F172A"/>
+    <text x="45" y="637" font-weight="700">Day 18: CRDs, Operators &amp; GitOps</text>
+    <text x="45" y="650" font-size="9" fill="#475569">Reading custom API objects in real production repos</text>
+
+    <rect x="22" y="660" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#FED7AA"/>
+    <circle cx="34" cy="676" r="4.5" fill="#0F172A"/>
+    <text x="45" y="673" font-weight="700">Day 19: Cluster Lifecycle with kubeadm</text>
+    <text x="45" y="686" font-size="9" fill="#475569">Bootstrapping, minor version upgrades, cordon &amp; drain</text>
+
+    <rect x="22" y="696" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#FED7AA"/>
+    <circle cx="34" cy="712" r="4.5" fill="#C2410C"/>
+    <text x="45" y="709" font-weight="700">Day 20: etcd Internals &amp; Disaster Recovery</text>
+    <text x="45" y="722" font-size="9" fill="#475569">Snapshot backups, restore flags, TLS cert paths</text>
+
+    <rect x="22" y="732" width="322" height="32" rx="4" fill="#FFEDD5" stroke="#EA580C"/>
+    <text x="32" y="746" font-weight="700" fill="#9A3412">Day 21: Week 3 Security &amp; Admin Lab</text>
+    <text x="32" y="758" font-size="9" fill="#7C2D12">Harden order-system + practice RBAC &amp; etcd recovery</text>
+  </g>
+
+  <!-- WEEK 4 (Slate) -->
+  <rect x="366" y="478" width="342" height="295" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <rect x="366" y="478" width="342" height="28" rx="8" fill="#334155"/>
+  <text x="378" y="497" font-size="11.5" font-weight="700" fill="#FFFFFF">WEEK 4: Troubleshooting &amp; CKA Exam Mastery</text>
+
+  <g font-size="10" fill="#0F172A">
+    <rect x="376" y="516" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="530" r="4.5" fill="#C2410C"/>
+    <text x="399" y="534" font-weight="700">Day 22: Workload Troubleshooting Playbook</text>
+
+    <rect x="376" y="548" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="562" r="4.5" fill="#1D4ED8"/>
+    <text x="399" y="566" font-weight="700">Day 23: Networking Troubleshooting Playbook</text>
+
+    <rect x="376" y="580" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="594" r="4.5" fill="#C2410C"/>
+    <text x="399" y="598" font-weight="700">Day 24: Control Plane &amp; Node Troubleshooting</text>
+
+    <rect x="376" y="612" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="626" r="4.5" fill="#0F172A"/>
+    <text x="399" y="630" font-weight="700">Day 25: Observability (Metrics, Events, Logs)</text>
+
+    <rect x="376" y="644" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="388" cy="658" r="4.5" fill="#1D4ED8"/>
+    <text x="399" y="662" font-weight="700">Day 26: CKA Exam Speed &amp; CLI Strategy</text>
+
+    <rect x="376" y="676" width="322" height="28" rx="4" fill="#EFF6FF" stroke="#3B82F6"/>
+    <text x="386" y="694" font-weight="700" fill="#1E40AF">Day 27: Full Mock Exam #1 (17 Scenarios)</text>
+
+    <rect x="376" y="708" width="322" height="26" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="386" y="725" font-weight="700">Day 28: AI-Generated PR Audit Marathon</text>
+
+    <rect x="376" y="738" width="322" height="28" rx="4" fill="#FFF7ED" stroke="#C2410C"/>
+    <text x="386" y="756" font-weight="700" fill="#9A3412">Day 29-30: Hard Mock #2 + Exam Cheatsheet</text>
+  </g>
+
+  <!-- Section 3: AI-Era Study Formula -->
+  <rect x="12" y="786" width="696" height="102" rx="8" fill="#0F172A"/>
+  <text x="28" y="810" font-size="12" font-weight="800" fill="#FFFFFF">3. THE AI-ERA STUDY METHOD (WHY THIS BOOK WORKS)</text>
+  <rect x="28" y="822" width="460" height="24" rx="4" fill="#1D4ED8"/>
+  <text x="258" y="838" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">70% Reading Multi-File YAML + Tracing Chains + Auditing AI Bugs + Debugging</text>
+  <rect x="492" y="822" width="200" height="24" rx="4" fill="#C2410C"/>
+  <text x="592" y="838" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">30% Fast Imperative CLI</text>
+  <text x="28" y="868" font-size="10" fill="#CBD5E1">Every chapter uses the Online Order System (namespace: order-system) + 7 mandatory sections:</text>
+  <text x="28" y="881" font-size="9.5" fill="#94A3B8">A: Keywords  |  B: Analogy  |  C: Internals  |  D: Multi-File Map  |  E: AI Audit  |  F: CKA Toolkit  |  G: 2 Practice Tasks</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Troubleshooting (30%), Cluster Architecture (25%), and Services &amp; Networking (20%) make up <strong>75% of the CKA exam</strong>. Every chapter trains you to read, trace, audit, and debug first—and type fast second.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-02">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 2: Cluster Architecture Internals &amp; Reconciliation Loop</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 2 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="arr-dark" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arr-blue" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-rust" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#C2410C"/>
+    </marker>
+  </defs>
+
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- Top: User / kubectl -->
+  <rect x="200" y="12" width="320" height="44" rx="8" fill="#0F172A"/>
+  <text x="360" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">Engineer / CI / GitOps (kubectl apply -f)</text>
+  <text x="360" y="47" text-anchor="middle" font-size="9.5" fill="#93C5FD">Sends HTTPS REST JSON to Control Plane (:6443)</text>
+
+  <line x1="360" y1="56" x2="360" y2="86" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#arr-blue)"/>
+
+  <!-- CONTROL PLANE BOX -->
+  <rect x="14" y="90" width="692" height="314" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+  <rect x="14" y="90" width="692" height="28" rx="10" fill="#1D4ED8"/>
+  <text x="28" y="109" font-size="12" font-weight="800" fill="#FFFFFF">CONTROL PLANE (The Brain — Decides &amp; Records Desired State)</text>
+
+  <!-- kube-apiserver (center hub) -->
+  <rect x="220" y="132" width="280" height="74" rx="8" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2"/>
+  <text x="360" y="153" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1D4ED8">kube-apiserver (:6443)</text>
+  <text x="360" y="169" text-anchor="middle" font-size="9.5" fill="#334155">1. AuthN (Certs/Tokens) &rarr; 2. AuthZ (RBAC)</text>
+  <text x="360" y="183" text-anchor="middle" font-size="9.5" fill="#334155">3. Admission Control (Mutate/Validate)</text>
+  <text x="360" y="197" text-anchor="middle" font-size="9" font-weight="700" fill="#C2410C">ONLY component allowed to talk to etcd!</text>
+
+  <!-- etcd -->
+  <rect x="530" y="132" width="160" height="74" rx="8" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.6"/>
+  <text x="610" y="154" text-anchor="middle" font-size="12" font-weight="800" fill="#C2410C">etcd (:2379/:2380)</text>
+  <text x="610" y="170" text-anchor="middle" font-size="9.5" fill="#334155">Distributed Raft KV Store</text>
+  <text x="610" y="184" text-anchor="middle" font-size="9.5" fill="#334155">Cluster Source of Truth</text>
+  <text x="610" y="198" text-anchor="middle" font-size="9" fill="#9A3412">Snapshots = Disaster Recovery</text>
+
+  <line x1="500" y1="169" x2="526" y2="169" stroke="#C2410C" stroke-width="2" marker-end="url(#arr-rust)"/>
+
+  <!-- Clean orthogonal right-angle arrows from controllers up into kube-apiserver -->
+  <path d="M 132 234 L 132 220 L 295 220 L 295 210" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+  <line x1="360" y1="234" x2="360" y2="210" stroke="#334155" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+  <path d="M 595 234 L 595 220 L 425 220 L 425 210" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+
+  <!-- kube-scheduler -->
+  <rect x="30" y="234" width="205" height="96" rx="8" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="132" y="254" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1D4ED8">kube-scheduler</text>
+  <text x="132" y="270" text-anchor="middle" font-size="9.5" fill="#334155">Watches Pods with no nodeName</text>
+  <text x="132" y="285" text-anchor="middle" font-size="9.5" fill="#334155">1. Filter (CPU/RAM/Taints)</text>
+  <text x="132" y="299" text-anchor="middle" font-size="9.5" fill="#334155">2. Score (Best fit spread)</text>
+  <text x="132" y="315" text-anchor="middle" font-size="9.2" font-weight="700" fill="#0F172A">3. Bind spec.nodeName</text>
+
+  <!-- kube-controller-manager -->
+  <rect x="255" y="234" width="225" height="96" rx="8" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.5"/>
+  <text x="367" y="254" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0F172A">kube-controller-manager</text>
+  <text x="367" y="270" text-anchor="middle" font-size="9.5" fill="#334155">Runs continuous watch loops:</text>
+  <text x="367" y="285" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Deployment &rarr; ReplicaSet &rarr; Pod</text>
+  <text x="367" y="299" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Node health &amp; EndpointSlices</text>
+  <text x="367" y="315" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1D4ED8">&bull; ServiceAccount &amp; Job loops</text>
+
+  <!-- cloud-controller-manager -->
+  <rect x="500" y="234" width="190" height="96" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
+  <text x="595" y="254" text-anchor="middle" font-size="11" font-weight="800" fill="#334155">cloud-controller-mgr</text>
+  <text x="595" y="271" text-anchor="middle" font-size="9.5" fill="#475569">Optional (AWS/GCP/Azure)</text>
+  <text x="595" y="286" text-anchor="middle" font-size="9.5" fill="#475569">&bull; Cloud LoadBalancers</text>
+  <text x="595" y="300" text-anchor="middle" font-size="9.5" fill="#475569">&bull; Node routes &amp; zones</text>
+  <text x="595" y="315" text-anchor="middle" font-size="9" fill="#64748B">Absent on bare-metal labs</text>
+
+  <rect x="30" y="342" width="660" height="48" rx="6" fill="#DBEAFE" stroke="#93C5FD"/>
+  <text x="360" y="362" text-anchor="middle" font-size="10" font-weight="700" fill="#1E3A8A">Static Pod Rule (Crucial for CKA!):</text>
+  <text x="360" y="378" text-anchor="middle" font-size="9.5" fill="#1E40AF">kubeadm runs apiserver, etcd, scheduler &amp; controller-mgr as Static Pods from /etc/kubernetes/manifests/*.yaml</text>
+
+  <!-- Clean, symmetric Bridge Arrows Control Plane <-> Worker Nodes -->
+  <line x1="230" y1="404" x2="230" y2="438" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#arr-blue)"/>
+  <text x="242" y="425" font-size="9" font-weight="700" fill="#1D4ED8">Watch API (:6443)</text>
+  <line x1="490" y1="438" x2="490" y2="406" stroke="#334155" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+  <text x="502" y="425" font-size="9" font-weight="700" fill="#334155">Report Pod .status</text>
+
+  <!-- WORKER NODE BOX -->
+  <rect x="14" y="442" width="692" height="278" rx="10" fill="#F8FAFC" stroke="#334155" stroke-width="1.8"/>
+  <rect x="14" y="442" width="692" height="28" rx="10" fill="#0F172A"/>
+  <text x="28" y="461" font-size="12" font-weight="800" fill="#FFFFFF">WORKER NODE (The Muscle — Runs Your Online Order System Containers)</text>
+
+  <!-- kubelet -->
+  <rect x="28" y="484" width="215" height="112" rx="8" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6"/>
+  <text x="135" y="505" text-anchor="middle" font-size="12" font-weight="800" fill="#0F172A">kubelet (Node Agent)</text>
+  <text x="135" y="522" text-anchor="middle" font-size="9.5" fill="#334155">Systemd service on every node</text>
+  <text x="135" y="537" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Watches Pods assigned to node</text>
+  <text x="135" y="552" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Calls CRI, CNI, CSI plugins</text>
+  <text x="135" y="567" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Runs Startup/Readiness/Liveness</text>
+  <text x="135" y="583" text-anchor="middle" font-size="9" font-weight="700" fill="#C2410C">Debug: journalctl -u kubelet</text>
+
+  <!-- kube-proxy -->
+  <rect x="256" y="484" width="210" height="112" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="361" y="505" text-anchor="middle" font-size="12" font-weight="800" fill="#1D4ED8">kube-proxy</text>
+  <text x="361" y="522" text-anchor="middle" font-size="9.5" fill="#334155">Watches Services &amp; EndpointSlices</text>
+  <text x="361" y="537" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Programs iptables / IPVS / nftables</text>
+  <text x="361" y="552" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Routes ClusterIP &rarr; Pod IPs</text>
+  <text x="361" y="567" text-anchor="middle" font-size="9.5" fill="#334155">&bull; Opens NodePort (:30000-32767)</text>
+  <text x="361" y="583" text-anchor="middle" font-size="9" font-weight="700" fill="#1D4ED8">Does NOT proxy HTTP itself!</text>
+
+  <!-- Running Pods -->
+  <rect x="479" y="484" width="213" height="112" rx="8" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="585" y="505" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1D4ED8">Running Pods (order-system)</text>
+  <rect x="492" y="516" width="187" height="22" rx="4" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="585" y="531" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Pod: ecommerce-7d9f (10.244.1.5)</text>
+  <rect x="492" y="542" width="187" height="22" rx="4" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="585" y="557" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Pod: cybercheck-4b2a (10.244.1.8)</text>
+  <rect x="492" y="568" width="187" height="22" rx="4" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="585" y="583" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Pod: customer-db-0 (10.244.1.9)</text>
+
+  <!-- CRI / CNI / CSI Plugins Row -->
+  <rect x="28" y="612" width="212" height="94" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4"/>
+  <text x="134" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#0F172A">CRI (Container Runtime)</text>
+  <text x="134" y="649" text-anchor="middle" font-size="9.5" fill="#334155">e.g. containerd, CRI-O</text>
+  <text x="134" y="665" text-anchor="middle" font-size="9.5" fill="#334155">Pulls images &amp; starts containers</text>
+  <text x="134" y="681" text-anchor="middle" font-size="9.5" fill="#334155">using Linux cgroups + namespaces</text>
+  <text x="134" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">CLI: crictl ps / crictl logs</text>
+
+  <rect x="254" y="612" width="212" height="94" rx="7" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.4"/>
+  <text x="360" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#1D4ED8">CNI (Pod Networking)</text>
+  <text x="360" y="649" text-anchor="middle" font-size="9.5" fill="#334155">e.g. Calico, Cilium, Flannel</text>
+  <text x="360" y="665" text-anchor="middle" font-size="9.5" fill="#334155">Assigns unique IP per Pod</text>
+  <text x="360" y="681" text-anchor="middle" font-size="9.5" fill="#334155">Enforces NetworkPolicies</text>
+  <text x="360" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#1D4ED8">Config: /etc/cni/net.d/</text>
+
+  <rect x="480" y="612" width="212" height="94" rx="7" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.4"/>
+  <text x="586" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#C2410C">CSI (Storage Interface)</text>
+  <text x="586" y="649" text-anchor="middle" font-size="9.5" fill="#334155">e.g. EBS CSI, Longhorn, NFS</text>
+  <text x="586" y="665" text-anchor="middle" font-size="9.5" fill="#334155">Attaches &amp; mounts disk volumes</text>
+  <text x="586" y="681" text-anchor="middle" font-size="9.5" fill="#334155">into Pod mountPath</text>
+  <text x="586" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#C2410C">Feeds customer-db &amp; inventory-db</text>
+
+  <!-- BOTTOM: DECLARATIVE RECONCILIATION LOOP -->
+  <rect x="14" y="736" width="692" height="152" rx="10" fill="#0F172A"/>
+  <text x="30" y="760" font-size="12" font-weight="800" fill="#FFFFFF">THE DECLARATIVE RECONCILIATION LOOP (How Kubernetes Self-Heals 24/7)</text>
+
+  <rect x="28" y="776" width="148" height="70" rx="6" fill="#1E293B" stroke="#60A5FA"/>
+  <text x="102" y="797" text-anchor="middle" font-size="10.5" font-weight="700" fill="#93C5FD">1. Desired State</text>
+  <text x="102" y="814" text-anchor="middle" font-size="9" fill="#E2E8F0">YAML saved in etcd</text>
+  <text x="102" y="828" text-anchor="middle" font-size="9" fill="#93C5FD">(e.g. replicas: 3)</text>
+
+  <line x1="176" y1="811" x2="198" y2="811" stroke="#60A5FA" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+  <rect x="202" y="776" width="148" height="70" rx="6" fill="#1E293B" stroke="#60A5FA"/>
+  <text x="276" y="797" text-anchor="middle" font-size="10.5" font-weight="700" fill="#93C5FD">2. Observe Actual</text>
+  <text x="276" y="814" text-anchor="middle" font-size="9" fill="#E2E8F0">Controllers watch</text>
+  <text x="276" y="828" text-anchor="middle" font-size="9" fill="#E2E8F0">API Server events</text>
+
+  <line x1="350" y1="811" x2="372" y2="811" stroke="#60A5FA" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+  <rect x="376" y="776" width="148" height="70" rx="6" fill="#1E293B" stroke="#FB923C"/>
+  <text x="450" y="797" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FDBA74">3. Compare Diff</text>
+  <text x="450" y="814" text-anchor="middle" font-size="9" fill="#E2E8F0">Desired (3) != Actual (2)</text>
+  <text x="450" y="828" text-anchor="middle" font-size="9" fill="#FDBA74">1 Pod crashed/deleted!</text>
+
+  <line x1="524" y1="811" x2="546" y2="811" stroke="#60A5FA" stroke-width="2" marker-end="url(#arr-blue)"/>
+
+  <rect x="550" y="776" width="142" height="70" rx="6" fill="#1E293B" stroke="#60A5FA"/>
+  <text x="621" y="797" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">4. Reconcile</text>
+  <text x="621" y="814" text-anchor="middle" font-size="9" fill="#E2E8F0">Create replacement Pod</text>
+  <text x="621" y="828" text-anchor="middle" font-size="9" fill="#93C5FD">Update .status</text>
+
+  <text x="360" y="872" text-anchor="middle" font-size="9.5" fill="#94A3B8">This loop runs forever. You state WHAT you want (Declarative), never HOW to step-by-step fix it (Imperative).</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Only <code>kube-apiserver</code> talks to <code>etcd</code>. Every other component watches the API Server and runs a continuous <strong>Observe &rarr; Compare &rarr; Reconcile</strong> loop to keep actual cluster state matching your YAML.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-03">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 3: The "Online Order System" (namespace: order-system) Blueprint</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 3 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="a-black" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#111827"/>
+    </marker>
+    <marker id="a-blue" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/>
+    </marker>
+    <marker id="a-red" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#B91C1C"/>
+    </marker>
+  </defs>
+
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- 1. External Customer -->
+  <rect x="190" y="14" width="340" height="50" rx="25" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="360" y="35" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">1. External Customer (Browser / Mobile App)</text>
+  <text x="360" y="51" text-anchor="middle" font-size="9.2" font-weight="600" fill="#1D4ED8">HTTPS :443 &rarr; https://orders.example.com</text>
+
+  <!-- Inbound External Arrow (BLUE = External Entry) -->
+  <line x1="360" y1="64" x2="360" y2="120" stroke="#1D4ED8" stroke-width="2.4" marker-end="url(#a-blue)"/>
+
+  <!-- NAMESPACE BOUNDARY -->
+  <rect x="14" y="96" width="692" height="596" rx="10" fill="#FFFFFF" stroke="#111827" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <rect x="24" y="104" width="188" height="22" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="118" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">Namespace: order-system</text>
+  <text x="692" y="119" text-anchor="end" font-size="9.2" font-weight="700" fill="#B91C1C">Default-Deny NetworkPolicy on all Pods</text>
+
+  <!-- TLS Pill on top arrow -->
+  <rect x="304" y="75" width="112" height="18" rx="9" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+  <text x="360" y="87" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1D4ED8">TLS :443 Edge</text>
+
+  <!-- Gateway / Ingress -->
+  <rect x="170" y="126" width="380" height="56" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="360" y="147" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">Gateway API (Gateway + HTTPRoute) / Ingress</text>
+  <line x1="184" y1="155" x2="536" y2="155" stroke="#111827" stroke-width="0.8"/>
+  <text x="360" y="171" text-anchor="middle" font-size="9" fill="#4B5563"><tspan fill="#1D4ED8" font-weight="700">Routes /orders &rarr; ecommerce-svc:80</tspan>  |  <tspan fill="#B91C1C" font-weight="700">TLS Secret: order-tls-cert</tspan></text>
+
+  <!-- Internal Traffic Arrow (BLACK) -->
+  <line x1="360" y1="182" x2="360" y2="208" stroke="#111827" stroke-width="2.2" marker-end="url(#a-black)"/>
+
+  <!-- 2. E-Commerce Service -->
+  <rect x="170" y="214" width="380" height="80" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="360" y="232" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">2. E-Commerce Service ("Process Order")</text>
+  <line x1="170" y1="240" x2="550" y2="240" stroke="#111827" stroke-width="1.1"/>
+  <text x="360" y="256" text-anchor="middle" font-size="9.6" font-weight="700" fill="#111827">Service: ecommerce-svc (:80 &rarr; targetPort: 8080)</text>
+  <text x="360" y="271" text-anchor="middle" font-size="8.8" fill="#4B5563">Deployment: ecommerce (replicas: 3)  |  SA: ecommerce-sa</text>
+  <text x="360" y="286" text-anchor="middle" font-size="8.6" fill="#4B5563">ConfigMap: ecommerce-config (DB_HOST=customer-db-headless)</text>
+
+  <!-- Internal SQL Arrow: E-Commerce -> Customer DB (BLACK) -->
+  <line x1="360" y1="294" x2="360" y2="346" stroke="#111827" stroke-width="2.2" marker-end="url(#a-black)"/>
+  <rect x="370" y="311" width="66" height="18" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1"/>
+  <text x="403" y="323" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111827">SQL :5432</text>
+
+  <!-- MIDDLE ROW: 3 CLEANLY SPACED COLUMNS -->
+
+  <!-- 4. CyberCheck (Left Column: x=28..222, y=352..502) -->
+  <rect x="28" y="352" width="194" height="150" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="125" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">4. CyberCheck ("Verify Card")</text>
+  <line x1="28" y1="378" x2="222" y2="378" stroke="#111827" stroke-width="1.1"/>
+  <text x="125" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">Deployment: cybercheck</text>
+  <text x="125" y="411" text-anchor="middle" font-size="8.6" fill="#4B5563">Reads orders from Customer DB</text>
+  <text x="125" y="431" text-anchor="middle" font-size="8.8" font-weight="700" fill="#B91C1C">Secret: cc-api-creds</text>
+  <text x="125" y="445" text-anchor="middle" font-size="8.4" fill="#4B5563">(API_KEY env / volume)</text>
+  <text x="125" y="465" text-anchor="middle" font-size="8.6" font-weight="700" fill="#111827">SA: cybercheck-sa</text>
+  <text x="125" y="485" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B91C1C">NetPol: Egress :443 &amp; :5432</text>
+
+  <!-- 3. D1: Customer Database (Center Column: x=262..458, y=352..502) -->
+  <rect x="262" y="352" width="196" height="150" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="360" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">3. D1: Customer Database</text>
+  <line x1="262" y1="378" x2="458" y2="378" stroke="#111827" stroke-width="1.1"/>
+  <text x="360" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">StatefulSet: customer-db</text>
+  <text x="360" y="411" text-anchor="middle" font-size="8.6" fill="#4B5563">Headless: customer-db-headless</text>
+  <text x="360" y="426" text-anchor="middle" font-size="8.6" fill="#4B5563">Port: 5432 (PostgreSQL)</text>
+  <text x="360" y="446" text-anchor="middle" font-size="8.6" font-weight="700" fill="#111827">PVC: pg-data-customer-db-0</text>
+  <text x="360" y="461" text-anchor="middle" font-size="8.4" fill="#4B5563">StorageClass: fast-ssd (Retain)</text>
+  <text x="360" y="483" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B91C1C">Secret: customer-db-auth</text>
+
+  <!-- 6. Shipping Service (Right Column: x=498..692, y=352..502) -->
+  <rect x="498" y="352" width="194" height="150" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="595" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">6. Shipping ("Ship Order")</text>
+  <line x1="498" y1="378" x2="692" y2="378" stroke="#111827" stroke-width="1.1"/>
+  <text x="595" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">Deployment: shipping</text>
+  <text x="595" y="412" text-anchor="middle" font-size="8.6" fill="#4B5563">1. Updates Customer DB (:5432)</text>
+  <text x="595" y="427" text-anchor="middle" font-size="8.6" fill="#4B5563">2. Updates Inventory DB (:5432)</text>
+  <text x="595" y="442" text-anchor="middle" font-size="8.6" fill="#4B5563">3. Notifies Customer (Webhook)</text>
+  <text x="595" y="465" text-anchor="middle" font-size="8.6" font-weight="700" fill="#111827">ConfigMap: shipping-config</text>
+  <text x="595" y="485" text-anchor="middle" font-size="8.4" font-weight="600" fill="#4B5563">SA: shipping-sa</text>
+
+  <!-- Internal Horizontal SQL Arrows (BLACK) -->
+  <line x1="222" y1="428" x2="256" y2="428" stroke="#111827" stroke-width="2.1" marker-end="url(#a-black)"/>
+  <text x="241" y="418" text-anchor="middle" font-size="8.2" font-weight="700" fill="#111827">:5432</text>
+
+  <line x1="498" y1="428" x2="464" y2="428" stroke="#111827" stroke-width="2.1" marker-end="url(#a-black)"/>
+  <text x="479" y="418" text-anchor="middle" font-size="8.2" font-weight="700" fill="#111827">:5432</text>
+
+  <!-- Security-Restricted External Egress Arrow (RED = NetPol Boundary Crossing) -->
+  <line x1="125" y1="502" x2="125" y2="726" stroke="#B91C1C" stroke-width="2.5" marker-end="url(#a-red)"/>
+  <rect x="44" y="592" width="162" height="32" rx="6" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.3"/>
+  <text x="125" y="606" text-anchor="middle" font-size="8.6" font-weight="800" fill="#B91C1C">Egress HTTPS :443</text>
+  <text x="125" y="619" text-anchor="middle" font-size="8" font-weight="600" fill="#B91C1C">(NetPol Explicitly Allowed)</text>
+
+  <!-- Center-Bottom inside NS: Supporting Cluster Objects -->
+  <rect x="262" y="558" width="196" height="118" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="360" y="576" text-anchor="middle" font-size="9.8" font-weight="800" fill="#111827">Supporting Cluster Objects</text>
+  <line x1="262" y1="583" x2="458" y2="583" stroke="#111827" stroke-width="0.9"/>
+  <text x="274" y="600" font-size="8.4" fill="#4B5563">&bull; CronJob: nightly-stock-audit</text>
+  <text x="274" y="615" font-size="8.4" fill="#4B5563">&bull; HPA: ecommerce (2-10 pods)</text>
+  <text x="274" y="630" font-size="8.4" fill="#4B5563">&bull; PDB: customer-db (min: 1)</text>
+  <text x="274" y="645" font-size="8.4" fill="#4B5563">&bull; ResourceQuota + LimitRange</text>
+  <text x="274" y="660" font-size="8.4" fill="#4B5563">&bull; CoreDNS + PSS (restricted)</text>
+
+  <!-- Internal SQL Arrow: Shipping -> Inventory DB (BLACK) -->
+  <line x1="595" y1="502" x2="595" y2="552" stroke="#111827" stroke-width="2.2" marker-end="url(#a-black)"/>
+  <rect x="604" y="518" width="66" height="18" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1"/>
+  <text x="637" y="530" text-anchor="middle" font-size="8.4" font-weight="700" fill="#111827">SQL :5432</text>
+
+  <!-- 7. D2: Inventory Database -->
+  <rect x="498" y="558" width="194" height="118" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="595" y="576" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">7. D2: Inventory Database</text>
+  <line x1="498" y1="583" x2="692" y2="583" stroke="#111827" stroke-width="1.1"/>
+  <text x="595" y="599" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">StatefulSet: inventory-db</text>
+  <text x="595" y="614" text-anchor="middle" font-size="8.4" fill="#4B5563">Headless: inventory-db-headless</text>
+  <text x="595" y="629" text-anchor="middle" font-size="8.4" fill="#4B5563">Port: 5432 (Product Stock)</text>
+  <text x="595" y="646" text-anchor="middle" font-size="8.4" font-weight="700" fill="#111827">PVC: inv-data-inventory-db-0</text>
+  <text x="595" y="662" text-anchor="middle" font-size="8.2" fill="#4B5563">StorageClass: fast-ssd (Retain)</text>
+
+  <!-- OUTSIDE NAMESPACE BOTTOM ROW -->
+  <!-- 5. External Credit Card Company API -->
+  <rect x="28" y="732" width="310" height="62" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="183" y="756" text-anchor="middle" font-size="11.2" font-weight="800" fill="#111827">5. External Credit Card Company API</text>
+  <text x="183" y="774" text-anchor="middle" font-size="9" fill="#4B5563">Outside cluster (api.cardprocessor.example:443)</text>
+
+  <!-- Semantic Key (B&W Print-Friendly Box) -->
+  <rect x="356" y="732" width="350" height="62" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="370" y="750" font-size="9.5" font-weight="800" fill="#111827">Semantic Arrow &amp; Text Key (Print-Friendly):</text>
+  <text x="370" y="766" font-size="8.6" fill="#111827">&bull; Black = Internal Cluster Structure &amp; Service-to-DB Traffic</text>
+  <text x="370" y="781" font-size="8.6"><tspan fill="#1D4ED8" font-weight="700">&bull; Blue = External Inbound (:443)</tspan>  |  <tspan fill="#B91C1C" font-weight="700">Red = Security, Secrets &amp; Egress</tspan></text>
+
+  <!-- Study Tip Strip -->
+  <rect x="14" y="810" width="692" height="74" rx="6" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="28" y="832" font-size="10" font-weight="800" fill="#111827">How to Use This Blueprint While Studying:</text>
+  <text x="28" y="850" font-size="9.2" fill="#4B5563">Whenever you learn a new Kubernetes resource (Days 1-30), locate which numbered box or arrow it controls.</text>
+  <text x="28" y="867" font-size="9.2" fill="#4B5563">When debugging a failure, trace the exact chain (Traffic, Config/Secret, Storage, or Identity) from the broken box outward.</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> All 30 days connect to these 7 components in <code>order-system</code>: stateless APIs (<code>ecommerce</code>, <code>cybercheck</code>, <code>shipping</code>), stateful databases (<code>customer-db</code>, <code>inventory-db</code>), and strict zero-trust boundaries.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-04">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 4: The 4 File-Connection Chains Visual Wiring Map</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 4 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="arr-b" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/></marker>
+    <marker id="arr-s" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><polygon points="0 0, 8 3.5, 0 7" fill="#334155"/></marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><polygon points="0 0, 8 3.5, 0 7" fill="#C2410C"/></marker>
+  </defs>
+
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <text x="14" y="26" font-size="11.5" font-weight="800" fill="#0F172A">AI generates separate YAML files. Bugs happen when the linking fields between files do not match.</text>
+
+  <!-- CHAIN 1: TRAFFIC CHAIN (OCEAN BLUE) -->
+  <rect x="12" y="38" width="696" height="200" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/>
+  <rect x="12" y="38" width="696" height="26" rx="8" fill="#1D4ED8"/>
+  <text x="24" y="55" font-size="11" font-weight="800" fill="#FFFFFF">[1] TRAFFIC CHAIN (How Requests Reach Your Containers)</text>
+
+  <rect x="22" y="76" width="150" height="148" rx="6" fill="#FFFFFF" stroke="#2563EB"/>
+  <text x="97" y="94" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">1. HTTPRoute / Ingress</text>
+  <text x="30" y="114" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">backendRefs:</text>
+  <text x="30" y="128" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">- name: ecommerce-svc</text>
+  <text x="30" y="142" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  port: 80</text>
+  <text x="30" y="168" font-size="8.4" fill="#475569">Must match Service</text>
+  <text x="30" y="180" font-size="8.4" fill="#475569">metadata.name &amp; port</text>
+  <text x="30" y="210" font-size="8.2" font-weight="700" fill="#C2410C">Trap: 503/404 if wrong</text>
+
+  <line x1="172" y1="150" x2="194" y2="150" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-b)"/>
+
+  <rect x="198" y="76" width="158" height="148" rx="6" fill="#FFFFFF" stroke="#2563EB"/>
+  <text x="277" y="94" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">2. Service</text>
+  <text x="206" y="114" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">metadata.name:</text>
+  <text x="206" y="127" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  ecommerce-svc</text>
+  <text x="206" y="142" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">ports:</text>
+  <text x="206" y="155" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">- port: 80</text>
+  <text x="206" y="168" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  targetPort: 8080</text>
+  <text x="206" y="183" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">selector:</text>
+  <text x="206" y="196" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  app: ecommerce</text>
+  <text x="206" y="214" font-size="8.2" font-weight="700" fill="#C2410C">Trap: Empty Endpoints!</text>
+
+  <line x1="356" y1="150" x2="378" y2="150" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-b)"/>
+
+  <rect x="382" y="76" width="166" height="148" rx="6" fill="#FFFFFF" stroke="#2563EB"/>
+  <text x="465" y="94" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">3. Deployment &rarr; Pod</text>
+  <text x="390" y="114" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">template.metadata.labels:</text>
+  <text x="390" y="128" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  app: ecommerce</text>
+  <text x="390" y="146" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">containers[].ports:</text>
+  <text x="390" y="160" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">- containerPort: 8080</text>
+  <text x="390" y="186" font-size="8.4" fill="#475569">Pod must be Ready</text>
+  <text x="390" y="199" font-size="8.4" fill="#475569">(readinessProbe passes)</text>
+  <text x="390" y="214" font-size="8.2" font-weight="700" fill="#1D4ED8">Exact match required</text>
+
+  <line x1="548" y1="150" x2="570" y2="150" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-b)"/>
+
+  <rect x="574" y="76" width="124" height="148" rx="6" fill="#DBEAFE" stroke="#1D4ED8"/>
+  <text x="636" y="94" text-anchor="middle" font-size="10" font-weight="800" fill="#1E3A8A">4. EndpointSlice</text>
+  <text x="582" y="116" font-size="8.4" fill="#1E3A8A">Auto-created by K8s</text>
+  <text x="582" y="134" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">endpoints:</text>
+  <text x="582" y="148" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">- 10.244.1.5:8080</text>
+  <text x="582" y="162" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">- 10.244.2.9:8080</text>
+  <text x="582" y="188" font-size="8.4" font-weight="700" fill="#1D4ED8">Verify Fast:</text>
+  <text x="582" y="202" font-size="8" font-family="Consolas, monospace" fill="#0F172A">k get endpointslices</text>
+
+  <!-- CHAIN 2: CONFIG / SECRET CHAIN (SLATE) -->
+  <rect x="12" y="250" width="696" height="190" rx="8" fill="#F1F5F9" stroke="#475569" stroke-width="1.6"/>
+  <rect x="12" y="250" width="696" height="26" rx="8" fill="#334155"/>
+  <text x="24" y="267" font-size="11" font-weight="800" fill="#FFFFFF">[2] CONFIG &amp; SECRET CHAIN (How Settings &amp; Passwords Enter Pods)</text>
+
+  <rect x="22" y="288" width="248" height="138" rx="6" fill="#FFFFFF" stroke="#475569"/>
+  <text x="146" y="306" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">1. Deployment Pod Spec</text>
+  <text x="30" y="324" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">envFrom:</text>
+  <text x="30" y="337" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">- configMapRef: { name: ecommerce-cfg }</text>
+  <text x="30" y="352" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">env: [{ name: API_KEY, valueFrom:</text>
+  <text x="30" y="365" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">  secretKeyRef: { name: cc-api-creds, key: KEY }}]</text>
+  <text x="30" y="382" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">volumes:</text>
+  <text x="30" y="395" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">- secret: { secretName: cc-api-creds }</text>
+  <text x="30" y="415" font-size="8.2" font-weight="700" fill="#C2410C">Trap: CreateContainerConfigError</text>
+
+  <!-- Orthogonal split arrow from Pod Spec to ConfigMap and Secret -->
+  <path d="M 270 357 L 288 357 L 288 336 L 306 336" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arr-s)"/>
+  <path d="M 288 357 L 288 388 L 494 388 L 506 388" fill="none" stroke="#C2410C" stroke-width="1.8" marker-end="url(#arr-r)"/>
+
+  <rect x="310" y="288" width="178" height="138" rx="6" fill="#FFFFFF" stroke="#475569"/>
+  <text x="399" y="306" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">2. ConfigMap (Non-Secret)</text>
+  <text x="318" y="326" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">metadata.name:</text>
+  <text x="318" y="339" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  ecommerce-cfg</text>
+  <text x="318" y="356" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">data:</text>
+  <text x="318" y="370" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  DB_HOST: customer-db</text>
+  <text x="318" y="384" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  LOG_LEVEL: info</text>
+  <text x="318" y="414" font-size="8.2" fill="#475569">Same namespace required!</text>
+
+  <rect x="510" y="288" width="188" height="138" rx="6" fill="#FFF7ED" stroke="#C2410C"/>
+  <text x="604" y="306" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">3. Secret (Base64)</text>
+  <text x="518" y="326" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">metadata.name:</text>
+  <text x="518" y="339" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">  cc-api-creds</text>
+  <text x="518" y="356" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">stringData: (plain on apply)</text>
+  <text x="518" y="370" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">  KEY: sk_live_xxx</text>
+  <text x="518" y="394" font-size="8.2" font-weight="700" fill="#C2410C">Base64 != Encryption!</text>
+  <text x="518" y="414" font-size="8.2" fill="#475569">Use RBAC + etcd encryption</text>
+
+  <!-- CHAIN 3: STORAGE CHAIN (WARM RUST) -->
+  <rect x="12" y="452" width="696" height="202" rx="8" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.6"/>
+  <rect x="12" y="452" width="696" height="26" rx="8" fill="#C2410C"/>
+  <text x="24" y="469" font-size="11" font-weight="800" fill="#FFFFFF">[3] STORAGE CHAIN (How Databases Keep Data Across Pod Restarts)</text>
+
+  <rect x="22" y="490" width="153" height="150" rx="6" fill="#FFFFFF" stroke="#C2410C"/>
+  <text x="98" y="508" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">1. Container</text>
+  <text x="30" y="528" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">volumeMounts:</text>
+  <text x="30" y="542" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">- name: pg-vol</text>
+  <text x="30" y="556" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  mountPath:</text>
+  <text x="30" y="570" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  /var/lib/postgresql</text>
+  <text x="30" y="600" font-size="8.2" fill="#475569">Links by volume name</text>
+  <text x="30" y="614" font-size="8.2" fill="#475569">inside the same Pod</text>
+
+  <line x1="175" y1="565" x2="195" y2="565" stroke="#C2410C" stroke-width="2" marker-end="url(#arr-r)"/>
+
+  <rect x="199" y="490" width="156" height="150" rx="6" fill="#FFFFFF" stroke="#C2410C"/>
+  <text x="277" y="508" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">2. Pod Volumes</text>
+  <text x="207" y="528" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">volumes:</text>
+  <text x="207" y="542" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">- name: pg-vol</text>
+  <text x="207" y="556" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  persistentVolumeClaim:</text>
+  <text x="207" y="570" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">    claimName: pg-data</text>
+  <text x="207" y="600" font-size="8.2" font-weight="700" fill="#C2410C">Trap: Pod stays Pending</text>
+  <text x="207" y="614" font-size="8.2" fill="#475569">if PVC is missing/unbound</text>
+
+  <line x1="355" y1="565" x2="375" y2="565" stroke="#C2410C" stroke-width="2" marker-end="url(#arr-r)"/>
+
+  <rect x="379" y="490" width="158" height="150" rx="6" fill="#FFFFFF" stroke="#C2410C"/>
+  <text x="458" y="508" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">3. PVC (Request)</text>
+  <text x="387" y="528" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">metadata.name:</text>
+  <text x="387" y="542" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">  pg-data</text>
+  <text x="387" y="558" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">storageClassName: fast</text>
+  <text x="387" y="572" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">accessModes: [RWO]</text>
+  <text x="387" y="586" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">resources.requests: 20Gi</text>
+  <text x="387" y="614" font-size="8.2" fill="#475569">Must reach Bound phase</text>
+
+  <line x1="537" y1="565" x2="557" y2="565" stroke="#C2410C" stroke-width="2" marker-end="url(#arr-r)"/>
+
+  <rect x="561" y="490" width="137" height="150" rx="6" fill="#FFEDD5" stroke="#C2410C"/>
+  <text x="629" y="508" text-anchor="middle" font-size="10" font-weight="800" fill="#9A3412">4. SC &rarr; PV</text>
+  <text x="569" y="528" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#9A3412">StorageClass: fast</text>
+  <text x="569" y="544" font-size="8.4" fill="#334155">provisioner: CSI</text>
+  <text x="569" y="559" font-size="8.4" fill="#334155">reclaimPolicy: Retain</text>
+  <text x="569" y="574" font-size="8.4" fill="#334155">Auto-creates PV</text>
+  <text x="569" y="600" font-size="8.2" font-weight="700" fill="#9A3412">PV is cluster-wide</text>
+  <text x="569" y="614" font-size="8.2" fill="#334155">(no namespace)</text>
+
+  <!-- CHAIN 4: IDENTITY CHAIN (NAVY) -->
+  <rect x="12" y="666" width="696" height="222" rx="8" fill="#F8FAFC" stroke="#0F172A" stroke-width="1.6"/>
+  <rect x="12" y="666" width="696" height="26" rx="8" fill="#0F172A"/>
+  <text x="24" y="683" font-size="11" font-weight="800" fill="#FFFFFF">[4] IDENTITY &amp; RBAC CHAIN (Who a Pod Is &amp; What API Calls It May Make)</text>
+
+  <rect x="22" y="704" width="148" height="168" rx="6" fill="#FFFFFF" stroke="#0F172A"/>
+  <text x="96" y="722" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">1. Pod Spec</text>
+  <text x="30" y="744" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">spec:</text>
+  <text x="30" y="758" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  serviceAccountName:</text>
+  <text x="30" y="772" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">    cybercheck-sa</text>
+  <text x="30" y="802" font-size="8.2" fill="#475569">If omitted, uses</text>
+  <text x="30" y="816" font-size="8.2" fill="#475569">"default" SA in ns</text>
+  <text x="30" y="846" font-size="8.2" font-weight="700" fill="#C2410C">Never grant admin to</text>
+  <text x="30" y="859" font-size="8.2" font-weight="700" fill="#C2410C">"default" SA!</text>
+
+  <line x1="170" y1="788" x2="190" y2="788" stroke="#334155" stroke-width="2" marker-end="url(#arr-s)"/>
+
+  <rect x="194" y="704" width="142" height="168" rx="6" fill="#FFFFFF" stroke="#0F172A"/>
+  <text x="265" y="722" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">2. ServiceAccount</text>
+  <text x="202" y="744" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">metadata:</text>
+  <text x="202" y="758" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  name: cybercheck-sa</text>
+  <text x="202" y="772" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  namespace:</text>
+  <text x="202" y="786" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">    order-system</text>
+  <text x="202" y="816" font-size="8.2" fill="#475569">Kubelet mounts short-</text>
+  <text x="202" y="830" font-size="8.2" fill="#475569">lived JWT token into</text>
+  <text x="202" y="844" font-size="8.2" fill="#475569">Pod automatically</text>
+
+  <line x1="336" y1="788" x2="356" y2="788" stroke="#334155" stroke-width="2" marker-end="url(#arr-s)"/>
+
+  <rect x="360" y="704" width="172" height="168" rx="6" fill="#FFFFFF" stroke="#0F172A"/>
+  <text x="446" y="722" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">3. RoleBinding</text>
+  <text x="368" y="744" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">subjects:</text>
+  <text x="368" y="758" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">- kind: ServiceAccount</text>
+  <text x="368" y="772" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  name: cybercheck-sa</text>
+  <text x="368" y="786" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  namespace: order-system</text>
+  <text x="368" y="804" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">roleRef:</text>
+  <text x="368" y="818" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  kind: Role</text>
+  <text x="368" y="832" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">  name: secret-reader</text>
+  <text x="368" y="858" font-size="8.2" font-weight="700" fill="#1D4ED8">Glues Subject + Role</text>
+
+  <line x1="532" y1="788" x2="552" y2="788" stroke="#334155" stroke-width="2" marker-end="url(#arr-s)"/>
+
+  <rect x="556" y="704" width="142" height="168" rx="6" fill="#E2E8F0" stroke="#0F172A"/>
+  <text x="627" y="722" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">4. Role</text>
+  <text x="564" y="744" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">name: secret-reader</text>
+  <text x="564" y="762" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">rules:</text>
+  <text x="564" y="776" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">- apiGroups: [""]</text>
+  <text x="564" y="790" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  resources: ["secrets"]</text>
+  <text x="564" y="804" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  verbs: ["get"]</text>
+  <text x="564" y="834" font-size="8.2" font-weight="700" fill="#0F172A">Test Fast:</text>
+  <text x="564" y="848" font-size="7.8" font-family="Consolas, monospace" fill="#0F172A">k auth can-i get secrets</text>
+  <text x="564" y="861" font-size="7.8" font-family="Consolas, monospace" fill="#0F172A">--as=system:service...</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Most AI-generated Kubernetes bugs are broken links between separate files. Trace <strong style="color:#1D4ED8;">[1] Traffic (Blue)</strong>, <strong style="color:#334155;">[2] Config/Secret (Slate)</strong>, <strong style="color:#C2410C;">[3] Storage (Rust)</strong>, and <strong style="color:#0F172A;">[4] Identity (Navy)</strong> field-by-field.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-05">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 5: Workloads, Pod Lifecycle, Probes, QoS &amp; Scheduling</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 5 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="arr-k" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/></marker>
+  </defs>
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- SECTION 1: THE 4 CORE WORKLOAD CONTROLLERS -->
+  <text x="14" y="24" font-size="12" font-weight="800" fill="#0F172A">1. CHOOSING THE RIGHT WORKLOAD CONTROLLER</text>
+
+  <rect x="12" y="34" width="166" height="148" rx="7" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <rect x="12" y="34" width="166" height="24" rx="7" fill="#1D4ED8"/>
+  <text x="95" y="50" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Deployment</text>
+  <text x="20" y="74" font-size="9" font-weight="700" fill="#1E3A8A">Stateless Apps</text>
+  <text x="20" y="90" font-size="8.6" fill="#334155">&bull; Manages ReplicaSets</text>
+  <text x="20" y="105" font-size="8.6" fill="#334155">&bull; Zero-downtime rollouts</text>
+  <text x="20" y="120" font-size="8.6" fill="#334155">&bull; Instant rollbacks</text>
+  <text x="20" y="135" font-size="8.6" fill="#334155">&bull; Random Pod hashes</text>
+  <text x="20" y="160" font-size="8.5" font-weight="700" fill="#1D4ED8">Order System: ecommerce,</text>
+  <text x="20" y="172" font-size="8.5" font-weight="700" fill="#1D4ED8">cybercheck, shipping</text>
+
+  <rect x="188" y="34" width="166" height="148" rx="7" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+  <rect x="188" y="34" width="166" height="24" rx="7" fill="#C2410C"/>
+  <text x="271" y="50" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">StatefulSet</text>
+  <text x="196" y="74" font-size="9" font-weight="700" fill="#9A3412">Stateful Databases</text>
+  <text x="196" y="90" font-size="8.6" fill="#334155">&bull; Stable names: db-0, db-1</text>
+  <text x="196" y="105" font-size="8.6" fill="#334155">&bull; Ordered start &amp; scale</text>
+  <text x="196" y="120" font-size="8.6" fill="#334155">&bull; Dedicated PVC per Pod</text>
+  <text x="196" y="135" font-size="8.6" fill="#334155">&bull; Needs Headless Service</text>
+  <text x="196" y="160" font-size="8.5" font-weight="700" fill="#C2410C">Order System: customer-db,</text>
+  <text x="196" y="172" font-size="8.5" font-weight="700" fill="#C2410C">inventory-db</text>
+
+  <rect x="364" y="34" width="166" height="148" rx="7" fill="#F8FAFC" stroke="#334155" stroke-width="1.5"/>
+  <rect x="364" y="34" width="166" height="24" rx="7" fill="#0F172A"/>
+  <text x="447" y="50" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">DaemonSet</text>
+  <text x="372" y="74" font-size="9" font-weight="700" fill="#0F172A">1 Pod Per Node</text>
+  <text x="372" y="90" font-size="8.6" fill="#334155">&bull; Auto-runs on new Nodes</text>
+  <text x="372" y="105" font-size="8.6" fill="#334155">&bull; Log shippers (FluentBit)</text>
+  <text x="372" y="120" font-size="8.6" fill="#334155">&bull; Monitoring (node-exp)</text>
+  <text x="372" y="135" font-size="8.6" fill="#334155">&bull; CNI / kube-proxy agents</text>
+  <text x="372" y="160" font-size="8.5" font-weight="700" fill="#0F172A">Drain Tip: pass</text>
+  <text x="372" y="172" font-size="8.5" font-weight="700" fill="#0F172A">--ignore-daemonsets</text>
+
+  <rect x="540" y="34" width="168" height="148" rx="7" fill="#F1F5F9" stroke="#475569" stroke-width="1.5"/>
+  <rect x="540" y="34" width="168" height="24" rx="7" fill="#334155"/>
+  <text x="624" y="50" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Job &amp; CronJob</text>
+  <text x="548" y="74" font-size="9" font-weight="700" fill="#0F172A">Run-to-Completion</text>
+  <text x="548" y="90" font-size="8.6" fill="#334155">&bull; Job: DB schema migration</text>
+  <text x="548" y="105" font-size="8.6" fill="#334155">&bull; CronJob: schedule: "0 2 * * *"</text>
+  <text x="548" y="120" font-size="8.6" fill="#334155">&bull; completions &amp; parallelism</text>
+  <text x="548" y="135" font-size="8.6" fill="#334155">&bull; backoffLimit (retries)</text>
+  <text x="548" y="160" font-size="8.5" font-weight="700" fill="#1D4ED8">Order System: nightly-</text>
+  <text x="548" y="172" font-size="8.5" font-weight="700" fill="#1D4ED8">stock-audit CronJob</text>
+
+  <!-- SECTION 2: POD LIFECYCLE & HEALTH PROBES -->
+  <text x="14" y="206" font-size="12" font-weight="800" fill="#0F172A">2. POD LIFECYCLE &amp; HEALTH PROBES (FROM PENDING TO TERMINATED)</text>
+
+  <rect x="12" y="216" width="696" height="218" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4"/>
+
+  <!-- Timeline boxes (evenly spaced with 22px gaps) -->
+  <rect x="22" y="232" width="114" height="72" rx="6" fill="#FFFFFF" stroke="#475569"/>
+  <text x="79" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">1. Pending</text>
+  <text x="79" y="266" text-anchor="middle" font-size="8.5" fill="#334155">Scheduler picks</text>
+  <text x="79" y="279" text-anchor="middle" font-size="8.5" fill="#334155">node; kubelet</text>
+  <text x="79" y="292" text-anchor="middle" font-size="8.5" fill="#334155">pulls images</text>
+
+  <line x1="136" y1="268" x2="156" y2="268" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="160" y="232" width="122" height="72" rx="6" fill="#FFFFFF" stroke="#475569"/>
+  <text x="221" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">2. Init Containers</text>
+  <text x="221" y="266" text-anchor="middle" font-size="8.5" fill="#334155">Run sequentially to</text>
+  <text x="221" y="279" text-anchor="middle" font-size="8.5" fill="#334155">exit 0 BEFORE main</text>
+  <text x="221" y="292" text-anchor="middle" font-size="8.5" fill="#334155">app starts (wait-for-db)</text>
+
+  <line x1="282" y1="268" x2="302" y2="268" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="306" y="232" width="128" height="72" rx="6" fill="#EFF6FF" stroke="#2563EB"/>
+  <text x="370" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">3. Main + Sidecar</text>
+  <text x="370" y="266" text-anchor="middle" font-size="8.5" fill="#334155">Start in parallel;</text>
+  <text x="370" y="279" text-anchor="middle" font-size="8.5" fill="#334155">share Pod IP &amp; localhost</text>
+  <text x="370" y="292" text-anchor="middle" font-size="8.5" fill="#334155">+ emptyDir volumes</text>
+
+  <line x1="434" y1="268" x2="454" y2="268" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="458" y="232" width="118" height="72" rx="6" fill="#DBEAFE" stroke="#1D4ED8"/>
+  <text x="517" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#1E3A8A">4. Ready (Traffic)</text>
+  <text x="517" y="266" text-anchor="middle" font-size="8.5" fill="#334155">readinessProbe OK</text>
+  <text x="517" y="279" text-anchor="middle" font-size="8.5" fill="#334155">&rarr; added to Service</text>
+  <text x="517" y="292" text-anchor="middle" font-size="8.5" fill="#334155">EndpointSlices</text>
+
+  <line x1="576" y1="268" x2="594" y2="268" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="598" y="232" width="100" height="72" rx="6" fill="#FFF7ED" stroke="#C2410C"/>
+  <text x="648" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">5. Terminating</text>
+  <text x="648" y="266" text-anchor="middle" font-size="8.5" fill="#334155">preStop hook &rarr;</text>
+  <text x="648" y="279" text-anchor="middle" font-size="8.5" fill="#334155">SIGTERM (30s) &rarr;</text>
+  <text x="648" y="292" text-anchor="middle" font-size="8.5" fill="#334155">SIGKILL</text>
+
+  <!-- 3 Probes comparison cards -->
+  <rect x="22" y="318" width="214" height="104" rx="6" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="32" y="336" font-size="10" font-weight="800" fill="#1D4ED8">startupProbe (Slow Boot)</text>
+  <text x="32" y="352" font-size="8.6" fill="#334155">Runs FIRST. Disables liveness &amp;</text>
+  <text x="32" y="365" font-size="8.6" fill="#334155">readiness until app finishes booting.</text>
+  <text x="32" y="382" font-size="8.5" font-weight="700" fill="#C2410C">If fails: Kubelet kills &amp; restarts</text>
+  <text x="32" y="396" font-size="8.5" fill="#475569">Use for heavy Java/DB warmups.</text>
+
+  <rect x="252" y="318" width="214" height="104" rx="6" fill="#FFFFFF" stroke="#3B82F6"/>
+  <text x="262" y="336" font-size="10" font-weight="800" fill="#1D4ED8">readinessProbe (Traffic Gate)</text>
+  <text x="262" y="352" font-size="8.6" fill="#334155">Runs continuously. Controls whether</text>
+  <text x="262" y="365" font-size="8.6" fill="#334155">Pod IP sits in Service EndpointSlices.</text>
+  <text x="262" y="382" font-size="8.5" font-weight="700" fill="#1D4ED8">If fails: Removed from Service LB</text>
+  <text x="262" y="396" font-size="8.5" fill="#475569">(Pod is NOT restarted!)</text>
+
+  <rect x="482" y="318" width="216" height="104" rx="6" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="492" y="336" font-size="10" font-weight="800" fill="#C2410C">livenessProbe (Deadlock Fix)</text>
+  <text x="492" y="352" font-size="8.6" fill="#334155">Runs continuously. Checks if the</text>
+  <text x="492" y="365" font-size="8.6" fill="#334155">process is frozen or deadlocked.</text>
+  <text x="492" y="382" font-size="8.5" font-weight="700" fill="#C2410C">If fails: Kubelet kills &amp; restarts</text>
+  <text x="492" y="396" font-size="8.5" fill="#475569">Trap: Never check external DB here!</text>
+
+  <!-- SECTION 3: RESOURCES, QOS & SCHEDULING -->
+  <text x="14" y="458" font-size="12" font-weight="800" fill="#0F172A">3. RESOURCES, QoS CLASSES &amp; SCHEDULING CONTROLS</text>
+
+  <!-- Left: Requests, Limits & QoS -->
+  <rect x="12" y="468" width="342" height="260" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <rect x="12" y="468" width="342" height="26" rx="8" fill="#0F172A"/>
+  <text x="24" y="485" font-size="10.5" font-weight="700" fill="#FFFFFF">CPU / Memory Requests, Limits &amp; QoS</text>
+
+  <text x="24" y="512" font-size="9.5" font-weight="700" fill="#1D4ED8">requests = Guaranteed minimum (used by Scheduler)</text>
+  <text x="24" y="528" font-size="9.5" font-weight="700" fill="#C2410C">limits = Hard ceiling (CPU throttled, RAM = OOMKilled)</text>
+  <text x="24" y="544" font-size="8.8" fill="#475569">1000m CPU = 1 vCPU  |  Mi = Mebibytes (1024^2)</text>
+
+  <rect x="24" y="556" width="318" height="48" rx="5" fill="#EFF6FF" stroke="#2563EB"/>
+  <text x="34" y="573" font-size="9.5" font-weight="800" fill="#1D4ED8">QoS: Guaranteed (Last to be evicted)</text>
+  <text x="34" y="590" font-size="8.6" fill="#334155">Every container has CPU &amp; Memory requests == limits.</text>
+
+  <rect x="24" y="612" width="318" height="48" rx="5" fill="#F8FAFC" stroke="#64748B"/>
+  <text x="34" y="629" font-size="9.5" font-weight="800" fill="#0F172A">QoS: Burstable (Evicted if above request)</text>
+  <text x="34" y="646" font-size="8.6" fill="#334155">At least one container sets request != limit (or only request).</text>
+
+  <rect x="24" y="668" width="318" height="48" rx="5" fill="#FFF7ED" stroke="#C2410C"/>
+  <text x="34" y="685" font-size="9.5" font-weight="800" fill="#C2410C">QoS: BestEffort (First to be evicted!)</text>
+  <text x="34" y="702" font-size="8.6" fill="#334155">No requests and no limits set anywhere in the Pod.</text>
+
+  <!-- Right: Scheduling Controls -->
+  <rect x="366" y="468" width="342" height="260" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+  <rect x="366" y="468" width="342" height="26" rx="8" fill="#1D4ED8"/>
+  <text x="378" y="485" font-size="10.5" font-weight="700" fill="#FFFFFF">How Pods Pick (or Avoid) Worker Nodes</text>
+
+  <text x="378" y="512" font-size="9.5" font-weight="800" fill="#0F172A">1. nodeSelector (Simple Exact Match)</text>
+  <text x="378" y="526" font-size="8.6" fill="#334155">Pod requires Node label: e.g. disktype: ssd</text>
+
+  <text x="378" y="548" font-size="9.5" font-weight="800" fill="#0F172A">2. nodeAffinity &amp; podAntiAffinity</text>
+  <text x="378" y="562" font-size="8.6" fill="#334155">requiredDuringScheduling (Hard) vs preferred (Soft).</text>
+  <text x="378" y="575" font-size="8.6" fill="#334155">podAntiAffinity spreads customer-db across zones/nodes.</text>
+
+  <text x="378" y="597" font-size="9.5" font-weight="800" fill="#0F172A">3. Taints (on Node) &amp; Tolerations (on Pod)</text>
+  <text x="378" y="611" font-size="8.6" fill="#334155">Node repels Pods unless Pod has matching toleration.</text>
+  <text x="378" y="624" font-size="8.6" fill="#334155">Effects: NoSchedule | PreferNoSchedule | NoExecute</text>
+
+  <text x="378" y="646" font-size="9.5" font-weight="800" fill="#0F172A">4. ResourceQuota, LimitRange, HPA &amp; PDB</text>
+  <text x="378" y="660" font-size="8.6" fill="#334155">&bull; ResourceQuota: caps total CPU/RAM/Pods in namespace</text>
+  <text x="378" y="674" font-size="8.6" fill="#334155">&bull; LimitRange: sets default requests/limits per container</text>
+  <text x="378" y="688" font-size="8.6" fill="#334155">&bull; HPA: auto-scales replicas on CPU/Memory metrics</text>
+  <text x="378" y="702" font-size="8.6" fill="#334155">&bull; PDB: protects minAvailable during kubectl drain</text>
+
+  <!-- SECTION 4: ROLLING UPDATE STRATEGY -->
+  <rect x="12" y="742" width="696" height="146" rx="8" fill="#0F172A"/>
+  <text x="26" y="766" font-size="11.5" font-weight="800" fill="#FFFFFF">4. ZERO-DOWNTIME ROLLING UPDATES &amp; ROLLBACKS</text>
+  <text x="26" y="788" font-size="9.5" fill="#93C5FD">Deployment creates New ReplicaSet (v2) &rarr; scales v2 UP (maxSurge) while scaling v1 DOWN (maxUnavailable)</text>
+  <text x="26" y="806" font-size="9.5" fill="#E2E8F0">Only routes traffic to v2 Pods after readinessProbe succeeds. Old ReplicaSet stays at 0 pods for instant rollback.</text>
+
+  <rect x="26" y="822" width="668" height="50" rx="6" fill="#1E293B" stroke="#475569"/>
+  <text x="38" y="841" font-size="9.2" font-family="Consolas, monospace" fill="#93C5FD">kubectl rollout status deploy/ecommerce -n order-system     # Watch rollout progress</text>
+  <text x="38" y="859" font-size="9.2" font-family="Consolas, monospace" fill="#FDBA74">kubectl rollout undo deploy/ecommerce -n order-system       # Instant rollback to previous RS</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> <code>readinessProbe</code> gates Service traffic without restarting the Pod; <code>livenessProbe</code> restarts deadlocked containers. Set <code>requests == limits</code> for critical databases to earn <strong>Guaranteed</strong> QoS.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-06">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 6: Networking, Service Discovery &amp; Zero-Trust Packet Flow</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 6 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="arr-nb" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/></marker>
+  </defs>
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- SECTION 1: NORTH-SOUTH PACKET FLOW -->
+  <text x="14" y="24" font-size="12" font-weight="800" fill="#0F172A">1. NORTH-SOUTH TRAFFIC: EXTERNAL CUSTOMER TO POD</text>
+
+  <rect x="12" y="34" width="696" height="176" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+
+  <rect x="22" y="54" width="114" height="78" rx="6" fill="#0F172A"/>
+  <text x="79" y="76" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">Customer</text>
+  <text x="79" y="92" text-anchor="middle" font-size="8.5" fill="#93C5FD">HTTPS :443</text>
+  <text x="79" y="106" text-anchor="middle" font-size="8.2" fill="#CBD5E1">orders.example</text>
+
+  <line x1="136" y1="93" x2="154" y2="93" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-nb)"/>
+
+  <rect x="158" y="54" width="154" height="78" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="235" y="74" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">Gateway API (Modern)</text>
+  <text x="235" y="90" text-anchor="middle" font-size="8.4" fill="#334155">GatewayClass &rarr; Gateway</text>
+  <text x="235" y="104" text-anchor="middle" font-size="8.4" fill="#334155">&rarr; HTTPRoute (/orders)</text>
+  <text x="235" y="119" text-anchor="middle" font-size="8.2" font-weight="700" fill="#C2410C">TLS Secret (cert-manager)</text>
+
+  <line x1="312" y1="93" x2="330" y2="93" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-nb)"/>
+
+  <rect x="334" y="54" width="142" height="78" rx="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="405" y="74" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">Service (ClusterIP)</text>
+  <text x="405" y="90" text-anchor="middle" font-size="8.4" fill="#334155">ecommerce-svc:80</text>
+  <text x="405" y="104" text-anchor="middle" font-size="8.4" fill="#334155">targetPort: 8080</text>
+  <text x="405" y="119" text-anchor="middle" font-size="8.2" fill="#475569">kube-proxy iptables</text>
+
+  <line x1="476" y1="93" x2="494" y2="93" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-nb)"/>
+
+  <rect x="498" y="54" width="94" height="78" rx="6" fill="#DBEAFE" stroke="#1D4ED8"/>
+  <text x="545" y="74" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1E3A8A">EndpointSlice</text>
+  <text x="545" y="92" text-anchor="middle" font-size="8.2" fill="#1E3A8A">Ready Pod IPs:</text>
+  <text x="545" y="106" text-anchor="middle" font-size="8.2" font-family="Consolas, monospace" fill="#0F172A">10.244.1.5</text>
+  <text x="545" y="119" text-anchor="middle" font-size="8.2" font-family="Consolas, monospace" fill="#0F172A">10.244.2.9</text>
+
+  <line x1="592" y1="93" x2="610" y2="93" stroke="#1D4ED8" stroke-width="2" marker-end="url(#arr-nb)"/>
+
+  <rect x="614" y="54" width="84" height="78" rx="6" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+  <text x="656" y="76" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">Pod</text>
+  <text x="656" y="92" text-anchor="middle" font-size="8.3" fill="#334155">Port 8080</text>
+  <text x="656" y="106" text-anchor="middle" font-size="8.2" font-weight="700" fill="#C2410C">NetPol</text>
+  <text x="656" y="119" text-anchor="middle" font-size="8.2" fill="#C2410C">Allows?</text>
+
+  <rect x="22" y="144" width="676" height="54" rx="6" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="34" y="164" font-size="9.2" font-weight="700" fill="#1E3A8A">Ingress vs. Gateway API (CKA Exam Note):</text>
+  <text x="34" y="180" font-size="8.8" fill="#334155">Ingress is single-resource L7 routing (IngressClass + rules + tls). Gateway API splits roles: Infra (GatewayClass/Gateway) vs App (HTTPRoute).</text>
+  <text x="34" y="193" font-size="8.8" fill="#334155">HTTPRoute attaches via parentRefs: [{ name: order-gateway }] and forwards via backendRefs: [{ name: ecommerce-svc, port: 80 }].</text>
+
+  <!-- SECTION 2: THE 4 SERVICE TYPES + COREDNS -->
+  <text x="14" y="232" font-size="12" font-weight="800" fill="#0F172A">2. THE 4 SERVICE TYPES &amp; COREDNS DISCOVERY</text>
+
+  <rect x="12" y="242" width="166" height="122" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="95" y="260" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">ClusterIP (Default)</text>
+  <text x="20" y="278" font-size="8.6" fill="#334155">&bull; Internal cluster IP only</text>
+  <text x="20" y="294" font-size="8.6" fill="#334155">&bull; Used for pod-to-pod</text>
+  <text x="20" y="310" font-size="8.6" fill="#334155">&bull; e.g. ecommerce-svc</text>
+  <text x="20" y="330" font-size="8.3" font-weight="700" fill="#1D4ED8">k expose deploy ecommerce</text>
+  <text x="20" y="344" font-size="8.3" font-weight="700" fill="#1D4ED8">--port=80 --target-port=8080</text>
+
+  <rect x="188" y="242" width="166" height="122" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="271" y="260" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">NodePort</text>
+  <text x="196" y="278" font-size="8.6" fill="#334155">&bull; Opens port 30000-32767</text>
+  <text x="196" y="294" font-size="8.6" fill="#334155">  on EVERY Worker Node</text>
+  <text x="196" y="310" font-size="8.6" fill="#334155">&bull; Traffic: NodeIP:NodePort</text>
+  <text x="196" y="326" font-size="8.6" fill="#334155">  &rarr; ClusterIP &rarr; Pod</text>
+  <text x="196" y="346" font-size="8.3" fill="#475569">Good for local/bare-metal</text>
+
+  <rect x="364" y="242" width="166" height="122" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="447" y="260" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">LoadBalancer</text>
+  <text x="372" y="278" font-size="8.6" fill="#334155">&bull; Provisions cloud LB</text>
+  <text x="372" y="294" font-size="8.6" fill="#334155">  (AWS NLB / GCP LB)</text>
+  <text x="372" y="310" font-size="8.6" fill="#334155">&bull; Superset of NodePort</text>
+  <text x="372" y="326" font-size="8.6" fill="#334155">  + ClusterIP</text>
+  <text x="372" y="346" font-size="8.3" fill="#475569">External-IP: &lt;pending&gt; if no CCM</text>
+
+  <rect x="540" y="242" width="168" height="122" rx="6" fill="#FFF7ED" stroke="#C2410C"/>
+  <text x="624" y="260" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">Headless (clusterIP: None)</text>
+  <text x="548" y="278" font-size="8.6" fill="#334155">&bull; No virtual ClusterIP!</text>
+  <text x="548" y="294" font-size="8.6" fill="#334155">&bull; DNS returns Pod IPs</text>
+  <text x="548" y="310" font-size="8.6" fill="#334155">  directly (or per-pod DNS)</text>
+  <text x="548" y="328" font-size="8.3" font-weight="700" fill="#9A3412">Used by StatefulSets:</text>
+  <text x="548" y="344" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">customer-db-0.customer-db-hl</text>
+
+  <!-- CoreDNS strip -->
+  <rect x="12" y="374" width="696" height="54" rx="6" fill="#0F172A"/>
+  <text x="26" y="394" font-size="10" font-weight="800" fill="#93C5FD">COREDNS FORMAT (kube-system/coredns):</text>
+  <text x="26" y="413" font-size="9.5" font-family="Consolas, monospace" fill="#FFFFFF">&lt;service-name&gt;.&lt;namespace&gt;.svc.cluster.local   (Same-ns shortcut: just &lt;service-name&gt;)</text>
+
+  <!-- SECTION 3: ZERO-TRUST NETWORKPOLICY & THE YAML DASH TRAP -->
+  <text x="14" y="452" font-size="12" font-weight="800" fill="#0F172A">3. ZERO-TRUST NETWORKPOLICIES &amp; THE FAMOUS YAML "-" TRAP</text>
+
+  <rect x="12" y="462" width="696" height="426" rx="8" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+
+  <text x="26" y="484" font-size="10" font-weight="700" fill="#9A3412">Rule 0: Without a NetworkPolicy, ALL Pods can talk to ALL Pods. Once ANY policy selects a Pod, unallowed traffic is BLOCKED.</text>
+
+  <!-- Left: Default Deny -->
+  <rect x="24" y="496" width="328" height="168" rx="6" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="34" y="515" font-size="10" font-weight="800" fill="#C2410C">Default-Deny All Ingress &amp; Egress (order-system)</text>
+  <text x="34" y="534" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">kind: NetworkPolicy</text>
+  <text x="34" y="547" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">spec:</text>
+  <text x="34" y="560" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">  podSelector: {}   # Selects ALL pods in ns</text>
+  <text x="34" y="573" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  policyTypes:</text>
+  <text x="34" y="586" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  - Ingress</text>
+  <text x="34" y="599" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  - Egress</text>
+  <text x="34" y="616" font-size="8.4" fill="#475569">No ingress/egress rules listed = allow NOTHING.</text>
+  <text x="34" y="632" font-size="8.4" font-weight="700" fill="#C2410C">Remember: Add UDP/TCP :53 Egress for CoreDNS</text>
+  <text x="34" y="646" font-size="8.4" font-weight="700" fill="#C2410C">or DNS lookups inside order-system will timeout!</text>
+
+  <!-- Right: Customer DB Ingress -->
+  <rect x="366" y="496" width="328" height="168" rx="6" fill="#FFFFFF" stroke="#2563EB"/>
+  <text x="376" y="515" font-size="10" font-weight="800" fill="#1D4ED8">Online Order System: Customer DB Ingress</text>
+  <text x="376" y="534" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">podSelector:</text>
+  <text x="376" y="547" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  matchLabels: { app: customer-db }</text>
+  <text x="376" y="560" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">ingress:</text>
+  <text x="376" y="573" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">- from:</text>
+  <text x="376" y="586" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  - podSelector: { matchLabels: { app: ecommerce }}</text>
+  <text x="376" y="599" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  - podSelector: { matchLabels: { app: cybercheck }}</text>
+  <text x="376" y="612" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  - podSelector: { matchLabels: { app: shipping }}</text>
+  <text x="376" y="625" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">  ports: [{ protocol: TCP, port: 5432 }]</text>
+  <text x="376" y="646" font-size="8.4" fill="#334155">Each "- podSelector" is OR'd; combined with port 5432.</text>
+
+  <!-- THE FAMOUS YAML DASH TRAP (AND vs OR) -->
+  <rect x="24" y="678" width="670" height="196" rx="7" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.6"/>
+  <text x="36" y="700" font-size="11" font-weight="800" fill="#0F172A">AI AUDIT TRAP: ONE HYPHEN (-) CHANGES "OR" INTO "AND"!</text>
+
+  <rect x="36" y="712" width="314" height="148" rx="6" fill="#EFF6FF" stroke="#2563EB"/>
+  <text x="46" y="730" font-size="9.5" font-weight="800" fill="#1D4ED8">CASE A: ONE "-" ITEM = AND (Both must match)</text>
+  <text x="46" y="748" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">from:</text>
+  <text x="46" y="762" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">- namespaceSelector:</text>
+  <text x="46" y="775" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">    matchLabels: { team: payments }</text>
+  <text x="46" y="788" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  podSelector:           # NO dash here!</text>
+  <text x="46" y="801" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">    matchLabels: { app: cybercheck }</text>
+  <text x="46" y="824" font-size="8.6" fill="#334155">Allows ONLY pods labeled app=cybercheck</text>
+  <text x="46" y="838" font-size="8.6" font-weight="700" fill="#1D4ED8">INSIDE namespace labeled team=payments.</text>
+
+  <rect x="366" y="712" width="316" height="148" rx="6" fill="#FFF7ED" stroke="#C2410C"/>
+  <text x="376" y="730" font-size="9.5" font-weight="800" fill="#C2410C">CASE B: TWO "-" ITEMS = OR (Either matches!)</text>
+  <text x="376" y="748" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">from:</text>
+  <text x="376" y="762" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">- namespaceSelector:</text>
+  <text x="376" y="775" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">    matchLabels: { team: payments }</text>
+  <text x="376" y="788" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">- podSelector:           # EXTRA dash!</text>
+  <text x="376" y="801" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">    matchLabels: { app: cybercheck }</text>
+  <text x="376" y="824" font-size="8.6" fill="#9A3412">SECURITY BUG: Allows EVERY pod in team=payments</text>
+  <text x="376" y="838" font-size="8.6" fill="#9A3412">OR app=cybercheck in the policy's namespace!</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Once any <code>NetworkPolicy</code> selects a Pod, unallowed traffic is dropped. Watch out for the YAML dash (<code>-</code>) trap—one extra hyphen turns an <strong>AND</strong> rule into an overly permissive <strong>OR</strong> rule.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-07">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 7: Storage, Hardening, Packaging &amp; Cluster Lifecycle</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 7 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- QUADRANT 1: STORAGE MATRIX (WARM RUST) -->
+  <rect x="12" y="12" width="342" height="426" rx="8" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+  <rect x="12" y="12" width="342" height="28" rx="8" fill="#C2410C"/>
+  <text x="24" y="30" font-size="11" font-weight="800" fill="#FFFFFF">1. STORAGE MATRIX (PV, PVC, StorageClass)</text>
+
+  <text x="24" y="60" font-size="10" font-weight="800" fill="#9A3412">Access Modes (How Nodes Mount the Disk)</text>
+  <rect x="24" y="68" width="318" height="78" rx="5" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="32" y="85" font-size="8.8" font-weight="700" fill="#0F172A">RWO (ReadWriteOnce): 1 Node read/write (DBs)</text>
+  <text x="32" y="102" font-size="8.8" font-weight="700" fill="#0F172A">ROX (ReadOnlyMany): Many Nodes read-only</text>
+  <text x="32" y="119" font-size="8.8" font-weight="700" fill="#0F172A">RWX (ReadWriteMany): Many Nodes read/write (NFS)</text>
+  <text x="32" y="136" font-size="8.3" fill="#475569">Note: Multiple Pods on the SAME Node can share RWO.</text>
+
+  <text x="24" y="168" font-size="10" font-weight="800" fill="#9A3412">Reclaim Policies (When PVC is Deleted)</text>
+  <rect x="24" y="176" width="318" height="62" rx="5" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="32" y="194" font-size="8.8" fill="#1D4ED8" font-weight="700">Retain: Keeps PV &amp; data safe (Use for customer-db!)</text>
+  <text x="32" y="211" font-size="8.8" fill="#C2410C" font-weight="700">Delete: Destroys PV &amp; cloud disk automatically</text>
+  <text x="32" y="228" font-size="8.3" fill="#475569">Default on dynamic StorageClasses is often Delete!</text>
+
+  <text x="24" y="260" font-size="10" font-weight="800" fill="#9A3412">Volume Binding Modes</text>
+  <rect x="24" y="268" width="318" height="62" rx="5" fill="#FFFFFF" stroke="#FDBA74"/>
+  <text x="32" y="286" font-size="8.8" fill="#0F172A" font-weight="700">Immediate: Creates disk right when PVC is applied</text>
+  <text x="32" y="303" font-size="8.8" fill="#1D4ED8" font-weight="700">WaitForFirstConsumer: Waits until Pod is scheduled</text>
+  <text x="32" y="320" font-size="8.3" fill="#475569">Prevents creating disk in Zone A when Pod lands in Zone B.</text>
+
+  <rect x="24" y="344" width="318" height="80" rx="6" fill="#0F172A"/>
+  <text x="34" y="364" font-size="9.5" font-weight="700" fill="#FDBA74">PVC Stuck Pending? Check in 3 Commands:</text>
+  <text x="34" y="382" font-size="8.4" font-family="Consolas, monospace" fill="#FFFFFF">k get pvc,pv -n order-system</text>
+  <text x="34" y="397" font-size="8.4" font-family="Consolas, monospace" fill="#FFFFFF">k describe pvc pg-data -n order-system</text>
+  <text x="34" y="412" font-size="8.4" font-family="Consolas, monospace" fill="#93C5FD">k get storageclass</text>
+
+  <!-- QUADRANT 2: SECURITY HARDENING & PSS (NAVY) -->
+  <rect x="366" y="12" width="342" height="426" rx="8" fill="#F8FAFC" stroke="#0F172A" stroke-width="1.5"/>
+  <rect x="366" y="12" width="342" height="28" rx="8" fill="#0F172A"/>
+  <text x="378" y="30" font-size="11" font-weight="800" fill="#FFFFFF">2. CONTAINER HARDENING &amp; ADMISSION</text>
+
+  <text x="378" y="60" font-size="10" font-weight="800" fill="#0F172A">Production securityContext Checklist</text>
+  <rect x="378" y="68" width="318" height="148" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="386" y="86" font-size="8.5" font-family="Consolas, monospace" fill="#0F172A">securityContext:          # Pod or Container</text>
+  <text x="386" y="101" font-size="8.5" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  runAsNonRoot: true      # Never run as UID 0</text>
+  <text x="386" y="116" font-size="8.5" font-family="Consolas, monospace" fill="#0F172A">  runAsUser: 10001</text>
+  <text x="386" y="131" font-size="8.5" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  allowPrivilegeEscalation: false</text>
+  <text x="386" y="146" font-size="8.5" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">  readOnlyRootFilesystem: true</text>
+  <text x="386" y="161" font-size="8.5" font-family="Consolas, monospace" fill="#0F172A">  capabilities:</text>
+  <text x="386" y="176" font-size="8.5" font-family="Consolas, monospace" font-weight="700" fill="#C2410C">    drop: ["ALL"]         # Strip Linux root caps</text>
+  <text x="386" y="198" font-size="8.2" fill="#475569">Trap: readOnlyRootFilesystem needs emptyDir for /tmp!</text>
+
+  <text x="378" y="236" font-size="10" font-weight="800" fill="#0F172A">Pod Security Standards (PSS) Labels on Namespace</text>
+  <rect x="378" y="244" width="318" height="92" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="386" y="262" font-size="8.8" fill="#475569"><tspan font-weight="700" fill="#0F172A">Privileged:</tspan> Unrestricted (system agents only)</text>
+  <text x="386" y="280" font-size="8.8" fill="#475569"><tspan font-weight="700" fill="#C2410C">Baseline:</tspan> Blocks hostNetwork, hostPID, privileged</text>
+  <text x="386" y="298" font-size="8.8" fill="#475569"><tspan font-weight="700" fill="#1D4ED8">Restricted:</tspan> Requires non-root + drop ALL + seccomp</text>
+  <text x="386" y="320" font-size="8.2" font-family="Consolas, monospace" fill="#1D4ED8">pod-security.kubernetes.io/enforce: restricted</text>
+
+  <rect x="378" y="348" width="318" height="76" rx="6" fill="#0F172A"/>
+  <text x="388" y="368" font-size="9.5" font-weight="700" fill="#FDBA74">RBAC Fast Audit (Identity Chain):</text>
+  <text x="388" y="386" font-size="8.4" font-family="Consolas, monospace" fill="#FFFFFF">k auth can-i list pods -n order-system \</text>
+  <text x="388" y="401" font-size="8.4" font-family="Consolas, monospace" fill="#93C5FD">  --as=system:serviceaccount:order-system:cybercheck-sa</text>
+
+  <!-- QUADRANT 3: PACKAGING & EXTENSIBILITY (SLATE) -->
+  <rect x="12" y="452" width="342" height="436" rx="8" fill="#F1F5F9" stroke="#334155" stroke-width="1.5"/>
+  <rect x="12" y="452" width="342" height="28" rx="8" fill="#334155"/>
+  <text x="24" y="470" font-size="11" font-weight="800" fill="#FFFFFF">3. HELM, KUSTOMIZE, CRDs &amp; GITOPS</text>
+
+  <text x="24" y="502" font-size="10" font-weight="800" fill="#0F172A">Helm (Templated Packages)</text>
+  <rect x="24" y="510" width="318" height="106" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="32" y="528" font-size="8.6" fill="#334155">Chart = Chart.yaml + values.yaml + templates/*.yaml</text>
+  <text x="32" y="546" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">helm template my-rel ./chart -f prod.yaml</text>
+  <text x="32" y="562" font-size="8.4" fill="#475569">ALWAYS render locally &amp; audit final YAML before install!</text>
+  <text x="32" y="582" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">helm upgrade --install app ./chart -n order-system</text>
+  <text x="32" y="598" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">helm rollback app 1 -n order-system</text>
+
+  <text x="24" y="638" font-size="10" font-weight="800" fill="#0F172A">Kustomize (Template-Free Overlays)</text>
+  <rect x="24" y="646" width="318" height="78" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="32" y="664" font-size="8.6" fill="#334155">Base YAML + Overlays (dev / staging / prod patches)</text>
+  <text x="32" y="682" font-size="8.4" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">kubectl kustomize overlays/prod | less</text>
+  <text x="32" y="700" font-size="8.4" font-family="Consolas, monospace" fill="#0F172A">kubectl apply -k overlays/prod</text>
+
+  <text x="24" y="746" font-size="10" font-weight="800" fill="#0F172A">CRDs, Operators &amp; GitOps (ArgoCD / Flux)</text>
+  <rect x="24" y="754" width="318" height="118" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="32" y="772" font-size="8.6" fill="#334155"><tspan font-weight="700" fill="#0F172A">CRD:</tspan> Teaches API Server a new kind (e.g. Certificate).</text>
+  <text x="32" y="788" font-size="8.6" fill="#334155"><tspan font-weight="700" fill="#0F172A">Operator:</tspan> Custom Controller watching that CRD 24/7.</text>
+  <text x="32" y="804" font-size="8.6" fill="#334155"><tspan font-weight="700" fill="#0F172A">GitOps:</tspan> Git repo = source of truth; controller auto-syncs.</text>
+  <text x="32" y="828" font-size="8.4" font-family="Consolas, monospace" fill="#1D4ED8">k get crd | grep cert-manager</text>
+  <text x="32" y="844" font-size="8.4" font-family="Consolas, monospace" fill="#1D4ED8">k explain Certificate.spec</text>
+
+  <!-- QUADRANT 4: KUBEADM UPGRADES & ETCD BACKUPS (OCEAN BLUE) -->
+  <rect x="366" y="452" width="342" height="436" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <rect x="366" y="452" width="342" height="28" rx="8" fill="#1D4ED8"/>
+  <text x="378" y="470" font-size="11" font-weight="800" fill="#FFFFFF">4. KUBEADM UPGRADES &amp; ETCD RECOVERY</text>
+
+  <text x="378" y="502" font-size="10" font-weight="800" fill="#1E3A8A">Cluster Upgrade Order (1 Minor Version at a Time)</text>
+  <rect x="378" y="510" width="318" height="162" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="386" y="528" font-size="8.6" font-weight="700" fill="#1D4ED8">Step 1: Control Plane Node FIRST</text>
+  <text x="386" y="543" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">k drain cp-1 --ignore-daemonsets</text>
+  <text x="386" y="557" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">apt-get install -y kubeadm=1.31.x</text>
+  <text x="386" y="571" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">kubeadm upgrade apply v1.31.x</text>
+  <text x="386" y="585" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">upgrade kubelet &amp; kubectl; k uncordon cp-1</text>
+  <text x="386" y="606" font-size="8.6" font-weight="700" fill="#0F172A">Step 2: Worker Nodes (One by One)</text>
+  <text x="386" y="621" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">k drain worker-1 --ignore-daemonsets</text>
+  <text x="386" y="635" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">upgrade kubeadm &rarr; kubeadm upgrade node</text>
+  <text x="386" y="649" font-size="8.3" font-family="Consolas, monospace" fill="#0F172A">upgrade kubelet &amp; kubectl; k uncordon worker-1</text>
+
+  <text x="378" y="692" font-size="10" font-weight="800" fill="#C2410C">etcd Snapshot Backup &amp; Restore (High-Value CKA!)</text>
+  <rect x="378" y="700" width="318" height="172" rx="5" fill="#0F172A"/>
+  <text x="388" y="718" font-size="8.5" font-weight="700" fill="#93C5FD"># 1. Backup (check /etc/kubernetes/manifests/etcd.yaml)</text>
+  <text x="388" y="734" font-size="8" font-family="Consolas, monospace" fill="#FFFFFF">ETCDCTL_API=3 etcdctl snapshot save /tmp/snap.db \</text>
+  <text x="388" y="747" font-size="8" font-family="Consolas, monospace" fill="#93C5FD">  --endpoints=https://127.0.0.1:2379 \</text>
+  <text x="388" y="760" font-size="8" font-family="Consolas, monospace" fill="#93C5FD">  --cacert=/etc/kubernetes/pki/etcd/ca.crt \</text>
+  <text x="388" y="773" font-size="8" font-family="Consolas, monospace" fill="#93C5FD">  --cert=/etc/kubernetes/pki/etcd/server.crt \</text>
+  <text x="388" y="786" font-size="8" font-family="Consolas, monospace" fill="#93C5FD">  --key=/etc/kubernetes/pki/etcd/server.key</text>
+  <text x="388" y="808" font-size="8.5" font-weight="700" fill="#FDBA74"># 2. Restore to NEW data-dir &amp; update etcd.yaml hostPath</text>
+  <text x="388" y="824" font-size="8" font-family="Consolas, monospace" fill="#FFFFFF">etcdutl snapshot restore /tmp/snap.db \</text>
+  <text x="388" y="837" font-size="8" font-family="Consolas, monospace" fill="#FDBA74">  --data-dir=/var/lib/etcd-restored</text>
+  <text x="388" y="856" font-size="8.2" fill="#CBD5E1">Wait for kubelet to restart etcd Static Pod automatically.</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Always inspect rendered Helm/Kustomize output before applying, lock down containers with non-root <code>securityContext</code>, upgrade Control Plane nodes before Workers, and test <code>etcd</code> restores to a fresh data-dir.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-08">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 8: CKA Master Troubleshooting Tree &amp; Exam Speed Card</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 8 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <text x="14" y="24" font-size="12" font-weight="800" fill="#0F172A">1. MASTER TROUBLESHOOTING DECISION TREE (30% OF THE CKA EXAM)</text>
+
+  <!-- BRANCH 1: POD PENDING (WARM RUST) -->
+  <rect x="12" y="34" width="342" height="162" rx="7" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+  <rect x="12" y="34" width="342" height="24" rx="7" fill="#C2410C"/>
+  <text x="24" y="50" font-size="10.5" font-weight="700" fill="#FFFFFF">A. Pod Stuck in Pending</text>
+  <text x="22" y="74" font-size="8.8" font-weight="700" fill="#0F172A">Run: k describe pod &lt;pod&gt; -n order-system</text>
+  <text x="22" y="92" font-size="8.6" fill="#334155">&bull; "Insufficient cpu/memory" &rarr; lower requests or scale</text>
+  <text x="22" y="108" font-size="8.6" fill="#334155">&bull; "node(s) had untolerated taint" &rarr; add Toleration</text>
+  <text x="22" y="124" font-size="8.6" fill="#334155">&bull; "didn't match node selector" &rarr; fix label</text>
+  <text x="22" y="140" font-size="8.6" fill="#334155">&bull; "unbound immediate PVC" &rarr; fix PVC / StorageClass</text>
+  <text x="22" y="156" font-size="8.6" fill="#334155">&bull; No events at all? &rarr; Check kube-scheduler Pod!</text>
+  <text x="22" y="180" font-size="8.4" font-weight="700" fill="#C2410C">Chain: [3] Storage / Scheduling</text>
+
+  <!-- BRANCH 2: IMAGEPULL / CONFIG (SLATE) -->
+  <rect x="366" y="34" width="342" height="162" rx="7" fill="#F1F5F9" stroke="#334155" stroke-width="1.5"/>
+  <rect x="366" y="34" width="342" height="24" rx="7" fill="#334155"/>
+  <text x="378" y="50" font-size="10.5" font-weight="700" fill="#FFFFFF">B. ImagePullBackOff / CreateContainerConfigError</text>
+  <text x="376" y="74" font-size="8.8" font-weight="700" fill="#0F172A">Run: k describe pod &lt;pod&gt; -n order-system</text>
+  <text x="376" y="92" font-size="8.6" fill="#334155">&bull; ImagePullBackOff &rarr; typo in image:tag or missing</text>
+  <text x="376" y="106" font-size="8.6" fill="#334155">  imagePullSecrets for private registry</text>
+  <text x="376" y="124" font-size="8.6" fill="#334155">&bull; CreateContainerConfigError &rarr; missing ConfigMap,</text>
+  <text x="376" y="138" font-size="8.6" fill="#334155">  missing Secret, or typo in exact key name</text>
+  <text x="376" y="156" font-size="8.6" fill="#334155">&bull; Fix: k get cm,secret -n order-system</text>
+  <text x="376" y="180" font-size="8.4" font-weight="700" fill="#0F172A">Chain: [2] Config / Secret</text>
+
+  <!-- BRANCH 3: CRASHLOOP / OOMKILLED (WARM RUST) -->
+  <rect x="12" y="208" width="342" height="168" rx="7" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+  <rect x="12" y="208" width="342" height="24" rx="7" fill="#C2410C"/>
+  <text x="24" y="224" font-size="10.5" font-weight="700" fill="#FFFFFF">C. CrashLoopBackOff / OOMKilled (Exit 137)</text>
+  <text x="22" y="248" font-size="8.8" font-weight="700" fill="#0F172A">Run: k logs &lt;pod&gt; --previous -n order-system</text>
+  <text x="22" y="266" font-size="8.6" fill="#334155">&bull; Exit Code 137 (OOMKilled) &rarr; raise memory limit</text>
+  <text x="22" y="282" font-size="8.6" fill="#334155">&bull; Exit Code 1 &rarr; app error (bad DB_HOST, bad CMD)</text>
+  <text x="22" y="298" font-size="8.6" fill="#334155">&bull; Liveness probe killing slow app &rarr; add startupProbe</text>
+  <text x="22" y="314" font-size="8.6" fill="#334155">&bull; Init container stuck? &rarr; k logs &lt;pod&gt; -c &lt;init-name&gt;</text>
+  <text x="22" y="330" font-size="8.6" fill="#334155">&bull; Permission denied? &rarr; check securityContext UID</text>
+  <text x="22" y="360" font-size="8.4" font-weight="700" fill="#C2410C">Tip: Always check --previous (-p) for crash logs!</text>
+
+  <!-- BRANCH 4: SERVICE / 502 / DNS / NETPOL (OCEAN BLUE) -->
+  <rect x="366" y="208" width="342" height="168" rx="7" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <rect x="366" y="208" width="342" height="24" rx="7" fill="#1D4ED8"/>
+  <text x="378" y="224" font-size="10.5" font-weight="700" fill="#FFFFFF">D. Service Unreachable / 502 / 503 / DNS Fail</text>
+  <text x="376" y="248" font-size="8.8" font-weight="700" fill="#0F172A">Run: k get endpointslices -n order-system</text>
+  <text x="376" y="266" font-size="8.6" fill="#334155">&bull; Empty endpoints? &rarr; Service selector != Pod labels,</text>
+  <text x="376" y="280" font-size="8.6" fill="#334155">  OR Pod readinessProbe is failing!</text>
+  <text x="376" y="298" font-size="8.6" fill="#334155">&bull; Connection refused? &rarr; targetPort != containerPort</text>
+  <text x="376" y="314" font-size="8.6" fill="#334155">&bull; Connection timeout? &rarr; NetworkPolicy blocking!</text>
+  <text x="376" y="330" font-size="8.6" fill="#334155">&bull; DNS fails? &rarr; check kube-system coredns Pods</text>
+  <text x="376" y="360" font-size="8.4" font-weight="700" fill="#1D4ED8">Chain: [1] Traffic Chain + NetPol</text>
+
+  <!-- BRANCH 5: NODE NOTREADY / BROKEN CONTROL PLANE (NAVY) -->
+  <rect x="12" y="388" width="696" height="148" rx="7" fill="#F8FAFC" stroke="#0F172A" stroke-width="1.5"/>
+  <rect x="12" y="388" width="696" height="24" rx="7" fill="#0F172A"/>
+  <text x="24" y="404" font-size="10.5" font-weight="700" fill="#FFFFFF">E. Node NotReady or Control Plane Broken (kubectl refuses connection)</text>
+  <text x="24" y="430" font-size="9" font-weight="700" fill="#0F172A">On Worker Node (SSH into node):</text>
+  <text x="24" y="446" font-size="8.6" fill="#334155">1. systemctl status kubelet  |  journalctl -u kubelet -xeu (check cert paths, cgroup driver, containerd)</text>
+  <text x="24" y="462" font-size="8.6" fill="#334155">2. Check disk/memory pressure: df -h ; free -m ; systemctl status containerd</text>
+  <text x="24" y="484" font-size="9" font-weight="700" fill="#C2410C">On Control Plane Node (when apiserver/scheduler/etcd is down):</text>
+  <text x="24" y="500" font-size="8.6" fill="#334155">1. Inspect Static Pod YAML at /etc/kubernetes/manifests/*.yaml (typos in flags, wrong image, wrong etcd cert path)</text>
+  <text x="24" y="516" font-size="8.6" fill="#334155">2. Use crictl ps -a and crictl logs &lt;container-id&gt; because kubectl cannot talk to a dead apiserver!</text>
+
+  <!-- SECTION 2: CKA EXAM SPEED & CHEATSHEET -->
+  <text x="14" y="564" font-size="12" font-weight="800" fill="#0F172A">2. CKA EXAM SPEED TOOLKIT (SAVE 15+ MINUTES ON EXAM DAY)</text>
+
+  <rect x="12" y="574" width="696" height="314" rx="8" fill="#0F172A"/>
+
+  <text x="26" y="598" font-size="10" font-weight="800" fill="#93C5FD">First 30 Seconds Setup (In Every Exam Terminal)</text>
+  <text x="26" y="616" font-size="8.6" font-family="Consolas, monospace" fill="#FFFFFF">alias k=kubectl</text>
+  <text x="26" y="631" font-size="8.6" font-family="Consolas, monospace" fill="#FFFFFF">export do="--dry-run=client -o yaml"          # Generate YAML without applying</text>
+  <text x="26" y="646" font-size="8.6" font-family="Consolas, monospace" fill="#FFFFFF">export now="--force --grace-period=0"         # Instant pod delete during lab</text>
+
+  <text x="26" y="672" font-size="10" font-weight="800" fill="#93C5FD">Fast Imperative YAML Generators (Never Hand-Type Boilerplate)</text>
+  <text x="26" y="690" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k create deploy ecommerce --image=nginx:1.27 --replicas=3 --port=8080 $do &gt; deploy.yaml</text>
+  <text x="26" y="705" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k expose deploy ecommerce --name=ecommerce-svc --port=80 --target-port=8080 $do &gt; svc.yaml</text>
+  <text x="26" y="720" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k run dns-test --image=busybox:1.36 --rm -it --restart=Never -- nslookup ecommerce-svc</text>
+  <text x="26" y="735" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k create sa cybercheck-sa -n order-system $do &gt; sa.yaml</text>
+
+  <text x="26" y="762" font-size="10" font-weight="800" fill="#FDBA74">Fast Inspection &amp; Field Lookup (Built-in Offline Docs)</text>
+  <text x="26" y="780" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k get events -n order-system --sort-by='.lastTimestamp'     # Timeline of failures</text>
+  <text x="26" y="795" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k explain pod.spec.containers.livenessProbe --recursive     # Exact YAML schema</text>
+  <text x="26" y="810" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k get nodes -o jsonpath='{.items[*].status.addresses[0].address}'</text>
+  <text x="26" y="825" font-size="8.4" font-family="Consolas, monospace" fill="#E2E8F0">k top pods -n order-system --sort-by=memory                 # Find memory hogs</text>
+
+  <rect x="26" y="842" width="668" height="34" rx="5" fill="#1E293B" stroke="#EA580C"/>
+  <text x="360" y="863" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FDBA74">EXAM GOLDEN RULE: ALWAYS run "kubectl config use-context &lt;context&gt;" shown at the top of each question!</text>
+</svg>
+
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Don't guess—follow the symptom branch: <code>describe</code> for Pending/Config/NetPol, <code>logs --previous</code> for CrashLoop, <code>endpointslices</code> for 502s, and <code>crictl</code> + <code>/etc/kubernetes/manifests</code> when the API Server is down.
+  </div>
+</div>
+
+    </section>
+
+    <!-- PART II: TEXTBOOK CHAPTERS -->
+    <section id="part-chapters">
+      <article class="chapter-block" id="chapter-00-glossary-tracker">
+<div class="back-to-toc"><a href="#toc">&uarr; Back to Table of Contents</a></div>
+<h1 id="chapter-00-glossary-tracker-chapter-0-welcome-master-glossary-30-day-tracker">Chapter 0: Welcome, Master Glossary &amp; 30-Day Tracker</h1>
+<h2 id="chapter-00-glossary-tracker-how-to-use-this-handbook-in-the-ai-era">How to Use This Handbook in the AI Era</h2>
+<p>In the AI-coding era, anyone can ask an AI assistant to spit out 200 lines of Kubernetes YAML in three seconds. That is no longer the hard part of the job.</p>
+<p>The hard part is <strong>reading</strong> what the AI generated, <strong>tracing</strong> how five separate YAML files connect to each other, <strong>catching</strong> subtle bugs before they break production, and <strong>debugging</strong> a live cluster when something goes wrong at 2:00 AM.</p>
+<p>That is why this handbook uses the <strong>70 / 30 Rule</strong>:</p>
+<ul>
+<li><strong>70% Reading, Tracing, Auditing &amp; Debugging:</strong> You will trace the <strong>4 File-Connection Chains</strong> (Traffic, Config/Secret, Storage, and Identity), spot hidden bugs in AI-generated pull requests, and inspect live clusters.</li>
+<li><strong>30% Fast Imperative CLI:</strong> For the <strong>Certified Kubernetes Administrator (CKA)</strong> exam, typing YAML from scratch is too slow. You will master fast <code>kubectl</code> commands to generate, patch, and verify resources in seconds.</li>
+</ul>
+<p>Every single chapter connects back to one real-world project: the <strong>Online Order System</strong> running inside a namespace called <code>order-system</code>. Companion runnable and broken YAML files live in the <code>labs/</code> folder alongside this book.</p>
+<h3 id="chapter-00-glossary-tracker-quick-jump-index">Quick-Jump Index</h3>
+<ul>
+<li><strong>Part I — Visual Learning Atlas:</strong> <a href="#atlas-chart-01">Chart 1: Roadmap</a> | <a href="#atlas-chart-02">Chart 2: Architecture</a> | <a href="#atlas-chart-03">Chart 3: Order System</a> | <a href="#atlas-chart-04">Chart 4: 4 Chains</a> | <a href="#atlas-chart-05">Chart 5: Workloads</a> | <a href="#atlas-chart-06">Chart 6: Networking</a> | <a href="#atlas-chart-07">Chart 7: Storage &amp; Security</a> | <a href="#atlas-chart-08">Chart 8: Troubleshooting</a></li>
+<li><strong>Part II — Foundations &amp; Chapters:</strong> <a href="#chapter-00-glossary-tracker-the-master-plain-english-keyword-glossary-top-25-terms">Top 25 Glossary</a> | <a href="#chapter-00-glossary-tracker-30-day-cka-progress-tracker">30-Day Progress Tracker</a> | <a href="#day-01-cluster-architecture">Day 1: Cluster Architecture</a></li>
+</ul>
+<hr>
+<h2 id="chapter-00-glossary-tracker-the-master-plain-english-keyword-glossary-top-25-terms">The Master Plain-English Keyword Glossary (Top 25 Terms)</h2>
+<p>Before we dive into Day 1, keep this plain-English cheat sheet handy. You already know basic Linux and Docker containers—here is how Kubernetes builds on top of them.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Term</th>
+<th>Plain-English Meaning</th>
+<th>Everyday Analogy</th>
+<th>Role in Online Order System</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><strong>Cluster</strong></td>
+<td>A group of machines (servers) working together as one giant computer.</td>
+<td>A fleet of delivery trucks managed by one dispatch office.</td>
+<td>Runs the entire Online Order System 24/7.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Control Plane</strong></td>
+<td>The brain of the cluster that makes decisions and stores state.</td>
+<td>The restaurant head chef and order-ticket board.</td>
+<td>Decides where <code>ecommerce</code> and DB Pods run.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Worker Node</strong></td>
+<td>A server (VM or physical machine) that actually runs your containers.</td>
+<td>A kitchen station with stoves and cooks.</td>
+<td>Hosts the running <code>ecommerce</code>, <code>cybercheck</code>, and DB Pods.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Container</strong></td>
+<td>A packaged app with its own code and libraries (like Docker).</td>
+<td>A sealed meal-prep box with everything needed inside.</td>
+<td>Runs the <code>ecommerce</code> API or PostgreSQL process.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Pod</strong></td>
+<td>The smallest unit in Kubernetes; wraps one or more tightly coupled containers.</td>
+<td>A delivery box holding 1 main dish (plus optional sauce cup).</td>
+<td>One running instance of <code>ecommerce</code> or <code>customer-db</code>.</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Namespace</strong></td>
+<td>A virtual folder inside a cluster that separates teams or apps.</td>
+<td>Separate rooms inside one office building.</td>
+<td><code>order-system</code> keeps our 7 microservices isolated.</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Deployment</strong></td>
+<td>A manager that keeps stateless Pods running and handles rolling updates.</td>
+<td>A shift manager ensuring 3 cashiers are always at the counter.</td>
+<td>Runs <code>ecommerce</code>, <code>cybercheck</code>, and <code>shipping</code>.</td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>ReplicaSet</strong></td>
+<td>The helper created by a Deployment to keep an exact count of identical Pods.</td>
+<td>A headcount checker making sure 3 cashiers stay clocked in.</td>
+<td>Replaces a crashed <code>ecommerce</code> Pod automatically.</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>StatefulSet</strong></td>
+<td>A manager for apps that need fixed names and dedicated disks.</td>
+<td>Assigned numbered lockers (Locker 0, Locker 1) that never swap.</td>
+<td>Runs <code>customer-db</code> (<code>D1</code>) and <code>inventory-db</code> (<code>D2</code>).</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>DaemonSet</strong></td>
+<td>Ensures exactly one copy of a Pod runs on every Worker Node.</td>
+<td>A smoke detector installed in every single kitchen room.</td>
+<td>Runs log collectors or node monitoring on every server.</td>
+</tr>
+<tr>
+<td>11</td>
+<td><strong>Service</strong></td>
+<td>A stable virtual IP and DNS name in front of changing Pods.</td>
+<td>A store&#39;s main phone number that forwards to whoever is on shift.</td>
+<td><code>ecommerce-svc</code> routes orders to healthy <code>ecommerce</code> Pods.</td>
+</tr>
+<tr>
+<td>12</td>
+<td><strong>EndpointSlice</strong></td>
+<td>The live list of healthy Pod IPs currently behind a Service.</td>
+<td>The live roster of cashiers actually standing at registers right now.</td>
+<td>Holds the exact IPs of Ready <code>ecommerce</code> Pods.</td>
+</tr>
+<tr>
+<td>13</td>
+<td><strong>Ingress</strong></td>
+<td>A classic rulebook for routing external HTTP/HTTPS URLs into Services.</td>
+<td>A mall directory sign pointing shoppers to the right store.</td>
+<td>Routes <code>orders.example.com</code> to <code>ecommerce-svc</code>.</td>
+</tr>
+<tr>
+<td>14</td>
+<td><strong>Gateway API</strong></td>
+<td>The modern, role-split replacement for Ingress (<code>Gateway</code> + <code>HTTPRoute</code>).</td>
+<td>Building security desk (<code>Gateway</code>) + floor map (<code>HTTPRoute</code>).</td>
+<td>Routes external customer orders to <code>ecommerce-svc</code>.</td>
+</tr>
+<tr>
+<td>15</td>
+<td><strong>ConfigMap</strong></td>
+<td>Stores non-secret settings (like URLs or log levels) as key-value pairs.</td>
+<td>A public whiteboard on the wall with store hours.</td>
+<td>Gives <code>ecommerce</code> the <code>DB_HOST</code> and <code>LOG_LEVEL</code>.</td>
+</tr>
+<tr>
+<td>16</td>
+<td><strong>Secret</strong></td>
+<td>Stores sensitive data (passwords, API keys, TLS certs) separately.</td>
+<td>A locked cash drawer only authorized staff can open.</td>
+<td>Holds <code>cybercheck</code> Credit Card API key (<code>cc-api-creds</code>).</td>
+</tr>
+<tr>
+<td>17</td>
+<td><strong>PV &amp; PVC</strong></td>
+<td><code>PV</code> is the actual storage disk; <code>PVC</code> is a Pod&#39;s request for a disk.</td>
+<td><code>PV</code> = physical warehouse shelf; <code>PVC</code> = your rental ticket for it.</td>
+<td>Gives <code>customer-db</code> and <code>inventory-db</code> permanent disk space.</td>
+</tr>
+<tr>
+<td>18</td>
+<td><strong>StorageClass</strong></td>
+<td>A template that auto-creates storage disks on demand.</td>
+<td>A menu of disk tiers (&quot;Fast SSD&quot; vs &quot;Standard HDD&quot;).</td>
+<td>Provisions <code>fast-ssd</code> disks automatically for our DBs.</td>
+</tr>
+<tr>
+<td>19</td>
+<td><strong>NetworkPolicy</strong></td>
+<td>Firewall rules controlling which Pods can talk to which Pods or IPs.</td>
+<td>Badge-access doors between kitchen, vault, and loading dock.</td>
+<td>Lets <code>cybercheck</code> call the external Credit Card API on <code>:443</code>.</td>
+</tr>
+<tr>
+<td>20</td>
+<td><strong>ServiceAccount</strong></td>
+<td>An identity badge worn by a Pod when it talks to the Kubernetes API.</td>
+<td>An employee ID badge scanned at internal doors.</td>
+<td>Gives <code>cybercheck</code> its own identity (<code>cybercheck-sa</code>).</td>
+</tr>
+<tr>
+<td>21</td>
+<td><strong>RBAC (Role &amp; Binding)</strong></td>
+<td>Permission rules (<code>Role</code>) attached to a user or ServiceAccount (<code>RoleBinding</code>).</td>
+<td>Job permissions (&quot;Cashier can open register, not the safe&quot;).</td>
+<td>Ensures <code>cybercheck-sa</code> can read only its own Secrets.</td>
+</tr>
+<tr>
+<td>22</td>
+<td><strong>kubelet</strong></td>
+<td>The agent running on every Worker Node that starts and watches Pods.</td>
+<td>The station supervisor following orders from the Head Chef.</td>
+<td>Starts <code>ecommerce</code> containers via <code>containerd</code> and runs probes.</td>
+</tr>
+<tr>
+<td>23</td>
+<td><strong>etcd</strong></td>
+<td>The cluster&#39;s database storing every object and desired state.</td>
+<td>The master ledger book where every order and rule is written.</td>
+<td>Remembers that <code>ecommerce</code> wants 3 replicas.</td>
+</tr>
+<tr>
+<td>24</td>
+<td><strong>CRD &amp; Operator</strong></td>
+<td><code>CRD</code> adds a new object type; <code>Operator</code> is a custom robot managing it.</td>
+<td>Teaching the kitchen a new recipe (<code>CRD</code>) + hiring a specialist (<code>Operator</code>).</td>
+<td>Manages TLS certificates (<code>cert-manager</code>) or Postgres clusters.</td>
+</tr>
+<tr>
+<td>25</td>
+<td><strong>Reconciliation Loop</strong></td>
+<td>The endless <em>Observe -&gt; Compare -&gt; Fix</em> cycle that self-heals the cluster.</td>
+<td>A thermostat checking room temp and turning AC on/off forever.</td>
+<td>Keeps <code>ecommerce</code> at 3 Pods even if a server reboots.</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="chapter-00-glossary-tracker-30-day-cka-progress-tracker">30-Day CKA Progress Tracker</h2>
+<p>Check off each day as you complete all 7 sections (A through G) and the companion <code>labs/</code> exercises.</p>
+<h3 id="chapter-00-glossary-tracker-week-1-foundations-file-wiring-core-workloads">Week 1: Foundations, File Wiring &amp; Core Workloads</h3>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Topic</th>
+<th>CKA Exam Domain (Weight)</th>
+<th>Done</th>
+<th>Notes / Weak Areas</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="#day-01-cluster-architecture"><strong>Day 1</strong></a></td>
+<td>Cluster Architecture (Control Plane, Nodes, CRI/CNI/CSI, Reconcile Loop)</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 2</strong></td>
+<td>Reading K8s Codebases &amp; Tracing the 4 File Connection Chains</td>
+<td>Architecture (25%) / Troubleshooting (30%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 3</strong></td>
+<td>Pods, Multi-Container Patterns (Init, Sidecars) &amp; Lifecycles</td>
+<td>Workloads &amp; Scheduling (15%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 4</strong></td>
+<td>Deployments, ReplicaSets, Rolling Updates, Rollbacks &amp; Probes</td>
+<td>Workloads &amp; Scheduling (15%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 5</strong></td>
+<td>StatefulSets, DaemonSets, Jobs &amp; CronJobs (Building D1 &amp; D2)</td>
+<td>Workloads (15%) / Storage (10%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 6</strong></td>
+<td>ConfigMaps, Secrets &amp; Preventing Credential Leaks</td>
+<td>Workloads (15%) / Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 7</strong></td>
+<td><strong>Week 1 Review &amp; Capstone Lab</strong> (Wiring the Core Online Order System)</td>
+<td>Mixed Lab</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+</tbody></table>
+<h3 id="chapter-00-glossary-tracker-week-2-storage-scheduling-networking">Week 2: Storage, Scheduling &amp; Networking</h3>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Topic</th>
+<th>CKA Exam Domain (Weight)</th>
+<th>Done</th>
+<th>Notes / Weak Areas</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Day 8</strong></td>
+<td>Storage Chains (PV, PVC, StorageClass, Access Modes, Reclaim)</td>
+<td>Storage (10%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 9</strong></td>
+<td>Resource Management (Requests, Limits, QoS, OOMKilled, Quota, PDB)</td>
+<td>Workloads &amp; Scheduling (15%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 10</strong></td>
+<td>Pod Scheduling (nodeSelector, Affinity, Taints, Static Pods, HPA)</td>
+<td>Workloads &amp; Scheduling (15%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 11</strong></td>
+<td>Service Discovery (ClusterIP, NodePort, LB, Headless, EndpointSlices, DNS)</td>
+<td>Services &amp; Networking (20%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 12</strong></td>
+<td>North-South Traffic (Ingress, TLS/cert-manager, Gateway API)</td>
+<td>Services &amp; Networking (20%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 13</strong></td>
+<td>Zero-Trust Networking (NetworkPolicies: Default-Deny &amp; Locking Arrows)</td>
+<td>Services &amp; Networking (20%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 14</strong></td>
+<td><strong>Week 2 Networking &amp; Storage Troubleshooting Lab</strong></td>
+<td>Troubleshooting (30%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+</tbody></table>
+<h3 id="chapter-00-glossary-tracker-week-3-security-packaging-cluster-administration">Week 3: Security, Packaging &amp; Cluster Administration</h3>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Topic</th>
+<th>CKA Exam Domain (Weight)</th>
+<th>Done</th>
+<th>Notes / Weak Areas</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Day 15</strong></td>
+<td>RBAC Security Chain (ServiceAccounts, Roles, Bindings, <code>auth can-i</code>)</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 16</strong></td>
+<td>Container Hardening (<code>securityContext</code>, Non-Root, PSS, Admission)</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 17</strong></td>
+<td>Helm &amp; Kustomize (Reading Templates vs. Auditing Rendered Output)</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 18</strong></td>
+<td>CRDs, Operators &amp; GitOps Fundamentals</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 19</strong></td>
+<td>Cluster Lifecycle with <code>kubeadm</code> (Upgrades, <code>cordon</code> &amp; <code>drain</code>)</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 20</strong></td>
+<td><code>etcd</code> Internals, Snapshot Backups &amp; Disaster Recovery Restores</td>
+<td>Cluster Architecture (25%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 21</strong></td>
+<td><strong>Week 3 Security &amp; Cluster Admin Practice Lab</strong></td>
+<td>Mixed Lab</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+</tbody></table>
+<h3 id="chapter-00-glossary-tracker-week-4-troubleshooting-mastery-cka-exam-readiness">Week 4: Troubleshooting Mastery &amp; CKA Exam Readiness</h3>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Topic</th>
+<th>CKA Exam Domain (Weight)</th>
+<th>Done</th>
+<th>Notes / Weak Areas</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Day 22</strong></td>
+<td>Workload Troubleshooting Playbook (Pending, ImagePull, CrashLoop, OOM)</td>
+<td>Troubleshooting (30%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 23</strong></td>
+<td>Networking Troubleshooting Playbook (CoreDNS, Endpoints, NetPol, 502s)</td>
+<td>Troubleshooting (30%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 24</strong></td>
+<td>Control Plane &amp; Node Troubleshooting (kubelet, Static Pods, Certs)</td>
+<td>Troubleshooting (30%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 25</strong></td>
+<td>Cluster Observability &amp; Debugging (Metrics Server, Events, Logs)</td>
+<td>Troubleshooting (30%)</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 26</strong></td>
+<td>CKA Exam Speed &amp; Strategy (CLI tricks, <code>explain</code>, <code>jsonpath</code>, docs)</td>
+<td>Exam Strategy</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 27</strong></td>
+<td><strong>Full-Length CKA Mock Exam #1</strong> (17 Timed Scenarios + Walkthrough)</td>
+<td>Full Mock</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 28</strong></td>
+<td>AI-Generated PR Audit Marathon &amp; Weak-Area Drilling</td>
+<td>Audit &amp; Debug</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 29</strong></td>
+<td><strong>Full-Length CKA Mock Exam #2</strong> (Hard Mode + Walkthrough)</td>
+<td>Full Mock</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Day 30</strong></td>
+<td>Final Exam-Day Cheatsheet, Command Reference &amp; Mental Checklist</td>
+<td>Final Review</td>
+<td>&#9744;</td>
+<td></td>
+</tr>
+</tbody></table>
+
+</article>
+<article class="chapter-block" id="day-01-cluster-architecture">
+<div class="back-to-toc"><a href="#toc">&uarr; Back to Table of Contents</a></div>
+<h1 id="day-01-cluster-architecture-day-1-cluster-architecture-control-plane-worker-nodes-the-reconciliation-loop">Day 1: Cluster Architecture — Control Plane, Worker Nodes &amp; The Reconciliation Loop</h1>
+<p><strong>CKA Exam Domain:</strong> Cluster Architecture, Installation &amp; Configuration (25%)<br><strong>Online Order System Focus:</strong> How the cluster receives, schedules, and self-heals the <code>ecommerce</code> (&quot;Process Order&quot;) service inside <code>order-system</code>.</p>
+<hr>
+<h2 id="day-01-cluster-architecture-section-a-before-you-read-plain-english-keywords">Section A: Before You Read — Plain-English Keywords</h2>
+<p>Before we trace a single packet or read a line of YAML, let us define every new technical term you will see in this chapter in plain English.</p>
+<table>
+<thead>
+<tr>
+<th>Keyword</th>
+<th>Plain-English Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Control Plane</strong></td>
+<td>The group of brain components that make decisions, store cluster state, and keep everything healthy. It usually does not run your app containers.</td>
+</tr>
+<tr>
+<td><strong>Worker Node</strong></td>
+<td>A Linux server (virtual machine or physical box) that provides CPU, memory, and disk to actually run your app containers.</td>
+</tr>
+<tr>
+<td><strong>kube-apiserver</strong></td>
+<td>The front door of the Control Plane. Every <code>kubectl</code> command and every internal component talks to the cluster through this HTTPS REST API.</td>
+</tr>
+<tr>
+<td><strong>etcd</strong></td>
+<td>A fast, reliable key-value database that stores every single Kubernetes object and its desired state. Only <code>kube-apiserver</code> talks to it.</td>
+</tr>
+<tr>
+<td><strong>kube-scheduler</strong></td>
+<td>The matchmaker. It watches for newly created Pods that do not have a home yet and picks the best Worker Node for each one.</td>
+</tr>
+<tr>
+<td><strong>kube-controller-manager</strong></td>
+<td>A background program that runs dozens of small watchdogs (&quot;controllers&quot;). Each watchdog compares what you asked for against what is actually running.</td>
+</tr>
+<tr>
+<td><strong>kubelet</strong></td>
+<td>The agent running directly on every Worker Node. It takes orders from the Control Plane, starts containers, and reports back whether they are healthy.</td>
+</tr>
+<tr>
+<td><strong>kube-proxy</strong></td>
+<td>A small networking helper on every Worker Node that writes Linux firewall/routing rules (<code>iptables</code> or <code>IPVS</code>) so Services can reach Pods.</td>
+</tr>
+<tr>
+<td><strong>CRI (Container Runtime Interface)</strong></td>
+<td>The standard plug-in contract that lets <code>kubelet</code> talk to container engines like <code>containerd</code> or <code>CRI-O</code> to pull images and start containers.</td>
+</tr>
+<tr>
+<td><strong>CNI (Container Network Interface)</strong></td>
+<td>The networking plug-in (such as Calico or Cilium) that gives every Pod its own unique IP address and enforces firewall rules.</td>
+</tr>
+<tr>
+<td><strong>CSI (Container Storage Interface)</strong></td>
+<td>The storage plug-in that attaches real cloud or local disks to Worker Nodes so databases can save files permanently.</td>
+</tr>
+<tr>
+<td><strong>Manifest</strong></td>
+<td>A YAML (or JSON) file that describes the Kubernetes objects you want to create, such as a Deployment or Service.</td>
+</tr>
+<tr>
+<td><strong>Desired vs. Actual State</strong></td>
+<td><strong>Desired State</strong> is what your YAML asks for (for example, &quot;run 3 copies of <code>ecommerce</code>&quot;). <strong>Actual State</strong> is what is truly running on the nodes right now.</td>
+</tr>
+<tr>
+<td><strong>Reconciliation Loop</strong></td>
+<td>The never-ending cycle (<em>Observe -&gt; Compare -&gt; Fix</em>) that Kubernetes uses to push Actual State until it matches Desired State.</td>
+</tr>
+<tr>
+<td><strong>Static Pod</strong></td>
+<td>A special Pod managed directly by <code>kubelet</code> from a YAML file in <code>/etc/kubernetes/manifests/</code> on the node, without needing the API Server first.</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="day-01-cluster-architecture-section-b-the-big-picture-everyday-analogy">Section B: The Big Picture &amp; Everyday Analogy</h2>
+<p>If you have used Docker on your laptop, you already know how to run a single container with <code>docker run</code>. That works great for one app on one machine.</p>
+<p>In production, however, our <strong>Online Order System</strong> has seven moving parts: an entry gateway, the <code>ecommerce</code> API, <code>cybercheck</code> for credit card checks, <code>shipping</code>, and two databases (<code>customer-db</code> and <code>inventory-db</code>). If a single server crashes at 3:00 AM, customers cannot place orders.</p>
+<p>Kubernetes solves this by turning a group of Linux servers into <strong>one self-healing system</strong>. To understand how, picture a <strong>busy restaurant</strong>:</p>
+<ol>
+<li><strong>The Control Plane is the Head Chef and Order Board.</strong> The Head Chef (<code>kube-apiserver</code>) receives new order tickets, pins them onto the master clipboard (<code>etcd</code>), assigns each dish to a free station (<code>kube-scheduler</code>), and keeps checking that every station has the right number of cooks (<code>kube-controller-manager</code>).</li>
+<li><strong>Worker Nodes are the Kitchen Stations.</strong> Each station has a station supervisor (<code>kubelet</code>) who reads the assigned tickets, tells the actual cook (<code>containerd</code> via CRI) to cook the dish, makes sure plates can move between stations (<code>CNI</code> + <code>kube-proxy</code>), and grabs ingredients from the pantry (<code>CSI</code>).</li>
+<li><strong>The Reconciliation Loop is the Head Chef&#39;s eyes.</strong> If a cook walks out (a container crashes) or a stove breaks (a Worker Node goes offline), the Head Chef notices that Actual State (2 cooks) no longer matches Desired State (3 cooks) and immediately assigns a replacement.</li>
+</ol>
+<p>In our <strong>Online Order System</strong>, you never SSH into Worker Node 2 and manually type <code>docker run ecommerce</code>. Instead, you hand a YAML manifest to the Head Chef (<code>kube-apiserver</code>) saying: <em>&quot;Keep 3 copies of <code>ecommerce</code> running inside the <code>order-system</code> namespace.&quot;</em> The cluster&#39;s architecture handles the rest.</p>
+<hr>
+<h2 id="day-01-cluster-architecture-section-c-deep-dive-textbook-walkthrough">Section C: Deep-Dive Textbook Walkthrough</h2>
+<p>Let us trace what actually happens inside Kubernetes, step by step, the moment you run <code>kubectl apply -f 01-ecommerce-deploy.yaml</code> to launch our <strong>E-Commerce Service</strong> (&quot;Process Order&quot;).</p>
+<div class="inline-svg-diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 310" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="d1-arr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <polygon points="0 0, 7 3.5, 0 7" fill="#1D4ED8"/>
+    </marker>
+    <marker id="d1-arr-g" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <polygon points="0 0, 7 3.5, 0 7" fill="#047857"/>
+    </marker>
+  </defs>
+  <rect width="680" height="310" fill="#F8FAFC" rx="6"/>
+  <text x="16" y="24" font-size="11.5" font-weight="800" fill="#0F172A">What Happens Inside Kubernetes When You Apply ecommerce-deploy.yaml</text>
+
+  <!-- Step 1 -->
+  <rect x="16" y="40" width="128" height="62" rx="6" fill="#0F172A"/>
+  <text x="80" y="60" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">1. kubectl apply</text>
+  <text x="80" y="76" text-anchor="middle" font-size="8.5" fill="#93C5FD">Sends YAML as JSON</text>
+  <text x="80" y="90" text-anchor="middle" font-size="8.5" fill="#CBD5E1">over HTTPS (:6443)</text>
+
+  <line x1="144" y1="71" x2="170" y2="71" stroke="#1D4ED8" stroke-width="2" marker-end="url(#d1-arr)"/>
+
+  <!-- Step 2 -->
+  <rect x="174" y="40" width="166" height="62" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="257" y="59" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">2. kube-apiserver</text>
+  <text x="257" y="74" text-anchor="middle" font-size="8.4" fill="#334155">AuthN &rarr; AuthZ (RBAC)</text>
+  <text x="257" y="88" text-anchor="middle" font-size="8.4" fill="#334155">&rarr; Admission &rarr; Validate</text>
+
+  <line x1="340" y1="71" x2="366" y2="71" stroke="#1D4ED8" stroke-width="2" marker-end="url(#d1-arr)"/>
+
+  <!-- Step 3 -->
+  <rect x="370" y="40" width="136" height="62" rx="6" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+  <text x="438" y="59" text-anchor="middle" font-size="10" font-weight="800" fill="#C2410C">3. etcd</text>
+  <text x="438" y="74" text-anchor="middle" font-size="8.4" fill="#334155">Saves Desired State</text>
+  <text x="438" y="88" text-anchor="middle" font-size="8.4" fill="#334155">(replicas: 3) safely</text>
+
+  <line x1="506" y1="71" x2="532" y2="71" stroke="#1D4ED8" stroke-width="2" marker-end="url(#d1-arr)"/>
+
+  <!-- Step 4 -->
+  <rect x="536" y="40" width="128" height="62" rx="6" fill="#F1F5F9" stroke="#334155" stroke-width="1.5"/>
+  <text x="600" y="58" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0F172A">4. Controllers</text>
+  <text x="600" y="73" text-anchor="middle" font-size="8.3" fill="#334155">Deploy &rarr; ReplicaSet</text>
+  <text x="600" y="87" text-anchor="middle" font-size="8.3" fill="#334155">&rarr; 3 Pending Pods</text>
+
+  <!-- Arrow down from Step 4 to Step 5 -->
+  <line x1="600" y1="102" x2="600" y2="132" stroke="#1D4ED8" stroke-width="2" marker-end="url(#d1-arr)"/>
+
+  <!-- Step 5 -->
+  <rect x="466" y="136" width="198" height="62" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="565" y="155" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">5. kube-scheduler</text>
+  <text x="565" y="170" text-anchor="middle" font-size="8.4" fill="#334155">Filter + Score Worker Nodes</text>
+  <text x="565" y="184" text-anchor="middle" font-size="8.4" fill="#334155">Sets spec.nodeName = worker-1</text>
+
+  <line x1="466" y1="167" x2="438" y2="167" stroke="#1D4ED8" stroke-width="2" marker-end="url(#d1-arr)"/>
+
+  <!-- Step 6 -->
+  <rect x="242" y="136" width="192" height="62" rx="6" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.5"/>
+  <text x="338" y="155" text-anchor="middle" font-size="10" font-weight="800" fill="#0F172A">6. kubelet (on worker-1)</text>
+  <text x="338" y="170" text-anchor="middle" font-size="8.4" fill="#334155">Sees Pod assigned to me!</text>
+  <text x="338" y="184" text-anchor="middle" font-size="8.4" fill="#334155">Calls CRI, CNI, CSI plugins</text>
+
+  <line x1="242" y1="167" x2="214" y2="167" stroke="#1D4ED8" stroke-width="2" marker-end="url(#d1-arr)"/>
+
+  <!-- Step 7 -->
+  <rect x="16" y="136" width="194" height="62" rx="6" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="113" y="155" text-anchor="middle" font-size="10" font-weight="800" fill="#1E3A8A">7. Pod Running &amp; Ready</text>
+  <text x="113" y="170" text-anchor="middle" font-size="8.4" fill="#334155">containerd starts app (:8080)</text>
+  <text x="113" y="184" text-anchor="middle" font-size="8.4" fill="#334155">CNI gives IP; kubelet reports OK</text>
+
+  <!-- Bottom note -->
+  <rect x="16" y="216" width="648" height="78" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+  <text x="28" y="236" font-size="9.5" font-weight="800" fill="#1E3A8A">Notice the Hub-and-Spoke Pattern:</text>
+  <text x="28" y="253" font-size="8.8" fill="#1E40AF">1. kube-scheduler NEVER talks to kubelet directly. It only updates spec.nodeName via kube-apiserver.</text>
+  <text x="28" y="268" font-size="8.8" fill="#1E40AF">2. kubelet NEVER writes to etcd directly. It reports status back to kube-apiserver, which updates etcd.</text>
+  <text x="28" y="283" font-size="8.8" fill="#1E40AF">3. Every component watches kube-apiserver for changes. This loose coupling is why Kubernetes scales.</text>
+</svg>
+</div>
+
+<h3 id="day-01-cluster-architecture-step-1-3-the-api-server-gatekeeper-and-etcd">Step 1–3: The API Server Gatekeeper and <code>etcd</code></h3>
+<p>When you run <code>kubectl apply</code>, your CLI converts your YAML into JSON and sends an HTTPS request to <code>kube-apiserver</code> on port <code>6443</code>. Think of <code>kube-apiserver</code> as a strict security gatekeeper with three checkpoints:</p>
+<ol>
+<li><strong>Authentication (Who are you?):</strong> Checks your client certificate or bearer token from <code>~/.kube/config</code>.</li>
+<li><strong>Authorization (Are you allowed?):</strong> Checks <strong>RBAC</strong> rules to verify you have permission to create Deployments in namespace <code>order-system</code>.</li>
+<li><strong>Admission Control (Is this safe and valid?):</strong> Runs mutating plugins (which might inject defaults) and validating plugins (which reject malformed YAML or insecure Pods).</li>
+</ol>
+<p>Only after passing all three gates does <code>kube-apiserver</code> write your Deployment into <strong><code>etcd</code></strong>. Remember this rule for the CKA exam: <strong><code>kube-apiserver</code> is the ONLY component in the entire cluster that talks directly to <code>etcd</code></strong>.</p>
+<h3 id="day-01-cluster-architecture-step-4-5-controllers-and-the-scheduler">Step 4–5: Controllers and the Scheduler</h3>
+<p>Once <code>etcd</code> saves the Deployment, two Control Plane brains react almost immediately:</p>
+<ul>
+<li><strong>The Deployment Controller &amp; ReplicaSet Controller</strong> (inside <code>kube-controller-manager</code>) notice a new Deployment asking for <code>replicas: 3</code>. The Deployment Controller creates a <strong>ReplicaSet</strong>, and the ReplicaSet Controller creates <strong>3 Pod records</strong> in <code>etcd</code>. Right now, those Pods are in <code>Pending</code> state because <code>spec.nodeName</code> is empty.</li>
+<li><strong><code>kube-scheduler</code></strong> watches <code>kube-apiserver</code> for Pods with an empty <code>spec.nodeName</code>. For each Pod, it runs a two-step algorithm:<ol>
+<li><strong>Filtering:</strong> Crosses out any Worker Node that lacks enough free CPU/memory, has blocking Taints, or fails <code>nodeSelector</code> rules.</li>
+<li><strong>Scoring:</strong> Ranks the remaining nodes (for example, preferring nodes with more free RAM or spreading Pods across different nodes) and binds the Pod by setting <code>spec.nodeName: worker-1</code>.</li>
+</ol>
+</li>
+</ul>
+<h3 id="day-01-cluster-architecture-step-6-7-kubelet-cri-cni-and-csi-on-the-worker-node">Step 6–7: <code>kubelet</code> + CRI, CNI, and CSI on the Worker Node</h3>
+<p>Every Worker Node runs <strong><code>kubelet</code></strong>, which watches <code>kube-apiserver</code> for Pods assigned to its own node name. When <code>worker-1</code>&#39;s <code>kubelet</code> sees our <code>ecommerce</code> Pod, it coordinates three standard plug-ins:</p>
+<ul>
+<li><strong>CRI (<code>containerd</code>):</strong> Pulls the container image (e.g., <code>nginx:1.27-alpine</code>) and starts the isolated Linux process using cgroups and namespaces. You can inspect this layer directly on a node with <code>crictl ps</code>.</li>
+<li><strong>CNI (e.g., Calico or Cilium):</strong> Creates the Pod&#39;s virtual network interface and assigns a unique cluster IP (such as <code>10.244.1.5</code>).</li>
+<li><strong>CSI:</strong> Attaches and mounts any requested storage volumes (used heavily by <code>customer-db</code> and <code>inventory-db</code> starting on Day 5 and Day 8).</li>
+</ul>
+<p>Meanwhile, <strong><code>kube-proxy</code></strong> on every Worker Node watches Services and <code>EndpointSlices</code>, updating local <code>iptables</code> or <code>IPVS</code> rules so traffic hitting <code>ecommerce-svc</code> forwards to <code>10.244.1.5:8080</code>.</p>
+<h3 id="day-01-cluster-architecture-static-pods-the-bootstrap-trick">Static Pods: The Bootstrap Trick</h3>
+<p>You might wonder: <em>&quot;If <code>kubelet</code> watches <code>kube-apiserver</code>, how does <code>kube-apiserver</code> itself start when a cluster boots?&quot;</em></p>
+<p>In <code>kubeadm</code> clusters (covered on Day 19 and tested heavily on the CKA), <code>kubelet</code> on the Control Plane node watches a local folder: <strong><code>/etc/kubernetes/manifests/</code></strong>. Any YAML file placed there (<code>kube-apiserver.yaml</code>, <code>etcd.yaml</code>, <code>kube-scheduler.yaml</code>, <code>kube-controller-manager.yaml</code>) is started directly by <code>kubelet</code> as a <strong>Static Pod</strong>.</p>
+<hr>
+<h2 id="day-01-cluster-architecture-section-d-multi-file-code-walkthrough-connection-map">Section D: Multi-File Code Walkthrough &amp; Connection Map</h2>
+<p>In real projects, AI tools and platform teams split resources into separate files. Let us examine the three starter files for our <code>ecommerce</code> service inside <code>labs/day-01/working/</code>.</p>
+<h3 id="day-01-cluster-architecture-file-1-00-namespace-yaml">File 1: <code>00-namespace.yaml</code></h3>
+<pre><code class="hljs language-yaml"><span class="hljs-attr">apiVersion:</span> <span class="hljs-string">v1</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">Namespace</span>
+<span class="hljs-attr">metadata:</span>
+  <span class="hljs-attr">name:</span> <span class="hljs-string">order-system</span>          <span class="hljs-comment"># Isolates all 7 Online Order System apps</span>
+  <span class="hljs-attr">labels:</span>
+    <span class="hljs-attr">project:</span> <span class="hljs-string">online-orders</span>    <span class="hljs-comment"># Helpful for NetworkPolicies &amp; org queries</span></code></pre>
+<h3 id="day-01-cluster-architecture-file-2-01-ecommerce-deploy-yaml">File 2: <code>01-ecommerce-deploy.yaml</code></h3>
+<pre><code class="hljs language-yaml"><span class="hljs-attr">apiVersion:</span> <span class="hljs-string">apps/v1</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">Deployment</span>
+<span class="hljs-attr">metadata:</span>
+  <span class="hljs-attr">name:</span> <span class="hljs-string">ecommerce</span>
+  <span class="hljs-attr">namespace:</span> <span class="hljs-string">order-system</span>     <span class="hljs-comment"># Must match 00-namespace.yaml metadata.name</span>
+<span class="hljs-attr">spec:</span>
+  <span class="hljs-attr">replicas:</span> <span class="hljs-number">3</span>                 <span class="hljs-comment"># Desired State: keep 3 Pods running 24/7</span>
+  <span class="hljs-attr">selector:</span>
+    <span class="hljs-attr">matchLabels:</span>
+      <span class="hljs-attr">app:</span> <span class="hljs-string">ecommerce</span>          <span class="hljs-comment"># Deployment owns Pods with this label</span>
+  <span class="hljs-attr">template:</span>
+    <span class="hljs-attr">metadata:</span>
+      <span class="hljs-attr">labels:</span>
+        <span class="hljs-attr">app:</span> <span class="hljs-string">ecommerce</span>        <span class="hljs-comment"># [LINK A] Must match Service spec.selector!</span>
+        <span class="hljs-attr">tier:</span> <span class="hljs-string">frontend</span>
+    <span class="hljs-attr">spec:</span>
+      <span class="hljs-attr">containers:</span>
+        <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">ecommerce-api</span>
+          <span class="hljs-attr">image:</span> <span class="hljs-string">nginx:1.27-alpine</span>
+          <span class="hljs-attr">ports:</span>
+            <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">http</span>
+              <span class="hljs-attr">containerPort:</span> <span class="hljs-number">80</span>  <span class="hljs-comment"># [LINK B] Port app listens on inside Pod</span>
+          <span class="hljs-attr">resources:</span>
+            <span class="hljs-attr">requests:</span>            <span class="hljs-comment"># Guaranteed minimum for kube-scheduler</span>
+              <span class="hljs-attr">cpu:</span> <span class="hljs-string">&quot;100m&quot;</span>
+              <span class="hljs-attr">memory:</span> <span class="hljs-string">&quot;128Mi&quot;</span>
+            <span class="hljs-attr">limits:</span>              <span class="hljs-comment"># Hard ceiling to protect Worker Node</span>
+              <span class="hljs-attr">cpu:</span> <span class="hljs-string">&quot;250m&quot;</span>
+              <span class="hljs-attr">memory:</span> <span class="hljs-string">&quot;256Mi&quot;</span></code></pre>
+<h3 id="day-01-cluster-architecture-file-3-02-ecommerce-svc-yaml">File 3: <code>02-ecommerce-svc.yaml</code></h3>
+<pre><code class="hljs language-yaml"><span class="hljs-attr">apiVersion:</span> <span class="hljs-string">v1</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">Service</span>
+<span class="hljs-attr">metadata:</span>
+  <span class="hljs-attr">name:</span> <span class="hljs-string">ecommerce-svc</span>
+  <span class="hljs-attr">namespace:</span> <span class="hljs-string">order-system</span>     <span class="hljs-comment"># Must be in the SAME namespace as Pods</span>
+<span class="hljs-attr">spec:</span>
+  <span class="hljs-attr">type:</span> <span class="hljs-string">ClusterIP</span>             <span class="hljs-comment"># Internal virtual IP inside the cluster</span>
+  <span class="hljs-attr">selector:</span>
+    <span class="hljs-attr">app:</span> <span class="hljs-string">ecommerce</span>            <span class="hljs-comment"># [LINK A] Must match Pod template labels!</span>
+  <span class="hljs-attr">ports:</span>
+    <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">http</span>
+      <span class="hljs-attr">port:</span> <span class="hljs-number">80</span>                <span class="hljs-comment"># Port other services call (ecommerce-svc:80)</span>
+      <span class="hljs-attr">targetPort:</span> <span class="hljs-number">80</span>          <span class="hljs-comment"># [LINK B] Must match containerPort in Pod!</span></code></pre>
+<h3 id="day-01-cluster-architecture-the-traffic-chain-connection-map">The Traffic Chain Connection Map</h3>
+<p>When you trace multi-file YAML, always verify that the <strong>linking fields</strong> match character-for-character across files:</p>
+<pre><code class="language-plaintext">[File: 02-ecommerce-svc.yaml]                 [File: 01-ecommerce-deploy.yaml]
+  metadata.namespace: order-system  &lt;======&gt;    metadata.namespace: order-system
+  spec.selector:                                spec.template.metadata.labels:
+    app: ecommerce                  ==[LINK A]==&gt; app: ecommerce
+  spec.ports[0].targetPort: 80      ==[LINK B]==&gt; containers[0].ports[0].containerPort: 80
+                                                         |
+                                                         v
+                                                [Auto-created EndpointSlice]
+                                                  endpoints:
+                                                    - 10.244.1.5:80
+                                                    - 10.244.2.9:80
+                                                    - 10.244.2.14:80</code></pre>
+<p>Notice why <code>spec.selector</code> in the Service points to <strong><code>spec.template.metadata.labels</code></strong> on the Deployment—not the Deployment&#39;s own <code>metadata.name</code>! Services route to <strong>Pods</strong>, never to Deployments directly.</p>
+<hr>
+<h2 id="day-01-cluster-architecture-section-e-review-the-ai-s-code-audit-challenge">Section E: &quot;Review the AI&#39;s Code&quot; Audit Challenge</h2>
+<p>An AI coding assistant was asked to generate a single-file manifest (<code>labs/day-01/ai-audit-broken/ecommerce-ai-pr.yaml</code>) to deploy the <code>ecommerce</code> service into <code>order-system</code>. <strong>Before looking at the Answer Key below, read every line and hunt for 3 subtle bugs that will break production.</strong></p>
+<pre><code class="hljs language-yaml"><span class="hljs-attr">apiVersion:</span> <span class="hljs-string">apps/v1</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">Deployment</span>
+<span class="hljs-attr">metadata:</span>
+  <span class="hljs-attr">name:</span> <span class="hljs-string">ecommerce</span>
+  <span class="hljs-attr">namespace:</span> <span class="hljs-string">order-system</span>
+<span class="hljs-attr">spec:</span>
+  <span class="hljs-attr">replicas:</span> <span class="hljs-number">2</span>
+  <span class="hljs-attr">selector:</span>
+    <span class="hljs-attr">matchLabels:</span>
+      <span class="hljs-attr">app:</span> <span class="hljs-string">ecommerce</span>
+  <span class="hljs-attr">template:</span>
+    <span class="hljs-attr">metadata:</span>
+      <span class="hljs-attr">labels:</span>
+        <span class="hljs-attr">app:</span> <span class="hljs-string">ecommerce</span>
+    <span class="hljs-attr">spec:</span>
+      <span class="hljs-attr">containers:</span>
+        <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">ecommerce-api</span>
+          <span class="hljs-attr">image:</span> <span class="hljs-string">nginx:1.27-alpine</span>
+          <span class="hljs-attr">ports:</span>
+            <span class="hljs-bullet">-</span> <span class="hljs-attr">containerPort:</span> <span class="hljs-number">8080</span>
+<span class="hljs-meta">---</span>
+<span class="hljs-attr">apiVersion:</span> <span class="hljs-string">v1</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">Service</span>
+<span class="hljs-attr">metadata:</span>
+  <span class="hljs-attr">name:</span> <span class="hljs-string">ecommerce-svc</span>
+  <span class="hljs-attr">namespace:</span> <span class="hljs-string">order-system</span>
+<span class="hljs-attr">spec:</span>
+  <span class="hljs-attr">type:</span> <span class="hljs-string">ClusterIP</span>
+  <span class="hljs-attr">selector:</span>
+    <span class="hljs-attr">app:</span> <span class="hljs-string">ecommerce-web</span>
+  <span class="hljs-attr">ports:</span>
+    <span class="hljs-bullet">-</span> <span class="hljs-attr">port:</span> <span class="hljs-number">80</span>
+      <span class="hljs-attr">targetPort:</span> <span class="hljs-number">80</span></code></pre>
+<h3 id="day-01-cluster-architecture-audit-answer-key-3-production-bugs-caught">Audit Answer Key (3 Production Bugs Caught)</h3>
+<ol>
+<li><p><strong>Bug 1 — Traffic Chain Broken (<code>selector</code> vs <code>labels</code> mismatch):</strong></p>
+<ul>
+<li><strong>Where:</strong> <code>Service.spec.selector</code> says <code>app: ecommerce-web</code>, while the Deployment&#39;s <code>template.metadata.labels</code> says <code>app: ecommerce</code>.</li>
+<li><strong>Why it breaks production:</strong> Both the Deployment and Service apply without any error! However, the Service finds <strong>zero matching Pods</strong>, so its <code>EndpointSlice</code> stays completely empty. Every order request to <code>ecommerce-svc</code> fails with <code>Connection refused</code> or <code>503</code>.</li>
+<li><strong>How to catch it fast:</strong> Run <code>kubectl get endpointslices -n order-system</code> (or <code>kubectl describe svc ecommerce-svc -n order-system</code> and check the <code>Endpoints:</code> line). If it says <code>&lt;none&gt;</code>, your labels do not match.</li>
+</ul>
+</li>
+<li><p><strong>Bug 2 — Traffic Chain Broken (<code>targetPort</code> vs <code>containerPort</code> mismatch):</strong></p>
+<ul>
+<li><strong>Where:</strong> The container declares <code>containerPort: 8080</code>, but the Service sends traffic to <code>targetPort: 80</code>.</li>
+<li><strong>Why it breaks production:</strong> Even after fixing Bug 1, <code>kube-proxy</code> forwards packets to port <code>80</code> on the Pod, where nothing (or the wrong process) is listening on <code>8080</code>.</li>
+<li><strong>How to catch it fast:</strong> Compare <code>TargetPort</code> in <code>kubectl describe svc ecommerce-svc -n order-system</code> against <code>Port</code> in <code>kubectl describe pod &lt;pod&gt; -n order-system</code>.</li>
+</ul>
+</li>
+<li><p><strong>Bug 3 — Missing Resource Requests/Limits &amp; No Non-Root Hardening:</strong></p>
+<ul>
+<li><strong>Where:</strong> The container block has no <code>resources.requests</code> or <code>resources.limits</code>, and no <code>securityContext</code>.</li>
+<li><strong>Why it breaks production:</strong> Without <code>requests</code>/<code>limits</code>, the Pod gets <strong>BestEffort</strong> quality-of-service, meaning <code>kubelet</code> will kill it <strong>first</strong> if a Worker Node runs low on memory, and a memory leak in <code>ecommerce</code> can crash <code>customer-db</code> on the same node.</li>
+<li><strong>How to catch it fast:</strong> Run <code>kubectl get pod &lt;pod&gt; -n order-system -o jsonpath=&#39;{.status.qosClass}&#39;</code>. If it prints <code>BestEffort</code>, resource specs are missing.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="day-01-cluster-architecture-section-f-cka-exam-speed-inspection-toolkit">Section F: CKA Exam Speed &amp; Inspection Toolkit</h2>
+<p>On the CKA exam, you do not have time to guess. Memorize these fast inspection commands and imperative shortcuts.</p>
+<h3 id="day-01-cluster-architecture-read-only-cluster-architecture-inspection-commands">Read-Only Cluster &amp; Architecture Inspection Commands</h3>
+<table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Check node health, K8s version, OS &amp; runtime</td>
+<td><code>kubectl get nodes -o wide</code></td>
+</tr>
+<tr>
+<td>List all Control Plane &amp; system Pods</td>
+<td><code>kubectl get pods -n kube-system -o wide</code></td>
+</tr>
+<tr>
+<td>Inspect a node&#39;s CPU/RAM capacity &amp; taints</td>
+<td><code>kubectl describe node &lt;node-name&gt;</code></td>
+</tr>
+<tr>
+<td>Verify API resources &amp; shortnames (<code>po</code>, <code>deploy</code>, <code>svc</code>)</td>
+<td><code>kubectl api-resources</code></td>
+</tr>
+<tr>
+<td>Check why a Pod is stuck or failing</td>
+<td><code>kubectl describe pod &lt;pod&gt; -n order-system</code></td>
+</tr>
+<tr>
+<td>Check if a Service actually found its Pods</td>
+<td><code>kubectl get endpointslices -n order-system</code></td>
+</tr>
+<tr>
+<td>Sort cluster events by newest first</td>
+<td><code>kubectl get events -n order-system --sort-by=.lastTimestamp</code></td>
+</tr>
+<tr>
+<td>Read <code>kubelet</code> logs on a broken node (via SSH)</td>
+<td><code>journalctl -u kubelet -n 50 --no-pager</code></td>
+</tr>
+<tr>
+<td>List containers on a node when <code>apiserver</code> is down</td>
+<td><code>crictl ps -a</code></td>
+</tr>
+</tbody></table>
+<h3 id="day-01-cluster-architecture-fast-imperative-cli-shortcuts-the-30-speed-boost">Fast Imperative CLI Shortcuts (The 30% Speed Boost)</h3>
+<pre><code class="hljs language-bash"><span class="hljs-comment"># Set these two helpers at the start of every practice session or exam</span>
+<span class="hljs-built_in">alias</span> k=kubectl
+<span class="hljs-built_in">export</span> <span class="hljs-keyword">do</span>=<span class="hljs-string">&quot;--dry-run=client -o yaml&quot;</span>
+
+<span class="hljs-comment"># 1. Create a namespace in 1 second</span>
+k create ns order-system
+
+<span class="hljs-comment"># 2. Generate a Deployment YAML without typing boilerplate</span>
+k create deploy ecommerce <span class="hljs-attr">--image</span>=nginx:1.27-alpine <span class="hljs-attr">--replicas</span>=3 <span class="hljs-attr">--port</span>=80 <span class="hljs-attr">-n</span> order-system <span class="hljs-variable">$do</span> &gt; 01-deploy.yaml
+
+<span class="hljs-comment"># 3. Generate a matching ClusterIP Service YAML</span>
+k expose deploy ecommerce <span class="hljs-attr">--name</span>=ecommerce-svc <span class="hljs-attr">--port</span>=80 <span class="hljs-attr">--target-port</span>=80 <span class="hljs-attr">-n</span> order-system <span class="hljs-variable">$do</span> &gt; 02-svc.yaml</code></pre>
+<hr>
+<h2 id="day-01-cluster-architecture-section-g-end-of-day-cka-practice-exam-questions-2-tasks">Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)</h2>
+<p>Try solving both tasks on a local cluster (<code>kind</code>, <code>minikube</code>, <code>k3s</code>, or killer.sh) <strong>before</strong> reading the solutions.</p>
+<h3 id="day-01-cluster-architecture-task-1-control-plane-worker-node-architecture-audit-target-6-minutes">Task 1: Control Plane &amp; Worker Node Architecture Audit (Target: 6 Minutes)</h3>
+<ul>
+<li><strong>Context:</strong> General cluster inspection (no changes to cluster state).</li>
+<li><strong>Requirements:</strong><ol>
+<li>List all nodes in your cluster and write the <strong>name</strong> and <strong>Container Runtime</strong> version of every node to <code>/tmp/node-runtime.txt</code> (one node per line).</li>
+<li>Identify the Control Plane Pod responsible for storing cluster state (<code>etcd</code> or equivalent in your lab) in <code>kube-system</code> and save its Pod name to <code>/tmp/state-pod.txt</code>.</li>
+<li>Find out which directory on a Control Plane node <code>kubeadm</code> uses to launch Control Plane components as Static Pods (hint: check <code>kubelet</code> config or inspect the <code>kube-apiserver</code> Pod annotations/ownerReferences).</li>
+</ol>
+</li>
+</ul>
+<h3 id="day-01-cluster-architecture-task-2-rapid-imperative-deployment-service-wiring-self-healing-test-target-8-minutes">Task 2: Rapid Imperative Deployment, Service Wiring &amp; Self-Healing Test (Target: 8 Minutes)</h3>
+<ul>
+<li><strong>Namespace:</strong> <code>order-system</code> (create it if it does not exist).</li>
+<li><strong>Requirements:</strong><ol>
+<li>Using imperative <code>kubectl</code> commands, create a Deployment named <code>ecommerce</code> in <code>order-system</code> using image <code>nginx:1.27-alpine</code>, with <code>3</code> replicas and container port <code>80</code>.</li>
+<li>Expose <code>ecommerce</code> with a ClusterIP Service named <code>ecommerce-svc</code> on port <code>80</code> targeting <code>80</code>.</li>
+<li>Verify that the <code>EndpointSlice</code> for <code>ecommerce-svc</code> lists <strong>3</strong> ready IP addresses.</li>
+<li>Delete one <code>ecommerce</code> Pod and verify that the Reconciliation Loop immediately creates a replacement Pod so 3 are running again.</li>
+</ol>
+</li>
+</ul>
+<hr>
+<h3 id="day-01-cluster-architecture-solution-verification">Solution &amp; Verification</h3>
+<div class="callout-solution">
+<strong>Task 1 Solution & Verification:</strong>
+
+<pre><code class="hljs language-bash"><span class="hljs-comment"># 1. Record node names and container runtime versions</span>
+kubectl get nodes <span class="hljs-attr">-o</span> custom-columns=NAME:.metadata.name,RUNTIME:.status.nodeInfo.containerRuntimeVersion <span class="hljs-attr">--no-headers</span> &gt; /tmp/node-runtime.txt
+<span class="hljs-built_in">cat</span> /tmp/node-runtime.txt
+
+<span class="hljs-comment"># 2. Find the etcd Pod in kube-system</span>
+kubectl get pods <span class="hljs-attr">-n</span> kube-system <span class="hljs-attr">-l</span> component=etcd <span class="hljs-attr">-o</span> jsonpath=<span class="hljs-string">&#x27;{.items[0].metadata.name}&#x27;</span> &gt; /tmp/state-pod.txt
+<span class="hljs-built_in">cat</span> /tmp/state-pod.txt
+
+<span class="hljs-comment"># 3. Verify Static Pod owner (ownerReferences kind: Node)</span>
+kubectl describe pod <span class="hljs-attr">-n</span> kube-system $(<span class="hljs-built_in">cat</span> /tmp/state-pod.txt) | grep <span class="hljs-attr">-E</span> <span class="hljs-string">&quot;Controlled By|kubernetes.io/config.source&quot;</span>
+<span class="hljs-comment"># In kubeadm clusters, static Pod manifests live in /etc/kubernetes/manifests/</span></code></pre>
+</div>
+
+<div class="callout-solution">
+<strong>Task 2 Solution & Verification:</strong>
+
+<pre><code class="hljs language-bash"><span class="hljs-comment"># 1. Create namespace and Deployment imperatively</span>
+kubectl create ns order-system
+kubectl create deploy ecommerce <span class="hljs-attr">-n</span> order-system <span class="hljs-attr">--image</span>=nginx:1.27-alpine <span class="hljs-attr">--replicas</span>=3 <span class="hljs-attr">--port</span>=80
+
+<span class="hljs-comment"># 2. Expose Deployment as ecommerce-svc</span>
+kubectl expose deploy ecommerce <span class="hljs-attr">-n</span> order-system <span class="hljs-attr">--name</span>=ecommerce-svc <span class="hljs-attr">--port</span>=80 <span class="hljs-attr">--target-port</span>=80
+
+<span class="hljs-comment"># 3. Verify 3 Ready endpoints exist</span>
+kubectl get pods <span class="hljs-attr">-n</span> order-system <span class="hljs-attr">-l</span> app=ecommerce
+kubectl get endpointslices <span class="hljs-attr">-n</span> order-system <span class="hljs-attr">-l</span> kubernetes.io/service-name=ecommerce-svc
+
+<span class="hljs-comment"># 4. Trigger and observe the Reconciliation Loop self-healing</span>
+POD_TO_KILL=$(kubectl get pods <span class="hljs-attr">-n</span> order-system <span class="hljs-attr">-l</span> app=ecommerce <span class="hljs-attr">-o</span> jsonpath=<span class="hljs-string">&#x27;{.items[0].metadata.name}&#x27;</span>)
+kubectl delete pod <span class="hljs-string">&quot;<span class="hljs-variable">$POD_TO_KILL</span>&quot;</span> <span class="hljs-attr">-n</span> order-system
+kubectl get pods <span class="hljs-attr">-n</span> order-system <span class="hljs-attr">-l</span> app=ecommerce
+<span class="hljs-comment"># Expected: A brand-new ecommerce-* Pod is created immediately, keeping 3/3 Running.</span></code></pre>
+</div>
+
+</article>
+    </section>
+  </main>
+  <script src="./assets/web-addons.js" defer></script>
+</body>
+</html>
