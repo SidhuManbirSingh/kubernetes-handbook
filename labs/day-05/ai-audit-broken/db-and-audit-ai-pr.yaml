@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-db-headless
+  namespace: order-system
+spec:
+  selector:
+    app: customer-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: customer-db
+  namespace: order-system
+spec:
+  serviceName: customer-db-svc
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-db
+  template:
+    metadata:
+      labels:
+        app: customer-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: pg-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: fast-ssd
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-stock-audit
+  namespace: order-system
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Always
+          containers:
+            - name: stock-auditor
+              image: busybox:1.36
+              command: ["sh", "-c", "echo 'Audit complete'"]

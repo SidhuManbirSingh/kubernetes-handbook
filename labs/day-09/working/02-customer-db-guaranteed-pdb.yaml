@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: customer-db
+  namespace: order-system
+spec:
+  serviceName: customer-db-headless
+  replicas: 2                 # 2 replicas so PDB can keep 1 up on drain
+  selector:
+    matchLabels:
+      app: customer-db
+  template:
+    metadata:
+      labels:
+        app: customer-db      # [LINK D] Matched by customer-db-pdb
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD
+              value: "demo-pass-only"
+          resources:          # requests == limits => QoS Class: Guaranteed
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: customer-db-pdb
+  namespace: order-system
+spec:
+  minAvailable: 1             # Blocks voluntary drain if < 1 Pod is Ready
+  selector:
+    matchLabels:
+      app: customer-db        # [LINK D] Must match Pod template labels!

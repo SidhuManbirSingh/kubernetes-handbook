@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cybercheck-secret-binding
+  namespace: order-system         # [LINK A] Must match Role & SA namespace
+subjects:
+  - kind: ServiceAccount          # Who receives the permission
+    name: cybercheck-sa           # [LINK B] Matches ServiceAccount name
+    namespace: order-system       # [LINK A] Required for ServiceAccount subjects
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role                      # Can be Role or ClusterRole
+  name: cybercheck-secret-reader  # [LINK C] Matches Role metadata.name

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecommerce-config      # [CHAIN 3] Linked by Deployment envFrom
+  namespace: order-system
+  labels:
+    app: ecommerce
+    tier: frontend
+data:
+  DB_HOST: customer-db-headless  # Headless DNS name of Customer DB (Day 5)
+  LOG_LEVEL: info                # Standard runtime log verbosity

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce                     # [LINK C] Targeted by HPA
+  namespace: order-system             # [LINK D]
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ecommerce                  # [LINK C] Matches template labels
+  template:
+    metadata:
+      labels:
+        app: ecommerce                # [LINK C] Matched by Service/NetPol/PDB
+    spec:
+      serviceAccountName: ecommerce-sa # [LINK A] Uses least-privilege SA
+      containers:
+        - name: ecommerce
+          image: nginx:1.27
+          ports:
+            - containerPort: 8080     # [LINK C] Matches Service targetPort
+          resources:
+            requests:
+              cpu: 100m               # Required for HPA
+              memory: 128Mi
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecommerce-svc
+  namespace: order-system             # [LINK D]
+spec:
+  selector:
+    app: ecommerce                    # [LINK C] Matches Pod label
+  ports:
+    - port: 80
+      targetPort: 8080                # [LINK C] Matches containerPort 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ecommerce-hpa
+  namespace: order-system             # [LINK D]
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ecommerce                   # [LINK C] Matches Deployment name
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

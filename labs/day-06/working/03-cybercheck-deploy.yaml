@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+  labels:
+    app: cybercheck
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cybercheck         # [CHAIN 1]
+  template:
+    metadata:
+      labels:
+        app: cybercheck       # [CHAIN 1 & 2]
+    spec:
+      serviceAccountName: cybercheck-sa      # [CHAIN 1]
+      automountServiceAccountToken: false    # Least privilege: no K8s API
+      securityContext:
+        runAsNonRoot: true                   # Never run as UID 0 (root)
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: cybercheck-api
+          image: python:3.12-slim
+          command: ["python3", "-m", "http.server", "8081"]
+          ports:
+            - name: http
+              containerPort: 8081            # [CHAIN 2]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true     # Immutable container rootfs
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cc-secret-vol            # [CHAIN 3] Secret as file!
+              mountPath: /etc/creds
+              readOnly: true
+            - name: tmp-scratch              # Writable /tmp for Python
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+      volumes:
+        - name: cc-secret-vol                # [CHAIN 3] Matches 02-cc-api-creds
+          secret:
+            secretName: cc-api-creds
+            defaultMode: 0400                # Owner read-only permissions
+        - name: tmp-scratch
+          emptyDir: {}

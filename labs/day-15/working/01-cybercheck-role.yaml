@@ -1,0 +1,11 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cybercheck-secret-reader  # [LINK C] Referenced by RoleBinding roleRef
+  namespace: order-system         # [LINK A] Scoped strictly to order-system
+rules:
+  - apiGroups: [""]               # "" = Core v1 API group (owns Secrets)
+    resources: ["secrets"]        # Must be plural lowercase
+    resourceNames:
+      - cc-api-creds              # [LINK D] Locks access to ONE Secret only
+    verbs: ["get"]                # Never add "list" or "watch" with Secrets!

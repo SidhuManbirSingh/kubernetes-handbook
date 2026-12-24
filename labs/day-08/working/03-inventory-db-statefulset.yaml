@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-db-headless # [LINK B2] Headless DNS for inventory-db
+  namespace: order-system
+spec:
+  clusterIP: None
+  selector:
+    app: inventory-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: inventory-db          # D2: Stores product stock counts
+  namespace: order-system
+spec:
+  serviceName: inventory-db-headless  # [LINK B2] Matches headless Service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory-db
+  template:
+    metadata:
+      labels:
+        app: inventory-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: inventory
+            - name: POSTGRES_USER
+              value: orderadmin
+            - name: POSTGRES_PASSWORD
+              value: "demo-pass-only"
+          volumeMounts:
+            - name: inv-data  # [LINK D] Matches volumeClaimTemplates.name
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+  volumeClaimTemplates:
+    - metadata:
+        name: inv-data        # [LINK D] Stamps out inv-data-inventory-db-0
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: fast-ssd   # [LINK A] Matches StorageClass name
+        resources:
+          requests:
+            storage: 10Gi

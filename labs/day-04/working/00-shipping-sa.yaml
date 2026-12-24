@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: shipping-sa           # [CHAIN 1] Linked by Deployment spec
+  namespace: order-system
+  labels:
+    app: shipping

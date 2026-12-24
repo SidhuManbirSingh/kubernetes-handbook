@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cybercheck-egress-allow-dns
+  namespace: order-system                # [LINK A]
+spec:
+  podSelector:
+    matchLabels:
+      app: cybercheck                    # [LINK D] Applies to cybercheck Pods
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system  # [LINK B] CoreDNS NS
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns          # [LINK C] Allows CoreDNS Pods
+      ports:
+        - protocol: UDP
+          port: 53                       # [LINK C] DNS lookup (UDP)
+        - protocol: TCP
+          port: 53                       # [LINK C] Large DNS fallback (TCP)
+    - to:
+        - podSelector:
+            matchLabels:
+              app: customer-db           # Allows cybercheck -> customer-db
+      ports:
+        - protocol: TCP
+          port: 5432                     # Canonical PostgreSQL port

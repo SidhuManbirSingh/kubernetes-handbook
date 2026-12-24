@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecommerce                        # [LINK C] DNS: ecommerce.order-system
+  namespace: order-system                # [LINK A]
+spec:
+  type: ClusterIP
+  selector:
+    app: ecommerce                       # [LINK D] Must match Pod label!
+  ports:
+    - name: http
+      port: 80                           # Service front-door port
+      targetPort: 8080                   # [LINK D] Matches ecommerce container

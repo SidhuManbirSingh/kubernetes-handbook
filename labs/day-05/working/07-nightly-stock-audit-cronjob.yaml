@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-stock-audit
+  namespace: order-system
+  labels:
+    app: nightly-stock-audit
+spec:
+  schedule: "0 2 * * *"       # Runs daily at 02:00 UTC
+  concurrencyPolicy: Forbid   # Never overlap two stock audits
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: nightly-stock-audit
+        spec:
+          restartPolicy: OnFailure       # Required: cannot be Always!
+          containers:
+            - name: stock-auditor
+              image: busybox:1.36
+              command:
+                - sh
+                - -c
+                - "echo 'Auditing inventory-db-headless:5432... OK'"

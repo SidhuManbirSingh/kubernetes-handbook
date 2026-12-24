@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="arr-k" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto"><polygon points="0 0, 8 3.5, 0 7" fill="#111827"/></marker>
+  </defs>
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- SECTION 1: THE 4 CORE WORKLOAD CONTROLLERS -->
+  <text x="14" y="24" font-size="12" font-weight="800" fill="#111827">1. CHOOSING THE RIGHT WORKLOAD CONTROLLER</text>
+
+  <rect x="12" y="34" width="166" height="148" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="95" y="51" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">Deployment</text>
+  <line x1="12" y1="58" x2="178" y2="58" stroke="#111827" stroke-width="1"/>
+  <text x="20" y="74" font-size="9" font-weight="700" fill="#1D4ED8">Stateless Apps</text>
+  <text x="20" y="90" font-size="8.6" fill="#4B5563">&bull; Manages ReplicaSets</text>
+  <text x="20" y="105" font-size="8.6" fill="#4B5563">&bull; Zero-downtime rollouts</text>
+  <text x="20" y="120" font-size="8.6" fill="#4B5563">&bull; Instant rollbacks</text>
+  <text x="20" y="135" font-size="8.6" fill="#4B5563">&bull; Random Pod hashes</text>
+  <text x="20" y="160" font-size="8.5" font-weight="700" fill="#111827">Order System: ecommerce,</text>
+  <text x="20" y="172" font-size="8.5" font-weight="700" fill="#111827">cybercheck, shipping</text>
+
+  <rect x="188" y="34" width="166" height="148" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="271" y="51" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">StatefulSet</text>
+  <line x1="188" y1="58" x2="354" y2="58" stroke="#111827" stroke-width="1"/>
+  <text x="196" y="74" font-size="9" font-weight="700" fill="#B91C1C">Stateful Databases</text>
+  <text x="196" y="90" font-size="8.6" fill="#4B5563">&bull; Stable names: db-0, db-1</text>
+  <text x="196" y="105" font-size="8.6" fill="#4B5563">&bull; Ordered start &amp; scale</text>
+  <text x="196" y="120" font-size="8.6" fill="#4B5563">&bull; Dedicated PVC per Pod</text>
+  <text x="196" y="135" font-size="8.6" fill="#4B5563">&bull; Needs Headless Service</text>
+  <text x="196" y="160" font-size="8.5" font-weight="700" fill="#111827">Order System: customer-db,</text>
+  <text x="196" y="172" font-size="8.5" font-weight="700" fill="#111827">inventory-db</text>
+
+  <rect x="364" y="34" width="166" height="148" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="447" y="51" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">DaemonSet</text>
+  <line x1="364" y1="58" x2="530" y2="58" stroke="#111827" stroke-width="1"/>
+  <text x="372" y="74" font-size="9" font-weight="700" fill="#111827">1 Pod Per Node</text>
+  <text x="372" y="90" font-size="8.6" fill="#4B5563">&bull; Auto-runs on new Nodes</text>
+  <text x="372" y="105" font-size="8.6" fill="#4B5563">&bull; Log shippers (FluentBit)</text>
+  <text x="372" y="120" font-size="8.6" fill="#4B5563">&bull; Monitoring (node-exp)</text>
+  <text x="372" y="135" font-size="8.6" fill="#4B5563">&bull; CNI / kube-proxy agents</text>
+  <text x="372" y="160" font-size="8.5" font-weight="700" fill="#1D4ED8">Drain Tip: pass</text>
+  <text x="372" y="172" font-size="8.5" font-weight="700" fill="#1D4ED8">--ignore-daemonsets</text>
+
+  <rect x="540" y="34" width="168" height="148" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="624" y="51" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">Job &amp; CronJob</text>
+  <line x1="540" y1="58" x2="708" y2="58" stroke="#111827" stroke-width="1"/>
+  <text x="548" y="74" font-size="9" font-weight="700" fill="#111827">Run-to-Completion</text>
+  <text x="548" y="90" font-size="8.6" fill="#4B5563">&bull; Job: DB schema migration</text>
+  <text x="548" y="105" font-size="8.6" fill="#4B5563">&bull; CronJob: schedule: "0 2 * * *"</text>
+  <text x="548" y="120" font-size="8.6" fill="#4B5563">&bull; completions &amp; parallelism</text>
+  <text x="548" y="135" font-size="8.6" fill="#4B5563">&bull; backoffLimit (retries)</text>
+  <text x="548" y="160" font-size="8.5" font-weight="700" fill="#111827">Order System: nightly-</text>
+  <text x="548" y="172" font-size="8.5" font-weight="700" fill="#111827">stock-audit CronJob</text>
+
+  <!-- SECTION 2: POD LIFECYCLE & HEALTH PROBES -->
+  <text x="14" y="206" font-size="12" font-weight="800" fill="#111827">2. POD LIFECYCLE &amp; HEALTH PROBES (FROM PENDING TO TERMINATED)</text>
+
+  <rect x="12" y="216" width="696" height="218" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+
+  <!-- Timeline boxes -->
+  <rect x="22" y="232" width="114" height="72" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="79" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">1. Pending</text>
+  <text x="79" y="266" text-anchor="middle" font-size="8.5" fill="#4B5563">Scheduler picks</text>
+  <text x="79" y="279" text-anchor="middle" font-size="8.5" fill="#4B5563">node; kubelet</text>
+  <text x="79" y="292" text-anchor="middle" font-size="8.5" fill="#4B5563">pulls images</text>
+
+  <line x1="136" y1="268" x2="156" y2="268" stroke="#111827" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="160" y="232" width="122" height="72" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="221" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">2. Init Containers</text>
+  <text x="221" y="266" text-anchor="middle" font-size="8.5" fill="#4B5563">Run sequentially to</text>
+  <text x="221" y="279" text-anchor="middle" font-size="8.5" fill="#4B5563">exit 0 BEFORE main</text>
+  <text x="221" y="292" text-anchor="middle" font-size="8.5" fill="#4B5563">app starts (wait-for-db)</text>
+
+  <line x1="282" y1="268" x2="302" y2="268" stroke="#111827" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="306" y="232" width="128" height="72" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="370" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">3. Main + Sidecar</text>
+  <text x="370" y="266" text-anchor="middle" font-size="8.5" fill="#4B5563">Start in parallel;</text>
+  <text x="370" y="279" text-anchor="middle" font-size="8.5" fill="#4B5563">share Pod IP &amp; localhost</text>
+  <text x="370" y="292" text-anchor="middle" font-size="8.5" fill="#4B5563">+ emptyDir volumes</text>
+
+  <line x1="434" y1="268" x2="454" y2="268" stroke="#111827" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="458" y="232" width="118" height="72" rx="6" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="517" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">4. Ready (Traffic)</text>
+  <text x="517" y="266" text-anchor="middle" font-size="8.5" fill="#4B5563">readinessProbe OK</text>
+  <text x="517" y="279" text-anchor="middle" font-size="8.5" fill="#4B5563">&rarr; added to Service</text>
+  <text x="517" y="292" text-anchor="middle" font-size="8.5" fill="#4B5563">EndpointSlices</text>
+
+  <line x1="576" y1="268" x2="594" y2="268" stroke="#111827" stroke-width="1.8" marker-end="url(#arr-k)"/>
+
+  <rect x="598" y="232" width="100" height="72" rx="6" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="648" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#B91C1C">5. Terminating</text>
+  <text x="648" y="266" text-anchor="middle" font-size="8.5" fill="#4B5563">preStop hook &rarr;</text>
+  <text x="648" y="279" text-anchor="middle" font-size="8.5" fill="#4B5563">SIGTERM (30s) &rarr;</text>
+  <text x="648" y="292" text-anchor="middle" font-size="8.5" fill="#4B5563">SIGKILL</text>
+
+  <!-- 3 Probes comparison cards -->
+  <rect x="22" y="318" width="214" height="104" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="32" y="336" font-size="10" font-weight="800" fill="#111827">startupProbe (Slow Boot)</text>
+  <text x="32" y="352" font-size="8.6" fill="#4B5563">Runs FIRST. Disables liveness &amp;</text>
+  <text x="32" y="365" font-size="8.6" fill="#4B5563">readiness until app finishes booting.</text>
+  <text x="32" y="382" font-size="8.5" font-weight="700" fill="#B91C1C">If fails: Kubelet kills &amp; restarts</text>
+  <text x="32" y="396" font-size="8.5" fill="#4B5563">Use for heavy Java/DB warmups.</text>
+
+  <rect x="252" y="318" width="214" height="104" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="262" y="336" font-size="10" font-weight="800" fill="#1D4ED8">readinessProbe (Traffic Gate)</text>
+  <text x="262" y="352" font-size="8.6" fill="#4B5563">Runs continuously. Controls whether</text>
+  <text x="262" y="365" font-size="8.6" fill="#4B5563">Pod IP sits in Service EndpointSlices.</text>
+  <text x="262" y="382" font-size="8.5" font-weight="700" fill="#1D4ED8">If fails: Removed from Service LB</text>
+  <text x="262" y="396" font-size="8.5" fill="#4B5563">(Pod is NOT restarted!)</text>
+
+  <rect x="482" y="318" width="216" height="104" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="492" y="336" font-size="10" font-weight="800" fill="#B91C1C">livenessProbe (Deadlock Fix)</text>
+  <text x="492" y="352" font-size="8.6" fill="#4B5563">Runs continuously. Checks if the</text>
+  <text x="492" y="365" font-size="8.6" fill="#4B5563">process is frozen or deadlocked.</text>
+  <text x="492" y="382" font-size="8.5" font-weight="700" fill="#B91C1C">If fails: Kubelet kills &amp; restarts</text>
+  <text x="492" y="396" font-size="8.5" fill="#4B5563">Trap: Never check external DB here!</text>
+
+  <!-- SECTION 3: RESOURCES, QOS & SCHEDULING -->
+  <text x="14" y="458" font-size="12" font-weight="800" fill="#111827">3. RESOURCES, QoS CLASSES &amp; SCHEDULING CONTROLS</text>
+
+  <!-- Left: Requests, Limits & QoS -->
+  <rect x="12" y="468" width="342" height="260" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="24" y="486" font-size="10.5" font-weight="800" fill="#111827">CPU / Memory Requests, Limits &amp; QoS</text>
+  <line x1="12" y1="494" x2="354" y2="494" stroke="#111827" stroke-width="1"/>
+
+  <text x="24" y="512" font-size="9.5" font-weight="700" fill="#1D4ED8">requests = Guaranteed minimum (used by Scheduler)</text>
+  <text x="24" y="528" font-size="9.5" font-weight="700" fill="#B91C1C">limits = Hard ceiling (CPU throttled, RAM = OOMKilled)</text>
+  <text x="24" y="544" font-size="8.8" fill="#4B5563">1000m CPU = 1 vCPU  |  Mi = Mebibytes (1024^2)</text>
+
+  <rect x="24" y="556" width="318" height="48" rx="5" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.3"/>
+  <text x="34" y="573" font-size="9.5" font-weight="800" fill="#1D4ED8">QoS: Guaranteed (Last to be evicted)</text>
+  <text x="34" y="590" font-size="8.6" fill="#4B5563">Every container has CPU &amp; Memory requests == limits.</text>
+
+  <rect x="24" y="612" width="318" height="48" rx="5" fill="#FFFFFF" stroke="#111827"/>
+  <text x="34" y="629" font-size="9.5" font-weight="800" fill="#111827">QoS: Burstable (Evicted if above request)</text>
+  <text x="34" y="646" font-size="8.6" fill="#4B5563">At least one container sets request != limit (or only request).</text>
+
+  <rect x="24" y="668" width="318" height="48" rx="5" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.3"/>
+  <text x="34" y="685" font-size="9.5" font-weight="800" fill="#B91C1C">QoS: BestEffort (First to be evicted!)</text>
+  <text x="34" y="702" font-size="8.6" fill="#4B5563">No requests and no limits set anywhere in the Pod.</text>
+
+  <!-- Right: Scheduling Controls -->
+  <rect x="366" y="468" width="342" height="260" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="378" y="486" font-size="10.5" font-weight="800" fill="#111827">How Pods Pick (or Avoid) Worker Nodes</text>
+  <line x1="366" y1="494" x2="708" y2="494" stroke="#111827" stroke-width="1"/>
+
+  <text x="378" y="512" font-size="9.5" font-weight="800" fill="#111827">1. nodeSelector (Simple Exact Match)</text>
+  <text x="378" y="526" font-size="8.6" fill="#4B5563">Pod requires Node label: e.g. disktype: ssd</text>
+
+  <text x="378" y="548" font-size="9.5" font-weight="800" fill="#111827">2. nodeAffinity &amp; podAntiAffinity</text>
+  <text x="378" y="562" font-size="8.6" fill="#4B5563">requiredDuringScheduling (Hard) vs preferred (Soft).</text>
+  <text x="378" y="575" font-size="8.6" fill="#4B5563">podAntiAffinity spreads customer-db across zones/nodes.</text>
+
+  <text x="378" y="597" font-size="9.5" font-weight="800" fill="#111827">3. Taints (on Node) &amp; Tolerations (on Pod)</text>
+  <text x="378" y="611" font-size="8.6" fill="#4B5563">Node repels Pods unless Pod has matching toleration.</text>
+  <text x="378" y="624" font-size="8.6" fill="#4B5563">Effects: NoSchedule | PreferNoSchedule | NoExecute</text>
+
+  <text x="378" y="646" font-size="9.5" font-weight="800" fill="#111827">4. ResourceQuota, LimitRange, HPA &amp; PDB</text>
+  <text x="378" y="660" font-size="8.6" fill="#4B5563">&bull; ResourceQuota: caps total CPU/RAM/Pods in namespace</text>
+  <text x="378" y="674" font-size="8.6" fill="#4B5563">&bull; LimitRange: sets default requests/limits per container</text>
+  <text x="378" y="688" font-size="8.6" fill="#4B5563">&bull; HPA: auto-scales replicas on CPU/Memory metrics</text>
+  <text x="378" y="702" font-size="8.6" fill="#4B5563">&bull; PDB: protects minAvailable during kubectl drain</text>
+
+  <!-- SECTION 4: ROLLING UPDATE STRATEGY -->
+  <rect x="12" y="742" width="696" height="146" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="26" y="766" font-size="11.5" font-weight="800" fill="#111827">4. ZERO-DOWNTIME ROLLING UPDATES &amp; ROLLBACKS</text>
+  <text x="26" y="788" font-size="9.5" fill="#4B5563">Deployment creates New ReplicaSet (v2) &rarr; scales v2 UP (maxSurge) while scaling v1 DOWN (maxUnavailable)</text>
+  <text x="26" y="806" font-size="9.5" fill="#4B5563">Only routes traffic to v2 Pods after readinessProbe succeeds. Old ReplicaSet stays at 0 pods for instant rollback.</text>
+
+  <rect x="26" y="822" width="668" height="50" rx="6" fill="#FFFFFF" stroke="#111827"/>
+  <text x="38" y="841" font-size="9.2" font-family="Consolas, monospace" font-weight="700" fill="#1D4ED8">kubectl rollout status deploy/ecommerce -n order-system     # Watch rollout progress</text>
+  <text x="38" y="859" font-size="9.2" font-family="Consolas, monospace" font-weight="700" fill="#B91C1C">kubectl rollout undo deploy/ecommerce -n order-system       # Instant rollback to previous RS</text>
+</svg>

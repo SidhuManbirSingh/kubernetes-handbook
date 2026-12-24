@@ -1,0 +1,11 @@
+apiVersion: policy/v1beta1              # BUG 1: Removed in Kubernetes 1.25+
+kind: PodDisruptionBudget
+metadata:
+  name: customer-db-pdb
+  namespace: order-system
+spec:
+  minAvailable: 2                      # BUG 2: Blocks drain + conflicts below
+  maxUnavailable: 1                    # BUG 2: Cannot set both fields together
+  selector:
+    matchLabels:
+      app: customer-database           # BUG 3: Does not match app: customer-db

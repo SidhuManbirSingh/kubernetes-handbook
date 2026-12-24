@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cybercheck-sa                 # [LINK A] Bound to Role & Deployment
+  namespace: order-system             # [LINK D]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cybercheck-secret-reader      # [LINK A] Least-privilege Role
+  namespace: order-system             # [LINK D]
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["cc-api-secret"]  # Scoped to ONE Secret only
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cybercheck-secret-bind
+  namespace: order-system             # [LINK D]
+subjects:
+  - kind: ServiceAccount
+    name: cybercheck-sa               # [LINK A] Matches ServiceAccount
+    namespace: order-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cybercheck-secret-reader      # [LINK A] Matches Role

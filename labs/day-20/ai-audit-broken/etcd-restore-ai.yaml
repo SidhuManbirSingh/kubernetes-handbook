@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: etcd
+  namespace: default                   # BUG 1: Static Pods belong in kube-system
+spec:
+  hostNetwork: true
+  containers:
+    - name: etcd
+      image: registry.k8s.io/etcd:3.5.15-0
+      command:
+        - etcd
+        - --cert-file=/etc/kubernetes/pki/etcd/server.crt
+        - --key-file=/etc/kubernetes/pki/etcd/server.key
+        - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+        - --client-cert-auth=true
+        - --data-dir=/var/lib/etcd-restored  # BUG 2: Mismatches mountPath!
+        - --listen-client-urls=https://127.0.0.1:2379
+      volumeMounts:
+        - mountPath: /var/lib/etcd     # BUG 2: Container path mismatch!
+          name: etcd-data
+        - mountPath: /etc/kubernetes/pki/etcd
+          name: etcd-certs
+          readOnly: true
+  volumes:
+    - name: etcd-data
+      hostPath:
+        path: /var/lib/etcd            # BUG 3: Still points to old broken dir!
+        type: DirectoryOrCreate
+    - name: etcd-certs
+      hostPath:
+        path: /etc/kubernetes/pki/etcd
+        type: DirectoryOrCreate

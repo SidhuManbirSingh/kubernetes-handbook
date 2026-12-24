@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: customer-db
+  namespace: order-system
+  labels:
+    app: customer-db
+spec:
+  serviceName: customer-db-headless  # [CHAIN 2] Links to Headless Service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-db        # [CHAIN 1] Matches template.metadata.labels
+  template:
+    metadata:
+      labels:
+        app: customer-db      # [CHAIN 1 & 2]
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: customer-db-auth  # [CHAIN 3] Injects DB credentials
+          volumeMounts:
+            - name: pg-data             # [CHAIN 4] Matches volumeClaimTemplates
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+  volumeClaimTemplates:
+    - metadata:
+        name: pg-data                   # [CHAIN 4] Creates pg-data-customer-db-0
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: fast-ssd      # [CHAIN 4] Matches 00-fast-ssd-sc.yaml
+        resources:
+          requests:
+            storage: 5Gi

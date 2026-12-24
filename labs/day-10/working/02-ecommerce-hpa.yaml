@@ -1,0 +1,19 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ecommerce-hpa         # Canonical HPA for ecommerce
+  namespace: order-system
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ecommerce           # [LINK C] Must match Deployment metadata.name
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu             # Requires requests.cpu on ecommerce Pods
+        target:
+          type: Utilization
+          averageUtilization: 70

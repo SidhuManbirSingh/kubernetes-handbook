@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+  namespace: order-system                # [LINK A] Must pass PSS restricted!
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ecommerce
+  template:
+    metadata:
+      labels:
+        app: ecommerce                   # [LINK D] Matched by Service selector
+    spec:
+      serviceAccountName: ecommerce-sa   # [LINK B] Matches 01-ecommerce-sa.yaml
+      securityContext:                   # Pod-level hardening
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ecommerce-api
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+            - containerPort: 8080        # [LINK D] Non-root port (>1024)
+          securityContext:               # Container-level hardening
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp-dir              # [LINK C] Writable scratch space
+              mountPath: /tmp
+            - name: nginx-cache          # [LINK C] Writable nginx cache
+              mountPath: /var/cache/nginx
+            - name: nginx-run            # [LINK C] Writable PID file dir
+              mountPath: /var/run
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+      volumes:
+        - name: tmp-dir                  # [LINK C] Backed by Pod emptyDir
+          emptyDir: {}
+        - name: nginx-cache              # [LINK C]
+          emptyDir: {}
+        - name: nginx-run                # [LINK C]
+          emptyDir: {}

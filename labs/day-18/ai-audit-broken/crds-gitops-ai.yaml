@@ -1,0 +1,27 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: order-tls-cert
+  namespace: order-system
+spec:
+  secretName: order-tls-secret
+  dnsNames:
+    - orders.example.com
+  issuerRef:
+    name: order-ca-issuer
+    kind: ClusterIssuer
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: order-system-app
+  namespace: order-system
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example/order-system-gitops.git
+    targetRevision: HEAD
+    path: k8s/order-system
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default

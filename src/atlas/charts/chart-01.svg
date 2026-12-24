@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- Section 1: CKA Exam Weights Bar (B&W Print-Friendly + Semantic Accents) -->
+  <rect x="12" y="10" width="696" height="128" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="26" y="32" font-size="13" font-weight="800" fill="#111827">1. CNCF CKA EXAM WEIGHTS — WHERE YOUR STUDY TIME GOES</text>
+  <text x="26" y="48" font-size="10" fill="#4B5563">Troubleshooting + Architecture + Networking = 75% of your exam score</text>
+
+  <!-- Stacked proportional bar (total width = 668px from x=26 to x=694) -->
+  <rect x="26"  y="58" width="198" height="32" rx="3" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.8"/>
+  <text x="125" y="78" text-anchor="middle" font-size="10.8" font-weight="800" fill="#B91C1C">Troubleshooting 30%</text>
+
+  <rect x="228" y="58" width="164" height="32" rx="3" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="310" y="78" text-anchor="middle" font-size="10.8" font-weight="800" fill="#111827">Architecture 25%</text>
+
+  <rect x="396" y="58" width="131" height="32" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.8"/>
+  <text x="461" y="78" text-anchor="middle" font-size="10.8" font-weight="800" fill="#1D4ED8">Networking 20%</text>
+
+  <rect x="531" y="58" width="97"  height="32" rx="3" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+  <text x="579" y="78" text-anchor="middle" font-size="10.2" font-weight="700" fill="#111827">Workloads 15%</text>
+
+  <rect x="632" y="58" width="62"  height="32" rx="3" fill="#FFFFFF" stroke="#4B5563" stroke-width="1.2"/>
+  <text x="663" y="78" text-anchor="middle" font-size="9.8" font-weight="700" fill="#4B5563">Stor 10%</text>
+
+  <!-- Legend pills under bar -->
+  <circle cx="34"  cy="112" r="4.5" fill="#B91C1C"/><text x="44"  y="116" font-size="9.5" fill="#B91C1C" font-weight="700">Debug Nodes, Pods, DNS, NetPol</text>
+  <circle cx="222" cy="112" r="4.5" fill="#111827"/><text x="232" y="116" font-size="9.5" fill="#111827">RBAC, kubeadm, etcd, Helm/CRDs</text>
+  <circle cx="425" cy="112" r="4.5" fill="#1D4ED8"/><text x="435" y="116" font-size="9.5" fill="#1D4ED8" font-weight="700">Services, Gateway API, CoreDNS</text>
+  <circle cx="605" cy="112" r="4.5" fill="#4B5563"/><text x="615" y="116" font-size="9.5" fill="#4B5563">PV/PVC/SC</text>
+
+  <!-- Section 2: 4-Week 30-Day Curriculum Grid -->
+  <text x="14" y="160" font-size="13" font-weight="800" fill="#111827">2. THE 30-DAY MASTER SYLLABUS (WEEK 1 TO WEEK 4)</text>
+
+  <!-- WEEK 1 -->
+  <rect x="12" y="170" width="342" height="295" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="24" y="190" font-size="11.2" font-weight="800" fill="#111827">WEEK 1: Foundations, File Wiring &amp; Workloads</text>
+  <line x1="12" y1="198" x2="354" y2="198" stroke="#111827" stroke-width="1.2"/>
+
+  <g font-size="10" fill="#111827">
+    <rect x="22" y="208" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="224" r="4" fill="#111827"/>
+    <text x="45" y="221" font-weight="700">Day 1: Cluster Architecture</text>
+    <text x="45" y="234" font-size="9" fill="#4B5563">Control Plane, Worker Nodes, CRI/CNI/CSI, Reconcile Loop</text>
+
+    <rect x="22" y="244" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="260" r="4" fill="#1D4ED8"/>
+    <text x="45" y="257" font-weight="700">Day 2: Reading YAML &amp; 4 Connection Chains</text>
+    <text x="45" y="270" font-size="9" fill="#4B5563">Traffic, Config/Secret, Storage, Identity field tracing</text>
+
+    <rect x="22" y="280" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="296" r="4" fill="#111827"/>
+    <text x="45" y="293" font-weight="700">Day 3: Pods, Multi-Container &amp; Lifecycle</text>
+    <text x="45" y="306" font-size="9" fill="#4B5563">Init Containers, Sidecars, preStop, SIGTERM</text>
+
+    <rect x="22" y="316" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="332" r="4" fill="#111827"/>
+    <text x="45" y="329" font-weight="700">Day 4: Deployments, Rollbacks &amp; Probes</text>
+    <text x="45" y="342" font-size="9" fill="#4B5563">ReplicaSets, Startup/Readiness/Liveness probes</text>
+
+    <rect x="22" y="352" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="368" r="4" fill="#111827"/>
+    <text x="45" y="365" font-weight="700">Day 5: StatefulSets, DaemonSets, Jobs/Cron</text>
+    <text x="45" y="378" font-size="9" fill="#4B5563">Building Customer DB (D1) &amp; Inventory DB (D2)</text>
+
+    <rect x="22" y="388" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="404" r="4" fill="#B91C1C"/>
+    <text x="45" y="401" font-weight="700">Day 6: ConfigMaps, Secrets &amp; Leak Safety</text>
+    <text x="45" y="414" font-size="9" fill="#4B5563">envFrom, volume mounts, protecting CyberCheck API keys</text>
+
+    <rect x="22" y="424" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.3"/>
+    <text x="32" y="438" font-weight="800" fill="#1D4ED8">Day 7: Week 1 Capstone Lab</text>
+    <text x="32" y="450" font-size="9" fill="#111827">Wire the core Online Order System in order-system ns</text>
+  </g>
+
+  <!-- WEEK 2 -->
+  <rect x="366" y="170" width="342" height="295" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="378" y="190" font-size="11.2" font-weight="800" fill="#111827">WEEK 2: Storage, Scheduling &amp; Networking</text>
+  <line x1="366" y1="198" x2="708" y2="198" stroke="#111827" stroke-width="1.2"/>
+
+  <g font-size="10" fill="#111827">
+    <rect x="376" y="208" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="224" r="4" fill="#111827"/>
+    <text x="399" y="221" font-weight="700">Day 8: Storage Chains (PV, PVC, StorageClass)</text>
+    <text x="399" y="234" font-size="9" fill="#4B5563">RWO/RWX, Retain vs Delete, WaitForFirstConsumer</text>
+
+    <rect x="376" y="244" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="260" r="4" fill="#111827"/>
+    <text x="399" y="257" font-weight="700">Day 9: Resources, QoS, OOMKilled &amp; PDB</text>
+    <text x="399" y="270" font-size="9" fill="#4B5563">Requests/Limits, Exit 137, ResourceQuota, LimitRange</text>
+
+    <rect x="376" y="280" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="296" r="4" fill="#111827"/>
+    <text x="399" y="293" font-weight="700">Day 10: Pod Scheduling &amp; HPA</text>
+    <text x="399" y="306" font-size="9" fill="#4B5563">nodeSelector, Affinity, Taints/Tolerations, Static Pods</text>
+
+    <rect x="376" y="316" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="332" r="4" fill="#1D4ED8"/>
+    <text x="399" y="329" font-weight="700">Day 11: Service Discovery &amp; CoreDNS</text>
+    <text x="399" y="342" font-size="9" fill="#4B5563">ClusterIP, NodePort, LoadBalancer, Headless, Endpoints</text>
+
+    <rect x="376" y="352" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="368" r="4" fill="#1D4ED8"/>
+    <text x="399" y="365" font-weight="700">Day 12: North-South Traffic (Ingress &amp; Gateway)</text>
+    <text x="399" y="378" font-size="9" fill="#4B5563">TLS/cert-manager, GatewayClass -&gt; Gateway -&gt; HTTPRoute</text>
+
+    <rect x="376" y="388" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="404" r="4" fill="#B91C1C"/>
+    <text x="399" y="401" font-weight="700">Day 13: Zero-Trust NetworkPolicies</text>
+    <text x="399" y="414" font-size="9" fill="#4B5563">Default-Deny, AND vs OR YAML trap, Egress lock</text>
+
+    <rect x="376" y="424" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.3"/>
+    <text x="386" y="438" font-weight="800" fill="#1D4ED8">Day 14: Week 2 Networking &amp; Storage Lab</text>
+    <text x="386" y="450" font-size="9" fill="#111827">Troubleshoot broken PVCs, DNS, and NetPols</text>
+  </g>
+
+  <!-- WEEK 3 -->
+  <rect x="12" y="478" width="342" height="295" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="24" y="498" font-size="11.2" font-weight="800" fill="#111827">WEEK 3: Security, Packaging &amp; Cluster Admin</text>
+  <line x1="12" y1="506" x2="354" y2="506" stroke="#111827" stroke-width="1.2"/>
+
+  <g font-size="10" fill="#111827">
+    <rect x="22" y="516" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="532" r="4" fill="#B91C1C"/>
+    <text x="45" y="529" font-weight="700">Day 15: RBAC Identity Chain</text>
+    <text x="45" y="542" font-size="9" fill="#4B5563">ServiceAccounts, Roles, Bindings, kubectl auth can-i</text>
+
+    <rect x="22" y="552" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="568" r="4" fill="#B91C1C"/>
+    <text x="45" y="565" font-weight="700">Day 16: Container Hardening &amp; PSS</text>
+    <text x="45" y="578" font-size="9" fill="#4B5563">securityContext, non-root, Pod Security Standards</text>
+
+    <rect x="22" y="588" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="604" r="4" fill="#111827"/>
+    <text x="45" y="601" font-weight="700">Day 17: Helm &amp; Kustomize Auditing</text>
+    <text x="45" y="614" font-size="9" fill="#4B5563">Templates vs auditing final rendered YAML output</text>
+
+    <rect x="22" y="624" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="640" r="4" fill="#111827"/>
+    <text x="45" y="637" font-weight="700">Day 18: CRDs, Operators &amp; GitOps</text>
+    <text x="45" y="650" font-size="9" fill="#4B5563">Reading custom API objects in real production repos</text>
+
+    <rect x="22" y="660" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="676" r="4" fill="#111827"/>
+    <text x="45" y="673" font-weight="700">Day 19: Cluster Lifecycle with kubeadm</text>
+    <text x="45" y="686" font-size="9" fill="#4B5563">Bootstrapping, minor version upgrades, cordon &amp; drain</text>
+
+    <rect x="22" y="696" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="34" cy="712" r="4" fill="#B91C1C"/>
+    <text x="45" y="709" font-weight="700">Day 20: etcd Internals &amp; Disaster Recovery</text>
+    <text x="45" y="722" font-size="9" fill="#4B5563">Snapshot backups, restore flags, TLS cert paths</text>
+
+    <rect x="22" y="732" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.3"/>
+    <text x="32" y="746" font-weight="800" fill="#B91C1C">Day 21: Week 3 Security &amp; Admin Lab</text>
+    <text x="32" y="758" font-size="9" fill="#111827">Harden order-system + practice RBAC &amp; etcd recovery</text>
+  </g>
+
+  <!-- WEEK 4 -->
+  <rect x="366" y="478" width="342" height="295" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="378" y="498" font-size="11.2" font-weight="800" fill="#111827">WEEK 4: Troubleshooting &amp; CKA Exam Mastery</text>
+  <line x1="366" y1="506" x2="708" y2="506" stroke="#111827" stroke-width="1.2"/>
+
+  <g font-size="10" fill="#111827">
+    <rect x="376" y="516" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="530" r="4" fill="#B91C1C"/>
+    <text x="399" y="534" font-weight="700">Day 22: Workload Troubleshooting Playbook</text>
+
+    <rect x="376" y="548" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="562" r="4" fill="#1D4ED8"/>
+    <text x="399" y="566" font-weight="700">Day 23: Networking Troubleshooting Playbook</text>
+
+    <rect x="376" y="580" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="594" r="4" fill="#B91C1C"/>
+    <text x="399" y="598" font-weight="700">Day 24: Control Plane &amp; Node Troubleshooting</text>
+
+    <rect x="376" y="612" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="626" r="4" fill="#111827"/>
+    <text x="399" y="630" font-weight="700">Day 25: Observability (Metrics, Events, Logs)</text>
+
+    <rect x="376" y="644" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <circle cx="388" cy="658" r="4" fill="#1D4ED8"/>
+    <text x="399" y="662" font-weight="700">Day 26: CKA Exam Speed &amp; CLI Strategy</text>
+
+    <rect x="376" y="676" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.3"/>
+    <text x="386" y="694" font-weight="800" fill="#1D4ED8">Day 27: Full Mock Exam #1 (17 Scenarios)</text>
+
+    <rect x="376" y="708" width="322" height="26" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
+    <text x="386" y="725" font-weight="700">Day 28: AI-Generated PR Audit Marathon</text>
+
+    <rect x="376" y="738" width="322" height="28" rx="4" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.3"/>
+    <text x="386" y="756" font-weight="800" fill="#B91C1C">Day 29-30: Hard Mock #2 + Exam Cheatsheet</text>
+  </g>
+
+  <!-- Section 3: AI-Era Study Formula -->
+  <rect x="12" y="786" width="696" height="102" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="28" y="810" font-size="12" font-weight="800" fill="#111827">3. THE AI-ERA STUDY METHOD (GET CKA CERTIFIED &amp; GET HIRED)</text>
+  <rect x="28" y="822" width="460" height="24" rx="4" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="258" y="838" text-anchor="middle" font-size="10.2" font-weight="800" fill="#1D4ED8">70% Reading Multi-File YAML + Tracing Chains + Auditing AI Bugs + Debugging</text>
+  <rect x="492" y="822" width="200" height="24" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="592" y="838" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">30% Fast Imperative CLI</text>
+  <text x="28" y="868" font-size="9.8" fill="#111827">Every chapter uses the Online Order System (order-system) + 7 mandatory sections + Interview Signal:</text>
+  <text x="28" y="881" font-size="9.2" fill="#4B5563">A: Keywords  |  B: Analogy  |  C: Internals  |  D: Multi-File Map  |  E: AI Audit  |  F: CKA Toolkit  |  G: 2 Practice Tasks</text>
+</svg>

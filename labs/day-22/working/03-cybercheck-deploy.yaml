@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system                # [LINK A]
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck                  # [LINK D] Matched by cybercheck Service
+    spec:
+      containers:
+        - name: cybercheck-api
+          image: nginx:1.27-alpine       # [LINK C] Valid image tag
+          ports:
+            - containerPort: 8081        # [LINK D] Canonical cybercheck port
+          envFrom:
+            - secretRef:
+                name: cc-api-creds       # [LINK B] Fixes CreateContainerConfigError
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

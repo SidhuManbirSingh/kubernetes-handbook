@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+  namespace: order-system
+spec:
+  replicas: 3                          # Spread across nodes for drain resilience
+  selector:
+    matchLabels:
+      app: ecommerce                   # Must match template.metadata.labels
+  template:
+    metadata:
+      labels:
+        app: ecommerce
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.25-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe:              # Drain waits for new Pods to pass readiness
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ecommerce-pdb
+  namespace: order-system
+spec:
+  minAvailable: 2                      # At least 2 of 3 Pods stay Ready
+  selector:
+    matchLabels:
+      app: ecommerce                   # Targets the ecommerce Deployment Pods

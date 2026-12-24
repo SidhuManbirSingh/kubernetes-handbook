@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipping-config                  # [LINK B] Referenced by shipping
+  namespace: order-system                # [LINK A]
+data:
+  LOG_LEVEL: info                        # [LINK B] Injected as env var
+  PORT: "8082"                           # [LINK C] Canonical shipping port

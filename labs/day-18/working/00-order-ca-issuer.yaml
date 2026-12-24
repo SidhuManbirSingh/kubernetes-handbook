@@ -1,0 +1,7 @@
+apiVersion: cert-manager.io/v1        # Custom API group from cert-manager CRD
+kind: Issuer                          # Namespaced certificate signer
+metadata:
+  name: order-ca-issuer               # [LINK A] Referenced by Certificate
+  namespace: order-system             # [LINK D] Must match Certificate namespace
+spec:
+  selfSigned: {}                      # Simple self-signed issuer for lab/dev

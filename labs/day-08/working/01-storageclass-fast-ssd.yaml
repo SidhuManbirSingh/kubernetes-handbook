@@ -1,0 +1,11 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass            # Cluster-scoped (no metadata.namespace!)
+metadata:
+  name: fast-ssd              # [LINK A] Referenced by PVC storageClassName
+provisioner: ebs.csi.aws.com  # CSI driver (swap for local-path/pd.csi in labs)
+parameters:
+  type: gp3                   # High-IOPS SSD tier for order databases
+  encrypted: "true"           # Encrypt customer & inventory data at rest
+reclaimPolicy: Retain         # Never auto-delete disk if PVC is deleted
+volumeBindingMode: WaitForFirstConsumer  # Bind in the Pod's chosen zone
+allowVolumeExpansion: true    # Allow resizing PVC without downtime

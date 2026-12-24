@@ -1,0 +1,19 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-ssd                      # [LINK B] Referenced by PVC below
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inventory-db-pvc              # [LINK B] Mounted by inventory-db Pod
+  namespace: order-system             # [LINK D]
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: fast-ssd          # [LINK B] Must match StorageClass name
+  resources:
+    requests:
+      storage: 5Gi

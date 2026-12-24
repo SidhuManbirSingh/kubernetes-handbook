@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1      # Custom API group from Argo CD CRD
+kind: Application
+metadata:
+  name: order-system-app
+  namespace: argocd                   # Argo CD CRs live in argocd namespace!
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example/order-system-gitops.git
+    targetRevision: main
+    path: k8s/order-system            # Folder in Git holding order-system YAML
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: order-system           # [LINK C] Target namespace for synced YAML
+  syncPolicy:
+    automated:
+      prune: true                     # Delete cluster objects removed from Git
+      selfHeal: true                  # Revert manual kubectl drift automatically

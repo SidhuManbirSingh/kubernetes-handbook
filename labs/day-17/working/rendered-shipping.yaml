@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipping
+  namespace: order-system                # [LINK C] Injected by kustomization.yaml
+spec:
+  replicas: 3                            # [LINK C] Applied from replicas-patch.yaml
+  selector:
+    matchLabels:
+      app: shipping
+  template:
+    metadata:
+      labels:
+        app: shipping                    # [LINK D] Must match Service selector
+    spec:
+      serviceAccountName: shipping-sa    # [LINK D] Preserved from base YAML
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: shipping-api
+          image: nginxinc/nginx-unprivileged:1.27-alpine # [LINK C] Tag pinned
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

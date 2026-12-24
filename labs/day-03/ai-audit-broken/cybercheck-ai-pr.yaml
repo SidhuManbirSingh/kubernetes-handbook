@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck
+    spec:
+      serviceAccountName: cybercheck-sa
+      initContainers:
+        - name: wait-for-config
+          image: busybox:1.36
+          command: ["sh", "-c", "while true; do sleep 5; done"]
+      containers:
+        - name: cybercheck-api
+          image: python:3.12-slim
+          command: ["python3", "-m", "http.server", "8081"]
+          ports:
+            - containerPort: 8081
+          volumeMounts:
+            - name: audit-logs
+              mountPath: /var/log/cybercheck
+        - name: audit-sidecar
+          image: python:3.12-slim
+          command: ["python3", "-m", "http.server", "8081"]
+          volumeMounts:
+            - name: audit-data
+              mountPath: /logs
+      volumes:
+        - name: audit-logs
+          emptyDir: {}

@@ -1,0 +1,34 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shipping-egress
+  namespace: order-system
+spec:
+  podSelector:
+    matchLabels:
+      app: shipping             # [LINK 3] Applies to shipping Pods
+  policyTypes:
+    - Egress
+  egress:
+    - to:                       # Rule 1: Allow CoreDNS lookups (:53)
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:                       # Rule 2: Allow customer-db & inventory-db
+        - podSelector:
+            matchLabels:
+              app: customer-db  # [LINK 2] First DB target
+        - podSelector:
+            matchLabels:
+              app: inventory-db # [LINK 4] Second DB target
+      ports:
+        - protocol: TCP
+          port: 5432

@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ecommerce-sa          # [CHAIN 1] Linked by Deployment serviceAccountName
+  namespace: order-system
+  labels:
+    app: ecommerce
+    tier: frontend

@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-backup-marker
+  namespace: order-system
+data:
+  checkpoint: "pre-disaster-verified"  # Should survive delete + etcd restore
+  owner: "ecommerce-platform"

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecommerce-config      # [CHAIN 3] Mounted by ecommerce Deployment
+  namespace: order-system
+  labels:
+    app: ecommerce
+    tier: frontend
+immutable: true               # Prevents accidental live edits in prod
+data:
+  DB_HOST: customer-db-headless
+  LOG_LEVEL: info

@@ -1,0 +1,17 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-stock-audit
+  namespace: order-system
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: stock-auditor
+              image: busybox:1.36
+              command: ["sh", "-c", "echo 'Audit inventory-db-headless OK'"]

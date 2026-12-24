@@ -1,0 +1,127 @@
+<div class="atlas-page" id="atlas-chart-01">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 1: Master 30-Day CKA Learning Roadmap &amp; Exam Weights</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 1 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-01.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Troubleshooting (30%), Cluster Architecture (25%), and Services &amp; Networking (20%) make up <strong>75% of the CKA exam</strong>. Every chapter trains you to read, trace, audit, and debug first—and type fast second.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-02">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 2: Cluster Architecture Internals &amp; Reconciliation Loop</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 2 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-02.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Only <code>kube-apiserver</code> talks to <code>etcd</code>. Every other component watches the API Server and runs a continuous <strong>Observe &rarr; Compare &rarr; Reconcile</strong> loop to keep actual cluster state matching your YAML.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-03">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 3: The "Online Order System" (namespace: order-system) Blueprint</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 3 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-03.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> All 30 days connect to these 7 components in <code>order-system</code>: stateless APIs (<code>ecommerce</code>, <code>cybercheck</code>, <code>shipping</code>), stateful databases (<code>customer-db</code>, <code>inventory-db</code>), and strict zero-trust boundaries.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-04">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 4: The 4 File-Connection Chains Visual Wiring Map</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 4 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-04.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Most AI-generated Kubernetes bugs are broken links between separate files. Trace <strong style="color:#1D4ED8;">[1] Traffic (Blue)</strong>, <strong style="color:#334155;">[2] Config/Secret (Slate)</strong>, <strong style="color:#C2410C;">[3] Storage (Rust)</strong>, and <strong style="color:#0F172A;">[4] Identity (Navy)</strong> field-by-field.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-05">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 5: Workloads, Pod Lifecycle, Probes, QoS &amp; Scheduling</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 5 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-05.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> <code>readinessProbe</code> gates Service traffic without restarting the Pod; <code>livenessProbe</code> restarts deadlocked containers. Set <code>requests == limits</code> for critical databases to earn <strong>Guaranteed</strong> QoS.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-06">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 6: Networking, Service Discovery &amp; Zero-Trust Packet Flow</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 6 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-06.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Once any <code>NetworkPolicy</code> selects a Pod, unallowed traffic is dropped. Watch out for the YAML dash (<code>-</code>) trap—one extra hyphen turns an <strong>AND</strong> rule into an overly permissive <strong>OR</strong> rule.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-07">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 7: Storage, Hardening, Packaging &amp; Cluster Lifecycle</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 7 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-07.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Always inspect rendered Helm/Kustomize output before applying, lock down containers with non-root <code>securityContext</code>, upgrade Control Plane nodes before Workers, and test <code>etcd</code> restores to a fresh data-dir.
+  </div>
+</div>
+
+<div class="atlas-page" id="atlas-chart-08">
+  <div class="atlas-header">
+    <h2 class="atlas-title" style="border:none; background:none; padding:0; margin:0;">Chart 8: CKA Master Troubleshooting Tree &amp; Exam Speed Card</h2>
+    <div class="atlas-header-right">
+      <a class="atlas-toc-link" href="#toc">&uarr; TOC</a>
+      <span class="atlas-badge">Visual Atlas 8 / 8</span>
+    </div>
+  </div>
+  <div class="atlas-svg-wrap">
+    {{SVG:chart-08.svg}}
+  </div>
+  <div class="atlas-takeaway">
+    <strong>Key Takeaway:</strong> Don't guess—follow the symptom branch: <code>describe</code> for Pending/Config/NetPol, <code>logs --previous</code> for CrashLoop, <code>endpointslices</code> for 502s, and <code>crictl</code> + <code>/etc/kubernetes/manifests</code> when the API Server is down.
+  </div>
+</div>

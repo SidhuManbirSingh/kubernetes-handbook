@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <defs>
+    <marker id="arr-black" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#111827"/>
+    </marker>
+    <marker id="arr-blue" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/>
+    </marker>
+    <marker id="arr-red" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#B91C1C"/>
+    </marker>
+  </defs>
+
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <!-- Top: User / kubectl -->
+  <rect x="200" y="12" width="320" height="44" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="360" y="31" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">Engineer / CI / GitOps (kubectl apply -f)</text>
+  <text x="360" y="47" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1D4ED8">Sends HTTPS REST JSON to Control Plane (:6443)</text>
+
+  <!-- Blue arrow: external user command entering Control Plane -->
+  <line x1="360" y1="56" x2="360" y2="86" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#arr-blue)"/>
+
+  <!-- CONTROL PLANE BOX -->
+  <rect x="14" y="90" width="692" height="314" rx="10" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="28" y="110" font-size="11.8" font-weight="800" fill="#111827">CONTROL PLANE (The Brain — Decides &amp; Records Desired State)</text>
+  <line x1="14" y1="118" x2="706" y2="118" stroke="#111827" stroke-width="1.2"/>
+
+  <!-- kube-apiserver (center hub) -->
+  <rect x="220" y="132" width="280" height="74" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="360" y="153" text-anchor="middle" font-size="12.5" font-weight="800" fill="#111827">kube-apiserver (:6443)</text>
+  <text x="360" y="169" text-anchor="middle" font-size="9.5" fill="#4B5563">1. AuthN (Certs/Tokens) &rarr; 2. AuthZ (RBAC)</text>
+  <text x="360" y="183" text-anchor="middle" font-size="9.5" fill="#4B5563">3. Admission Control (Mutate/Validate)</text>
+  <text x="360" y="197" text-anchor="middle" font-size="9" font-weight="700" fill="#B91C1C">ONLY component allowed to talk to etcd!</text>
+
+  <!-- etcd -->
+  <rect x="530" y="132" width="160" height="74" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+  <text x="610" y="154" text-anchor="middle" font-size="12" font-weight="800" fill="#B91C1C">etcd (:2379/:2380)</text>
+  <text x="610" y="170" text-anchor="middle" font-size="9.5" fill="#4B5563">Distributed Raft KV Store</text>
+  <text x="610" y="184" text-anchor="middle" font-size="9.5" fill="#4B5563">Cluster Source of Truth</text>
+  <text x="610" y="198" text-anchor="middle" font-size="9" font-weight="700" fill="#B91C1C">Snapshots = Disaster Recovery</text>
+
+  <!-- Red arrow: exclusive security-critical write path to etcd -->
+  <line x1="500" y1="169" x2="526" y2="169" stroke="#B91C1C" stroke-width="2" marker-end="url(#arr-red)"/>
+
+  <!-- Clean orthogonal right-angle arrows from controllers up into kube-apiserver -->
+  <path d="M 132 234 L 132 220 L 295 220 L 295 210" fill="none" stroke="#111827" stroke-width="1.6" marker-end="url(#arr-black)"/>
+  <line x1="360" y1="234" x2="360" y2="210" stroke="#111827" stroke-width="1.6" marker-end="url(#arr-black)"/>
+  <path d="M 595 234 L 595 220 L 425 220 L 425 210" fill="none" stroke="#111827" stroke-width="1.6" marker-end="url(#arr-black)"/>
+
+  <!-- kube-scheduler -->
+  <rect x="30" y="234" width="205" height="96" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="132" y="254" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">kube-scheduler</text>
+  <text x="132" y="270" text-anchor="middle" font-size="9.5" fill="#4B5563">Watches Pods with no nodeName</text>
+  <text x="132" y="285" text-anchor="middle" font-size="9.5" fill="#4B5563">1. Filter (CPU/RAM/Taints)</text>
+  <text x="132" y="299" text-anchor="middle" font-size="9.5" fill="#4B5563">2. Score (Best fit spread)</text>
+  <text x="132" y="315" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1D4ED8">3. Bind spec.nodeName</text>
+
+  <!-- kube-controller-manager -->
+  <rect x="255" y="234" width="225" height="96" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="367" y="254" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">kube-controller-manager</text>
+  <text x="367" y="270" text-anchor="middle" font-size="9.5" fill="#4B5563">Runs continuous watch loops:</text>
+  <text x="367" y="285" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Deployment &rarr; ReplicaSet &rarr; Pod</text>
+  <text x="367" y="299" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Node health &amp; EndpointSlices</text>
+  <text x="367" y="315" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">&bull; ServiceAccount &amp; Job loops</text>
+
+  <!-- cloud-controller-manager -->
+  <rect x="500" y="234" width="190" height="96" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="595" y="254" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">cloud-controller-mgr</text>
+  <text x="595" y="271" text-anchor="middle" font-size="9.5" fill="#4B5563">Optional (AWS/GCP/Azure)</text>
+  <text x="595" y="286" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Cloud LoadBalancers</text>
+  <text x="595" y="300" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Node routes &amp; zones</text>
+  <text x="595" y="315" text-anchor="middle" font-size="9" fill="#6B7280">Absent on bare-metal labs</text>
+
+  <rect x="30" y="342" width="660" height="48" rx="6" fill="#FFFFFF" stroke="#111827" stroke-width="1.1"/>
+  <text x="360" y="362" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">Static Pod Rule (Crucial for CKA!):</text>
+  <text x="360" y="378" text-anchor="middle" font-size="9.5" fill="#4B5563">kubeadm runs apiserver, etcd, scheduler &amp; controller-mgr as Static Pods from <tspan font-weight="700" fill="#111827">/etc/kubernetes/manifests/*.yaml</tspan></text>
+
+  <!-- Clean, symmetric Bridge Arrows Control Plane <-> Worker Nodes -->
+  <line x1="230" y1="404" x2="230" y2="438" stroke="#1D4ED8" stroke-width="2.2" marker-end="url(#arr-blue)"/>
+  <text x="242" y="425" font-size="9" font-weight="700" fill="#1D4ED8">Watch API (:6443)</text>
+  <line x1="490" y1="438" x2="490" y2="406" stroke="#111827" stroke-width="2.2" marker-end="url(#arr-black)"/>
+  <text x="502" y="425" font-size="9" font-weight="700" fill="#111827">Report Pod .status</text>
+
+  <!-- WORKER NODE BOX -->
+  <rect x="14" y="442" width="692" height="278" rx="10" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="28" y="462" font-size="11.8" font-weight="800" fill="#111827">WORKER NODE (The Muscle — Runs Your Online Order System Containers)</text>
+  <line x1="14" y1="470" x2="706" y2="470" stroke="#111827" stroke-width="1.2"/>
+
+  <!-- kubelet -->
+  <rect x="28" y="484" width="215" height="112" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="135" y="505" text-anchor="middle" font-size="12" font-weight="800" fill="#111827">kubelet (Node Agent)</text>
+  <text x="135" y="522" text-anchor="middle" font-size="9.5" fill="#4B5563">Systemd service on every node</text>
+  <text x="135" y="537" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Watches Pods assigned to node</text>
+  <text x="135" y="552" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Calls CRI, CNI, CSI plugins</text>
+  <text x="135" y="567" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Runs Startup/Readiness/Liveness</text>
+  <text x="135" y="583" text-anchor="middle" font-size="9" font-weight="700" fill="#B91C1C">Debug: journalctl -u kubelet</text>
+
+  <!-- kube-proxy -->
+  <rect x="256" y="484" width="210" height="112" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="361" y="505" text-anchor="middle" font-size="12" font-weight="800" fill="#111827">kube-proxy</text>
+  <text x="361" y="522" text-anchor="middle" font-size="9.5" fill="#4B5563">Watches Services &amp; EndpointSlices</text>
+  <text x="361" y="537" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Programs iptables / IPVS / nftables</text>
+  <text x="361" y="552" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Routes ClusterIP &rarr; Pod IPs</text>
+  <text x="361" y="567" text-anchor="middle" font-size="9.5" fill="#4B5563">&bull; Opens NodePort (:30000-32767)</text>
+  <text x="361" y="583" text-anchor="middle" font-size="9" font-weight="700" fill="#1D4ED8">Does NOT proxy HTTP itself!</text>
+
+  <!-- Running Pods -->
+  <rect x="479" y="484" width="213" height="112" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+  <text x="585" y="505" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">Running Pods (order-system)</text>
+  <rect x="492" y="516" width="187" height="22" rx="4" fill="#FFFFFF" stroke="#4B5563"/>
+  <text x="585" y="531" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111827">Pod: ecommerce-7d9f (10.244.1.5)</text>
+  <rect x="492" y="542" width="187" height="22" rx="4" fill="#FFFFFF" stroke="#4B5563"/>
+  <text x="585" y="557" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111827">Pod: cybercheck-4b2a (10.244.1.8)</text>
+  <rect x="492" y="568" width="187" height="22" rx="4" fill="#FFFFFF" stroke="#4B5563"/>
+  <text x="585" y="583" text-anchor="middle" font-size="9.5" font-weight="600" fill="#111827">Pod: customer-db-0 (10.244.1.9)</text>
+
+  <!-- CRI / CNI / CSI Plugins Row -->
+  <rect x="28" y="612" width="212" height="94" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+  <text x="134" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">CRI (Container Runtime)</text>
+  <text x="134" y="649" text-anchor="middle" font-size="9.5" fill="#4B5563">e.g. containerd, CRI-O</text>
+  <text x="134" y="665" text-anchor="middle" font-size="9.5" fill="#4B5563">Pulls images &amp; starts containers</text>
+  <text x="134" y="681" text-anchor="middle" font-size="9.5" fill="#4B5563">using Linux cgroups + namespaces</text>
+  <text x="134" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">CLI: crictl ps / crictl logs</text>
+
+  <rect x="254" y="612" width="212" height="94" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+  <text x="360" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">CNI (Pod Networking)</text>
+  <text x="360" y="649" text-anchor="middle" font-size="9.5" fill="#4B5563">e.g. Calico, Cilium, Flannel</text>
+  <text x="360" y="665" text-anchor="middle" font-size="9.5" fill="#4B5563">Assigns unique IP per Pod</text>
+  <text x="360" y="681" text-anchor="middle" font-size="9.5" fill="#4B5563">Enforces NetworkPolicies</text>
+  <text x="360" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#1D4ED8">Config: /etc/cni/net.d/</text>
+
+  <rect x="480" y="612" width="212" height="94" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+  <text x="586" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">CSI (Storage Interface)</text>
+  <text x="586" y="649" text-anchor="middle" font-size="9.5" fill="#4B5563">e.g. EBS CSI, Longhorn, NFS</text>
+  <text x="586" y="665" text-anchor="middle" font-size="9.5" fill="#4B5563">Attaches &amp; mounts disk volumes</text>
+  <text x="586" y="681" text-anchor="middle" font-size="9.5" fill="#4B5563">into Pod mountPath</text>
+  <text x="586" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">Feeds customer-db &amp; inventory-db</text>
+
+  <!-- BOTTOM: DECLARATIVE RECONCILIATION LOOP -->
+  <rect x="14" y="736" width="692" height="152" rx="10" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
+  <text x="30" y="760" font-size="12" font-weight="800" fill="#111827">THE DECLARATIVE RECONCILIATION LOOP (How Kubernetes Self-Heals 24/7)</text>
+
+  <rect x="28" y="776" width="148" height="70" rx="6" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+  <text x="102" y="797" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">1. Desired State</text>
+  <text x="102" y="814" text-anchor="middle" font-size="9" fill="#4B5563">YAML saved in etcd</text>
+  <text x="102" y="828" text-anchor="middle" font-size="9" font-weight="700" fill="#1D4ED8">(e.g. replicas: 3)</text>
+
+  <line x1="176" y1="811" x2="198" y2="811" stroke="#111827" stroke-width="2" marker-end="url(#arr-black)"/>
+
+  <rect x="202" y="776" width="148" height="70" rx="6" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+  <text x="276" y="797" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">2. Observe Actual</text>
+  <text x="276" y="814" text-anchor="middle" font-size="9" fill="#4B5563">Controllers watch</text>
+  <text x="276" y="828" text-anchor="middle" font-size="9" fill="#4B5563">API Server events</text>
+
+  <line x1="350" y1="811" x2="372" y2="811" stroke="#111827" stroke-width="2" marker-end="url(#arr-black)"/>
+
+  <rect x="376" y="776" width="148" height="70" rx="6" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="450" y="797" text-anchor="middle" font-size="10.5" font-weight="800" fill="#B91C1C">3. Compare Diff</text>
+  <text x="450" y="814" text-anchor="middle" font-size="9" fill="#4B5563">Desired (3) != Actual (2)</text>
+  <text x="450" y="828" text-anchor="middle" font-size="9" font-weight="700" fill="#B91C1C">1 Pod crashed/deleted!</text>
+
+  <line x1="524" y1="811" x2="546" y2="811" stroke="#111827" stroke-width="2" marker-end="url(#arr-black)"/>
+
+  <rect x="550" y="776" width="142" height="70" rx="6" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+  <text x="621" y="797" text-anchor="middle" font-size="10.5" font-weight="800" fill="#111827">4. Reconcile</text>
+  <text x="621" y="814" text-anchor="middle" font-size="9" fill="#4B5563">Create replacement Pod</text>
+  <text x="621" y="828" text-anchor="middle" font-size="9" font-weight="700" fill="#1D4ED8">Update .status</text>
+
+  <text x="360" y="872" text-anchor="middle" font-size="9.5" fill="#4B5563">This loop runs forever. You state WHAT you want (Declarative), never HOW to step-by-step fix it (Imperative).</text>
+</svg>

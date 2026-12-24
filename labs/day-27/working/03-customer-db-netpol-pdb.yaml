@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ecommerce-to-customer-db
+  namespace: order-system             # [LINK D]
+spec:
+  podSelector:
+    matchLabels:
+      app: customer-db                # [LINK C] Protects customer-db Pods
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ecommerce          # [LINK C] Allows ecommerce Pods only
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ecommerce-pdb
+  namespace: order-system             # [LINK D]
+spec:
+  minAvailable: 1                     # Protects ecommerce during kubectl drain
+  selector:
+    matchLabels:
+      app: ecommerce                  # [LINK C] Matches ecommerce Deployment

@@ -1,0 +1,33 @@
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: cgroupfs
+staticPodPath: /etc/kubernetes/static-pods-typo
+clusterDNS:
+  - 10.96.0.10
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-scheduler
+  namespace: kube-system
+  labels:
+    component: kube-scheduler
+    tier: control-plane
+spec:
+  hostNetwork: true
+  containers:
+    - name: kube-scheduler
+      image: registry.k8s.io/kube-scheduler:v1.31.0
+      command:
+        - kube-scheduler
+        - --kubeconfig=/etc/kubernetes/scheduler.conf-missing
+        - --leader-elect=true
+      volumeMounts:
+        - name: kubeconfig
+          mountPath: /etc/kubernetes/scheduler.conf
+          readOnly: true
+  volumes:
+    - name: kubeconfig
+      hostPath:
+        path: /etc/kubernetes/scheduler.conf
+        type: FileOrCreate

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kubernetes in the AI Era — 30-Day CKA Handbook & Visual Learning Atlas</title>
+  <style>
+{{CSS}}
+  </style>
+</head>
+<body>
+  <aside class="screen-sidebar">
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    <h3>Handbook Contents</h3>
+    {{SIDEBAR_TOC}}
+  </aside>
+
+  <main class="book-shell">
+    <!-- COVER PAGE -->
+    <section class="cover-page" id="cover">
+      <div>
+        <div class="cover-kicker">CNCF CKA Exam &bull; AI-Era Engineering &amp; Interview Handbook</div>
+        <h1 class="cover-title" style="border:none; padding:0; font-size:32pt;">Kubernetes in the AI Era</h1>
+        <p class="cover-subtitle">A 30-Day Handbook to Reading, Tracing, Debugging, Passing the CKA Exam, and Getting Hired</p>
+        <div class="cover-rule"></div>
+
+        <div class="cover-pillars">
+          <div class="cover-pillar-card">
+            <strong>70% Read, Trace, Audit &amp; Debug</strong>
+            <span>Learn to read multi-file YAML, trace hidden connections, catch AI-generated bugs, and debug live clusters.</span>
+          </div>
+          <div class="cover-pillar-card">
+            <strong>30% Fast CKA Imperative CLI</strong>
+            <span>Master rapid <code>kubectl</code> creation, patching, dry-runs, and exam-speed inspection commands.</span>
+          </div>
+          <div class="cover-pillar-card">
+            <strong>8-Chart Visual Learning Atlas</strong>
+            <span>Full-page technical vector diagrams covering architecture, networking, storage, security, and troubleshooting.</span>
+          </div>
+          <div class="cover-pillar-card">
+            <strong>Online Order System Project</strong>
+            <span>One continuous microservices app (<code>order-system</code>) tying every concept to real production traffic.</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 8px;">
+          <strong style="font-size:9.2pt; color:#0F172A; text-transform:uppercase; letter-spacing:0.05em;">The 4 File-Connection Chains Color Key</strong>
+          <div class="chain-legend-grid">
+            <div class="chain-pill traffic">[1] Traffic Chain: Gateway &rarr; Service &rarr; Pod &rarr; EndpointSlices</div>
+            <div class="chain-pill config">[2] Config/Secret Chain: Deployment &rarr; ConfigMap / Secret</div>
+            <div class="chain-pill storage">[3] Storage Chain: Container &rarr; Volume &rarr; PVC &rarr; SC &rarr; PV</div>
+            <div class="chain-pill identity">[4] Identity Chain: Pod &rarr; ServiceAccount &rarr; Binding &rarr; Role</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        <div>
+          <strong>Complete 30-Day Hire-Ready Edition</strong><br />
+          Master what's inside. Crack the CKA. Get hired.
+        </div>
+        <div style="text-align:right;">
+          CKA Weights: Troubleshooting 30% &bull; Architecture 25%<br />
+          Networking 20% &bull; Workloads 15% &bull; Storage 10%
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLE OF CONTENTS -->
+    <section class="toc-page" id="toc">
+      <h1 class="toc-title">Table of Contents</h1>
+      <p class="toc-intro">Click any chart, chapter, or section to jump directly to it. Every chapter follows the 7-part learning framework.</p>
+      {{TOC}}
+    </section>
+
+    <!-- PART I: VISUAL LEARNING ATLAS -->
+    <section id="part-atlas">
+      {{ATLAS}}
+    </section>
+
+    <!-- PART II: TEXTBOOK CHAPTERS -->
+    <section id="part-chapters">
+      {{CHAPTERS}}
+    </section>
+  </main>
+</body>
+</html>

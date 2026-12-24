@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: order-system                     # [LINK A]
+  labels:
+    pod-security.kubernetes.io/enforce: restricted  # Blocks non-compliant Pods
+    pod-security.kubernetes.io/audit: restricted    # Logs violations in API audit
+    pod-security.kubernetes.io/warn: restricted     # Prints kubectl warnings

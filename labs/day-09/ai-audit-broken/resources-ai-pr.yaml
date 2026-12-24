@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: order-system-quota
+  namespace: order-system
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: "2Gi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck
+    spec:
+      containers:
+        - name: cybercheck-api
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 8081
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: customer-db-pdb
+  namespace: order-system
+spec:
+  minAvailable: 1
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: customer-database

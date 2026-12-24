@@ -1,0 +1,9 @@
+apiVersion: postgresql.cnpg.io/v1     # Custom API group from Postgres Operator
+kind: Cluster
+metadata:
+  name: customer-db-pg
+  namespace: order-system             # [LINK D]
+spec:
+  instances: 3                        # 1 primary + 2 standby replicas
+  storage:
+    size: 10Gi                        # Operator provisions 3x 10Gi PVCs

@@ -1,0 +1,14 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: order-gateway                 # [LINK A] Referenced by HTTPRoute
+  namespace: order-system             # [LINK D]
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http                      # [LINK A] Matches parentRefs.sectionName
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same                  # Only routes in order-system can attach

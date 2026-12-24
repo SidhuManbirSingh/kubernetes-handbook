@@ -1,0 +1,10 @@
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd                    # [LINK A] Must match containerd cgroup
+staticPodPath: /etc/kubernetes/manifests # [LINK B] Folder kubelet watches
+clusterDNS:
+  - 10.96.0.10                           # CoreDNS ClusterIP
+clusterDomain: cluster.local
+authentication:
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt  # [LINK C] Matches cluster CA

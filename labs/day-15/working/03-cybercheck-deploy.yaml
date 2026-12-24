@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system         # [LINK A]
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck
+    spec:
+      serviceAccountName: cybercheck-sa  # [LINK B] Pod runs as cybercheck-sa
+      automountServiceAccountToken: true # Mounts token for K8s API calls
+      containers:
+        - name: cybercheck-api
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 8080
+          env:
+            - name: CC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cc-api-creds     # [LINK D] Secret protected by Role
+                  key: api-key

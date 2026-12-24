@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-order-scrape
+  namespace: order-system                # [LINK A]
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+    scrape_configs:
+      - job_name: "order-system-pods"
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: ["order-system"]    # [LINK A] Scrapes only order-system
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"                # [LINK C] Keeps annotated Pods
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)                  # [LINK C] Uses /metrics path

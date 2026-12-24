@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: customer-db-auth      # [CHAIN 3] Referenced by customer-db STS
+  namespace: order-system
+  labels:
+    app: customer-db
+type: Opaque
+stringData:
+  POSTGRES_USER: order_admin
+  POSTGRES_PASSWORD: change_me_dev_123
+  POSTGRES_DB: customers

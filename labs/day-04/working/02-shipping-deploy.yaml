@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipping
+  namespace: order-system
+  labels:
+    app: shipping
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5     # Keep last 5 ReplicaSets for fast rollback
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1             # Allow 4 Pods briefly during rollout
+      maxUnavailable: 0       # Never drop below 3 Ready Pods
+  selector:
+    matchLabels:
+      app: shipping           # [CHAIN 1] Matches template.metadata.labels
+  template:
+    metadata:
+      labels:
+        app: shipping         # [CHAIN 1 & 2] Matched by Deploy & Service
+    spec:
+      serviceAccountName: shipping-sa  # [CHAIN 1] Matches 00-shipping-sa
+      containers:
+        - name: shipping-api
+          image: python:3.12-slim
+          command: ["python3", "-m", "http.server", "8082"]
+          ports:
+            - name: http
+              containerPort: 8082      # [CHAIN 2] Matches probes & targetPort
+          envFrom:
+            - configMapRef:
+                name: shipping-config  # [CHAIN 3] Matches 01-shipping-config
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8082               # [CHAIN 2] Must match containerPort
+            periodSeconds: 5
+            failureThreshold: 6        # Up to 30s to finish booting
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8082
+            periodSeconds: 5
+            failureThreshold: 2        # 2 fails -> removed from EndpointSlice
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8082
+            periodSeconds: 10
+            failureThreshold: 3        # 3 fails -> kubelet restarts container
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

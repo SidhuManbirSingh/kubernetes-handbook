@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: etcd
+  namespace: kube-system
+  labels:
+    component: etcd
+    tier: control-plane
+spec:
+  hostNetwork: true                    # Uses host's 127.0.0.1:2379 directly
+  containers:
+    - name: etcd
+      image: registry.k8s.io/etcd:3.5.15-0
+      command:
+        - etcd
+        - --cert-file=/etc/kubernetes/pki/etcd/server.crt
+        - --key-file=/etc/kubernetes/pki/etcd/server.key
+        - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+        - --client-cert-auth=true      # Rejects clients without valid TLS cert
+        - --data-dir=/var/lib/etcd     # Container path (never change this!)
+        - --listen-client-urls=https://127.0.0.1:2379
+      volumeMounts:
+        - mountPath: /var/lib/etcd     # Matches --data-dir inside container
+          name: etcd-data
+        - mountPath: /etc/kubernetes/pki/etcd
+          name: etcd-certs
+  volumes:
+    - name: etcd-data
+      hostPath:
+        path: /var/lib/etcd-restored   # Host path updated after restore!
+        type: DirectoryOrCreate
+    - name: etcd-certs
+      hostPath:
+        path: /etc/kubernetes/pki/etcd # Host PKI folder for etcd TLS
+        type: DirectoryOrCreate

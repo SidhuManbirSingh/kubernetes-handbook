@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: order-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cybercheck-sa
+  namespace: order-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cybercheck-read-secret
+  namespace: order-system
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["cc-api-creds"]    # Scoped strictly to 1 Secret
+    verbs: ["get"]                     # No list, watch, or update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cybercheck-read-binding
+  namespace: order-system
+subjects:
+  - kind: ServiceAccount
+    name: cybercheck-sa
+    namespace: order-system
+roleRef:
+  kind: Role
+  name: cybercheck-read-secret
+  apiGroup: rbac.authorization.k8s.io

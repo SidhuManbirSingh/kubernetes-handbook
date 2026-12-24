@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipping
+  namespace: order-system                # [LINK A]
+  labels:
+    app: shipping
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shipping
+  template:
+    metadata:
+      labels:
+        app: shipping                    # [LINK D] Matched by Service
+    spec:
+      containers:
+        - name: shipping-api
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 8082        # [LINK C] Matches PORT & targetPort
+          envFrom:
+            - configMapRef:
+                name: shipping-config    # [LINK B] Matches 01-shipping-cm.yaml
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"

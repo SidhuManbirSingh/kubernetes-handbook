@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shipping-health-check
+  namespace: order-system                # Placed onto Ready Nodes by scheduler
+  labels:
+    app: shipping
+spec:
+  containers:
+    - name: shipping-api
+      image: nginx:1.27-alpine
+      ports:
+        - containerPort: 8082            # Canonical shipping port

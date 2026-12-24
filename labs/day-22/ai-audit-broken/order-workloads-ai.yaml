@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+  namespace: order-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecommerce
+  template:
+    metadata:
+      labels:
+        app: ecommerce
+    spec:
+      containers:
+        - name: ecommerce-api
+          image: python:3.12-alpine
+          command: ["python3", "-c", "x = bytearray(64 * 1024 * 1024); import time; time.sleep(3600)"]
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              memory: "16Mi"
+            limits:
+              memory: "32Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shipping
+  namespace: order-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shipping
+  template:
+    metadata:
+      labels:
+        app: shipping
+    spec:
+      containers:
+        - name: shipping-api
+          image: nginx:1.99.9-doesnotexist
+          ports:
+            - containerPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck
+    spec:
+      containers:
+        - name: cybercheck-api
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - secretRef:
+                name: cc-api-creds-typo

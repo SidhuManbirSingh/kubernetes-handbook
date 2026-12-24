@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cybercheck-svc
+  namespace: order-system
+  labels:
+    app: cybercheck
+spec:
+  type: ClusterIP
+  selector:
+    app: cybercheck           # [CHAIN 2] Matches Pod template labels
+  ports:
+    - name: http
+      port: 80                # Callers dial http://cybercheck-svc:80
+      targetPort: 8081        # [CHAIN 2] Matches containerPort: 8081

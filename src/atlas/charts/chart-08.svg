@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+  <rect width="720" height="900" fill="#FFFFFF"/>
+
+  <text x="14" y="24" font-size="12" font-weight="800" fill="#111827">1. MASTER TROUBLESHOOTING DECISION TREE (30% OF THE CKA EXAM)</text>
+
+  <!-- BRANCH 1: POD PENDING -->
+  <rect x="12" y="34" width="342" height="162" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="24" y="52" font-size="10.5" font-weight="800" fill="#111827">A. Pod Stuck in Pending</text>
+  <line x1="12" y1="59" x2="354" y2="59" stroke="#111827" stroke-width="1"/>
+  <text x="22" y="76" font-size="8.8" font-weight="700" fill="#1D4ED8">Run: k describe pod &lt;pod&gt; -n order-system</text>
+  <text x="22" y="94" font-size="8.6" fill="#4B5563">&bull; "Insufficient cpu/memory" &rarr; lower requests or scale</text>
+  <text x="22" y="110" font-size="8.6" fill="#4B5563">&bull; "node(s) had untolerated taint" &rarr; add Toleration</text>
+  <text x="22" y="126" font-size="8.6" fill="#4B5563">&bull; "didn't match node selector" &rarr; fix label</text>
+  <text x="22" y="142" font-size="8.6" fill="#4B5563">&bull; "unbound immediate PVC" &rarr; fix PVC / StorageClass</text>
+  <text x="22" y="158" font-size="8.6" fill="#4B5563">&bull; No events at all? &rarr; Check kube-scheduler Pod!</text>
+  <text x="22" y="182" font-size="8.4" font-weight="700" fill="#111827">Chain: [3] Storage / Scheduling</text>
+
+  <!-- BRANCH 2: IMAGEPULL / CONFIG -->
+  <rect x="366" y="34" width="342" height="162" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="378" y="52" font-size="10.5" font-weight="800" fill="#111827">B. ImagePullBackOff / CreateContainerConfigError</text>
+  <line x1="366" y1="59" x2="708" y2="59" stroke="#111827" stroke-width="1"/>
+  <text x="376" y="76" font-size="8.8" font-weight="700" fill="#1D4ED8">Run: k describe pod &lt;pod&gt; -n order-system</text>
+  <text x="376" y="94" font-size="8.6" fill="#4B5563">&bull; ImagePullBackOff &rarr; typo in image:tag or missing</text>
+  <text x="376" y="108" font-size="8.6" fill="#4B5563">  imagePullSecrets for private registry</text>
+  <text x="376" y="126" font-size="8.6" fill="#4B5563">&bull; CreateContainerConfigError &rarr; missing ConfigMap,</text>
+  <text x="376" y="140" font-size="8.6" fill="#4B5563">  missing Secret, or typo in exact key name</text>
+  <text x="376" y="158" font-size="8.6" fill="#4B5563">&bull; Fix: k get cm,secret -n order-system</text>
+  <text x="376" y="182" font-size="8.4" font-weight="700" fill="#111827">Chain: [2] Config / Secret</text>
+
+  <!-- BRANCH 3: CRASHLOOP / OOMKILLED -->
+  <rect x="12" y="208" width="342" height="168" rx="7" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="24" y="226" font-size="10.5" font-weight="800" fill="#B91C1C">C. CrashLoopBackOff / OOMKilled (Exit 137)</text>
+  <line x1="12" y1="233" x2="354" y2="233" stroke="#B91C1C" stroke-width="1"/>
+  <text x="22" y="250" font-size="8.8" font-weight="700" fill="#1D4ED8">Run: k logs &lt;pod&gt; --previous -n order-system</text>
+  <text x="22" y="268" font-size="8.6" fill="#4B5563">&bull; Exit Code 137 (OOMKilled) &rarr; raise memory limit</text>
+  <text x="22" y="284" font-size="8.6" fill="#4B5563">&bull; Exit Code 1 &rarr; app error (bad DB_HOST, bad CMD)</text>
+  <text x="22" y="300" font-size="8.6" fill="#4B5563">&bull; Liveness probe killing slow app &rarr; add startupProbe</text>
+  <text x="22" y="316" font-size="8.6" fill="#4B5563">&bull; Init container stuck? &rarr; k logs &lt;pod&gt; -c &lt;init-name&gt;</text>
+  <text x="22" y="332" font-size="8.6" fill="#4B5563">&bull; Permission denied? &rarr; check securityContext UID</text>
+  <text x="22" y="362" font-size="8.4" font-weight="700" fill="#B91C1C">Tip: Always check --previous (-p) for crash logs!</text>
+
+  <!-- BRANCH 4: SERVICE / 502 / DNS / NETPOL -->
+  <rect x="366" y="208" width="342" height="168" rx="7" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="378" y="226" font-size="10.5" font-weight="800" fill="#1D4ED8">D. Service Unreachable / 502 / 503 / DNS Fail</text>
+  <line x1="366" y1="233" x2="708" y2="233" stroke="#1D4ED8" stroke-width="1"/>
+  <text x="376" y="250" font-size="8.8" font-weight="700" fill="#1D4ED8">Run: k get endpointslices -n order-system</text>
+  <text x="376" y="268" font-size="8.6" fill="#4B5563">&bull; Empty endpoints? &rarr; Service selector != Pod labels,</text>
+  <text x="376" y="282" font-size="8.6" fill="#4B5563">  OR Pod readinessProbe is failing!</text>
+  <text x="376" y="300" font-size="8.6" fill="#4B5563">&bull; Connection refused? &rarr; targetPort != containerPort</text>
+  <text x="376" y="316" font-size="8.6" fill="#4B5563">&bull; Connection timeout? &rarr; NetworkPolicy blocking!</text>
+  <text x="376" y="332" font-size="8.6" fill="#4B5563">&bull; DNS fails? &rarr; check kube-system coredns Pods</text>
+  <text x="376" y="362" font-size="8.4" font-weight="700" fill="#1D4ED8">Chain: [1] Traffic Chain + NetPol</text>
+
+  <!-- BRANCH 5: NODE NOTREADY / BROKEN CONTROL PLANE -->
+  <rect x="12" y="388" width="696" height="148" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+  <text x="24" y="406" font-size="10.5" font-weight="800" fill="#111827">E. Node NotReady or Control Plane Broken (kubectl refuses connection)</text>
+  <line x1="12" y1="413" x2="708" y2="413" stroke="#111827" stroke-width="1"/>
+  <text x="24" y="432" font-size="9" font-weight="800" fill="#111827">On Worker Node (SSH into node):</text>
+  <text x="24" y="448" font-size="8.6" fill="#4B5563">1. systemctl status kubelet  |  journalctl -u kubelet -xeu (check cert paths, cgroup driver, containerd)</text>
+  <text x="24" y="464" font-size="8.6" fill="#4B5563">2. Check disk/memory pressure: df -h ; free -m ; systemctl status containerd</text>
+  <text x="24" y="486" font-size="9" font-weight="800" fill="#B91C1C">On Control Plane Node (when apiserver/scheduler/etcd is down):</text>
+  <text x="24" y="502" font-size="8.6" fill="#4B5563">1. Inspect Static Pod YAML at /etc/kubernetes/manifests/*.yaml (typos in flags, wrong image, wrong etcd cert path)</text>
+  <text x="24" y="518" font-size="8.6" fill="#4B5563">2. Use crictl ps -a and crictl logs &lt;container-id&gt; because kubectl cannot talk to a dead apiserver!</text>
+
+  <!-- SECTION 2: CKA EXAM SPEED & CHEATSHEET -->
+  <text x="14" y="564" font-size="12" font-weight="800" fill="#111827">2. CKA EXAM SPEED TOOLKIT (SAVE 15+ MINUTES ON EXAM DAY)</text>
+
+  <rect x="12" y="574" width="696" height="314" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
+
+  <text x="26" y="598" font-size="10" font-weight="800" fill="#1D4ED8">First 30 Seconds Setup (In Every Exam Terminal)</text>
+  <text x="26" y="616" font-size="8.6" font-family="Consolas, monospace" fill="#111827">alias k=kubectl</text>
+  <text x="26" y="631" font-size="8.6" font-family="Consolas, monospace" fill="#111827">export do="--dry-run=client -o yaml"          # Generate YAML without applying</text>
+  <text x="26" y="646" font-size="8.6" font-family="Consolas, monospace" fill="#111827">export now="--force --grace-period=0"         # Instant pod delete during lab</text>
+
+  <text x="26" y="672" font-size="10" font-weight="800" fill="#1D4ED8">Fast Imperative YAML Generators (Never Hand-Type Boilerplate)</text>
+  <text x="26" y="690" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k create deploy ecommerce --image=nginx:1.27 --replicas=3 --port=8080 $do &gt; deploy.yaml</text>
+  <text x="26" y="705" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k expose deploy ecommerce --name=ecommerce-svc --port=80 --target-port=8080 $do &gt; svc.yaml</text>
+  <text x="26" y="720" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k run dns-test --image=busybox:1.36 --rm -it --restart=Never -- nslookup ecommerce-svc</text>
+  <text x="26" y="735" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k create sa cybercheck-sa -n order-system $do &gt; sa.yaml</text>
+
+  <text x="26" y="762" font-size="10" font-weight="800" fill="#1D4ED8">Fast Inspection &amp; Field Lookup (Built-in Offline Docs)</text>
+  <text x="26" y="780" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k get events -n order-system --sort-by='.lastTimestamp'     # Timeline of failures</text>
+  <text x="26" y="795" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k explain pod.spec.containers.livenessProbe --recursive     # Exact YAML schema</text>
+  <text x="26" y="810" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k get nodes -o jsonpath='{.items[*].status.addresses[0].address}'</text>
+  <text x="26" y="825" font-size="8.4" font-family="Consolas, monospace" fill="#111827">k top pods -n order-system --sort-by=memory                 # Find memory hogs</text>
+
+  <rect x="26" y="842" width="668" height="34" rx="5" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.4"/>
+  <text x="360" y="863" text-anchor="middle" font-size="9.5" font-weight="800" fill="#B91C1C">EXAM GOLDEN RULE: ALWAYS run "kubectl config use-context &lt;context&gt;" shown at the top of each question!</text>
+</svg>

@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce                     # [LINK C] Targeted by HPA & NetPol
+  namespace: order-system             # [LINK D]
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ecommerce                  # [LINK C] Matches template labels
+  template:
+    metadata:
+      labels:
+        app: ecommerce                # [LINK C] Matched by NetworkPolicy
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 100m               # Required for HPA CPU % calculation
+              memory: 128Mi
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ecommerce-hpa
+  namespace: order-system             # [LINK D]
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ecommerce                   # [LINK C] Must match Deployment name
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

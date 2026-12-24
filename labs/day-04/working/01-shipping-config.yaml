@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipping-config       # [CHAIN 3] Linked by Deployment envFrom
+  namespace: order-system
+  labels:
+    app: shipping
+data:
+  CARRIER_MODE: express
+  INVENTORY_HOST: inventory-db-headless

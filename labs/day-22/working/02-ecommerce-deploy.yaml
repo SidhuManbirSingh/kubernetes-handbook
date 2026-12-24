@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+  namespace: order-system                # [LINK A]
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ecommerce
+  template:
+    metadata:
+      labels:
+        app: ecommerce                   # [LINK D] Matched by ecommerce Service
+    spec:
+      containers:
+        - name: ecommerce-api
+          image: nginx:1.27-alpine       # [LINK C] Valid, pinned image tag
+          ports:
+            - containerPort: 8080        # [LINK D] Canonical ecommerce port
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"             # Guaranteed RAM for scheduler
+            limits:
+              cpu: "200m"
+              memory: "256Mi"            # Safe ceiling; prevents OOMKilled (137)

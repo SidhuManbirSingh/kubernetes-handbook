@@ -1,0 +1,7 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: order-gw-class        # [LINK 1] Referenced by Gateway.spec.gatewayClassName
+spec:
+  controllerName: example.net/order-gateway-controller
+  description: GatewayClass for Online Order System North-South traffic

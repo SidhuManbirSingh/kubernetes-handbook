@@ -1,0 +1,8 @@
+replicaCount: 2                        # [LINK A] Feeds {{ .Values.replicaCount }}
+serviceAccountName: ecommerce-sa       # [LINK A] Feeds Pod serviceAccountName
+image:
+  repository: nginxinc/nginx-unprivileged
+  tag: "1.27-alpine"                   # [LINK A] Feeds container image tag
+service:
+  port: 80
+  targetPort: 8080

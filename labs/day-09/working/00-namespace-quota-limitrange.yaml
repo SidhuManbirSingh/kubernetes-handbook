@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: order-system          # [LINK A] Scope for Quota, LimitRange & apps
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: order-system-defaults
+  namespace: order-system     # [LINK A] Injects defaults into order-system
+spec:
+  limits:
+    - type: Container
+      default:                # Applied if container omits limits
+        cpu: "300m"
+        memory: "256Mi"
+      defaultRequest:         # Applied if container omits requests
+        cpu: "100m"
+        memory: "128Mi"
+      min:
+        cpu: "50m"
+        memory: "64Mi"
+      max:
+        cpu: "1000m"
+        memory: "1Gi"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: order-system-quota
+  namespace: order-system     # [LINK A] Caps total usage in order-system
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: "2Gi"
+    limits.cpu: "4"
+    limits.memory: "4Gi"
+    pods: "15"

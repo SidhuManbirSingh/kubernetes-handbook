@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: inventory-db
+  namespace: order-system
+  labels:
+    app: inventory-db
+spec:
+  serviceName: inventory-db-headless  # [CHAIN 2] Links to Headless Service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory-db       # [CHAIN 1]
+  template:
+    metadata:
+      labels:
+        app: inventory-db     # [CHAIN 1 & 2]
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: inventory-db-auth  # [CHAIN 3]
+          volumeMounts:
+            - name: inv-data             # [CHAIN 4] Matches template below
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+  volumeClaimTemplates:
+    - metadata:
+        name: inv-data                   # [CHAIN 4] Creates inv-data-inventory-db-0
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: fast-ssd       # [CHAIN 4] Matches 00-fast-ssd-sc.yaml
+        resources:
+          requests:
+            storage: 5Gi

@@ -1,0 +1,54 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: order-httproute
+  namespace: order-system
+spec:
+  parentRefs:
+    - name: order-gateway
+      sectionName: https
+  hostnames:
+    - "orders.example.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: ecommerce-svc # [LINK 2] Matches 02-ecommerce-svc.yaml
+          port: 80            # Must be Service port 80 (not 8080!)
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shipping-egress
+  namespace: order-system
+spec:
+  podSelector:
+    matchLabels:
+      app: shipping           # [LINK 4] Allows shipping -> DNS + both DBs
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: customer-db
+        - podSelector:
+            matchLabels:
+              app: inventory-db
+      ports:
+        - protocol: TCP
+          port: 5432

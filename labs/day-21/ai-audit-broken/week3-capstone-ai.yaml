@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck
+    spec:
+      serviceAccountName: default      # BUG 1: Should be cybercheck-sa
+      securityContext:
+        runAsNonRoot: false            # BUG 2: Violates PSS restricted
+      containers:
+        - name: cybercheck
+          image: nginx:1.25-alpine     # BUG 2: Runs as root (UID 0)
+          securityContext:
+            allowPrivilegeEscalation: true  # BUG 2: Violates PSS restricted
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: customer-db-pdb
+  namespace: default                   # BUG 3: Should be order-system
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: customer-db

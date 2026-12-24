@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+  labels:
+    app: cybercheck
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cybercheck         # [CHAIN 1] Matches template.metadata.labels
+  template:
+    metadata:
+      labels:
+        app: cybercheck       # [CHAIN 1 & 2] Matched by Deploy & Service
+    spec:
+      serviceAccountName: cybercheck-sa    # [CHAIN 1]
+      terminationGracePeriodSeconds: 35    # Allow preStop + graceful stop
+      initContainers:
+        - name: preflight-check
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "echo 'Init OK' > /var/log/cybercheck/audit.log"
+          volumeMounts:
+            - name: audit-logs             # [CHAIN 4] Matches spec.volumes
+              mountPath: /var/log/cybercheck
+      containers:
+        - name: cybercheck-api
+          image: python:3.12-slim
+          command: ["python3", "-m", "http.server", "8081"]
+          ports:
+            - name: http
+              containerPort: 8081          # [CHAIN 2] Matches targetPort
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cc-api-creds       # [CHAIN 3] Matches Secret name
+                  key: API_KEY             # [CHAIN 3] Matches Secret key
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          volumeMounts:
+            - name: audit-logs             # [CHAIN 4] Shared with sidecar
+              mountPath: /var/log/cybercheck
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+        - name: audit-sidecar
+          image: busybox:1.36
+          command: ["sh", "-c", "tail -F /logs/audit.log"]
+          volumeMounts:
+            - name: audit-logs             # [CHAIN 4] Same volume, read-only
+              mountPath: /logs
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "100m"
+              memory: "128Mi"
+      volumes:
+        - name: audit-logs                 # [CHAIN 4] Pod-scoped emptyDir
+          emptyDir: {}

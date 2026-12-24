@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: order-system                # [LINK C] Forces namespace on all items
+resources:
+  - ../../base                         # [LINK B] Pulls base/deployment.yaml
+images:
+  - name: nginxinc/nginx-unprivileged
+    newTag: "1.27-alpine"              # [LINK C] Pins exact prod image tag
+patches:
+  - path: replicas-patch.yaml          # [LINK C] Scales shipping to 3 replicas

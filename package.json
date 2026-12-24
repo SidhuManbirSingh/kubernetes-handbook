@@ -1,0 +1,14 @@
+{
+  "name": "kubernetes-in-the-ai-era-handbook",
+  "version": "1.0.0-preview",
+  "description": "Kubernetes in the AI Era: A 30-Day Handbook to Reading, Tracing, Debugging, and Passing the CKA Exam",
+  "type": "module",
+  "scripts": {
+    "build:html": "node scripts/build.mjs --html-only",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "highlight.js": "^11.10.0",
+    "marked": "^15.0.0"
+  }
+}

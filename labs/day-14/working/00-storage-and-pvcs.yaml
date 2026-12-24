@@ -1,0 +1,32 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-ssd              # [LINK 1] Referenced by pg-data & inv-data
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg-data               # [LINK 1] Mounted by customer-db Pod
+  namespace: order-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: fast-ssd  # Must match StorageClass metadata.name
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inv-data              # [LINK 1] Mounted by inventory-db Pod
+  namespace: order-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: fast-ssd
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+  namespace: order-system                # [LINK A]
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ecommerce
+  template:
+    metadata:
+      labels:
+        app: ecommerce                   # [LINK B] Matched by Service
+      annotations:
+        prometheus.io/scrape: "true"     # [LINK C] Enables Prometheus scraping
+        prometheus.io/port: "9113"       # [LINK C] Matches exporter port
+        prometheus.io/path: "/metrics"   # [LINK C] Metrics HTTP path
+    spec:
+      containers:
+        - name: ecommerce-api
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 8080        # [LINK B] App traffic port
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+        - name: metrics-exporter         # Sidecar exposing /metrics on :9113
+          image: nginx/nginx-prometheus-exporter:1.3.0
+          args:
+            - --nginx.scrape-uri=http://127.0.0.1:8080/stub_status
+          ports:
+            - name: metrics
+              containerPort: 9113        # [LINK C] Matches annotation port
+          resources:
+            requests:
+              cpu: "20m"
+              memory: "32Mi"
+            limits:
+              cpu: "50m"
+              memory: "64Mi"

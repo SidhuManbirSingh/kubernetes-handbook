@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: order-ingress
+  namespace: order-system
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx            # Selects the NGINX Ingress Controller
+  tls:
+    - hosts:
+        - orders.example.com
+      secretName: order-tls-cert     # Reuses the same TLS Secret
+  rules:
+    - host: orders.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ecommerce-svc  # Sends traffic to ecommerce-svc:80
+                port:
+                  number: 80         # Service port, which forwards to 8080

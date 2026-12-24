@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cybercheck
+  namespace: order-system
+spec:
+  replicas: 2                          # Survives single-node drain
+  selector:
+    matchLabels:
+      app: cybercheck
+  template:
+    metadata:
+      labels:
+        app: cybercheck
+    spec:
+      serviceAccountName: cybercheck-sa
+      securityContext:
+        runAsNonRoot: true             # Required by PSS restricted
+        seccompProfile:
+          type: RuntimeDefault         # Required by PSS restricted
+      containers:
+        - name: cybercheck
+          image: nginxinc/nginx-unprivileged:1.25-alpine
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]            # Drops all Linux capabilities

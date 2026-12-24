@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-scheduler
+  namespace: kube-system                 # [LINK B] Static Pod in kube-system
+  labels:
+    component: kube-scheduler
+    tier: control-plane
+spec:
+  hostNetwork: true
+  containers:
+    - name: kube-scheduler
+      image: registry.k8s.io/kube-scheduler:v1.31.0
+      command:
+        - kube-scheduler
+        - --authentication-kubeconfig=/etc/kubernetes/scheduler.conf  # [LINK D]
+        - --authorization-kubeconfig=/etc/kubernetes/scheduler.conf   # [LINK D]
+        - --kubeconfig=/etc/kubernetes/scheduler.conf                 # [LINK D]
+        - --leader-elect=true
+      volumeMounts:
+        - name: kubeconfig
+          mountPath: /etc/kubernetes/scheduler.conf  # [LINK D]
+          readOnly: true
+  volumes:
+    - name: kubeconfig
+      hostPath:
+        path: /etc/kubernetes/scheduler.conf         # [LINK D]
+        type: FileOrCreate

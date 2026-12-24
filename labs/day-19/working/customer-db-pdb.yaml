@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: customer-db
+  namespace: order-system
+spec:
+  serviceName: customer-db-svc
+  replicas: 2                          # Primary + standby so 1 can be drained
+  selector:
+    matchLabels:
+      app: customer-db
+  template:
+    metadata:
+      labels:
+        app: customer-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_PASSWORD
+              value: "demo-pass-change-me"
+          ports:
+            - containerPort: 5432
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: customer-db-pdb
+  namespace: order-system              # Canonical PDB for customer-db
+spec:
+  minAvailable: 1                      # Blocks drain if < 1 replica stays up
+  selector:
+    matchLabels:
+      app: customer-db                 # Links PDB to customer-db Pods

@@ -1,0 +1,773 @@
+/* ==========================================================================
+   Kubernetes in the AI Era — Print-First Textbook & Visual Atlas Stylesheet
+   ========================================================================== */
+
+:root {
+  --bg-page: #FFFFFF;
+  --bg-soft: #F8FAFC;
+  --bg-muted: #F1F5F9;
+  --text-main: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --border-light: #E2E8F0;
+  --border-mid: #CBD5E1;
+
+  /* 4 File-Connection Chains — Harmonized 3-Color System */
+  --traffic-fg: #1D4ED8;
+  --traffic-bg: #EFF6FF;
+  --traffic-bd: #93C5FD;
+
+  --config-fg: #334155;
+  --config-bg: #F1F5F9;
+  --config-bd: #CBD5E1;
+
+  --storage-fg: #C2410C;
+  --storage-bg: #FFF7ED;
+  --storage-bd: #FDBA74;
+
+  --identity-fg: #0F172A;
+  --identity-bg: #F8FAFC;
+  --identity-bd: #64748B;
+
+  --emerald-fg: #1D4ED8;
+  --emerald-bg: #EFF6FF;
+  --emerald-bd: #93C5FD;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 18mm 15mm 18mm 15mm;
+  @top-left {
+    content: "Kubernetes in the AI Era — 30-Day CKA Handbook";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+    border-bottom: 0.5pt solid #E2E8F0;
+    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+  }
+  @top-right {
+    content: "Online Order System Edition";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+    border-bottom: 0.5pt solid #E2E8F0;
+    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+  }
+  @bottom-left {
+    content: "Read • Trace • Audit • Debug • Pass CKA";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+    border-top: 0.5pt solid #E2E8F0;
+    padding-top: 4pt;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #334155;
+    border-top: 0.5pt solid #E2E8F0;
+    padding-top: 4pt;
+  }
+}
+
+@page :first {
+  margin: 0;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+@page atlas {
+  size: A4 portrait;
+  margin: 11mm 12mm 13mm 12mm;
+  @top-left {
+    content: "Part I — Master Visual Learning Atlas";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+  }
+  @top-right {
+    content: "Kubernetes in the AI Era";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+  }
+  @bottom-left {
+    content: "Visual Reference Chart";
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    color: #64748B;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Segoe UI", -apple-system, sans-serif;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #334155;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-page);
+  color: var(--text-main);
+  font-family: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-size: 10pt;
+  line-height: 1.56;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ==========================================================================
+   Screen Layout (Sticky Sidebar TOC + Readable Centered Page)
+   ========================================================================== */
+@media screen {
+  body {
+    background: #F1F5F9;
+  }
+  .screen-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 280px;
+    height: 100vh;
+    overflow-y: auto;
+    background: #FFFFFF;
+    border-right: 1px solid var(--border-light);
+    padding: 18px 16px;
+    z-index: 50;
+    font-size: 9pt;
+  }
+  .screen-sidebar h3 {
+    margin: 0 0 10px 0;
+    font-size: 10pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+  .screen-sidebar .print-btn {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    margin-bottom: 14px;
+    background: #0F172A;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    font-size: 9pt;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .screen-sidebar .print-btn:hover {
+    background: #1E293B;
+  }
+  .screen-sidebar ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+  .screen-sidebar li {
+    margin: 4px 0;
+  }
+  .screen-sidebar a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    display: block;
+    padding: 3px 6px;
+    border-radius: 4px;
+  }
+  .screen-sidebar a:hover {
+    background: var(--bg-muted);
+    color: var(--traffic-fg);
+  }
+  .screen-sidebar .toc-sub {
+    padding-left: 12px;
+    font-size: 8.4pt;
+    color: var(--text-muted);
+  }
+  .book-shell {
+    margin-left: 300px;
+    max-width: 860px;
+    padding: 28px 36px 64px 36px;
+    background: #FFFFFF;
+    box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+    margin-top: 20px;
+    margin-bottom: 40px;
+    border-radius: 8px;
+  }
+}
+
+@media print {
+  .screen-sidebar {
+    display: none !important;
+  }
+  .book-shell {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    box-shadow: none;
+  }
+}
+
+/* ==========================================================================
+   Cover Page
+   ========================================================================== */
+.cover-page {
+  height: 297mm;
+  width: 100%;
+  padding: 26mm 22mm 22mm 22mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #FFFFFF;
+  border-left: 8px solid #111827;
+  break-after: page;
+}
+
+@media screen {
+  .cover-page {
+    height: auto;
+    min-height: 760px;
+    border-radius: 6px;
+    margin-bottom: 32px;
+    border: 1px solid var(--border-light);
+    border-left: 10px solid #1D4ED8;
+  }
+}
+
+.cover-kicker {
+  display: inline-block;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #1D4ED8;
+  background: #DBEAFE;
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+}
+
+.cover-title {
+  font-size: 32pt;
+  line-height: 1.12;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 14px 0;
+  letter-spacing: -0.02em;
+}
+
+.cover-subtitle {
+  font-size: 14pt;
+  line-height: 1.45;
+  font-weight: 400;
+  color: #334155;
+  margin: 0 0 24px 0;
+  max-width: 92%;
+}
+
+.cover-rule {
+  width: 84px;
+  height: 4px;
+  background: #1D4ED8;
+  border-radius: 2px;
+  margin: 0 0 24px 0;
+}
+
+.cover-pillars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.cover-pillar-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.cover-pillar-card strong {
+  display: block;
+  font-size: 9.5pt;
+  color: #0F172A;
+  margin-bottom: 3px;
+}
+
+.cover-pillar-card span {
+  font-size: 8.8pt;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.chain-legend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chain-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-size: 8.8pt;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.chain-pill.traffic { background: var(--traffic-bg); color: var(--traffic-fg); border-color: var(--traffic-bd); }
+.chain-pill.config  { background: var(--config-bg);  color: var(--config-fg);  border-color: var(--config-bd); }
+.chain-pill.storage { background: var(--storage-bg); color: var(--storage-fg); border-color: var(--storage-bd); }
+.chain-pill.identity{ background: var(--identity-bg);color: var(--identity-fg);border-color: var(--identity-bd); }
+
+.cover-footer {
+  border-top: 1px solid var(--border-mid);
+  padding-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 8.8pt;
+  color: #475569;
+}
+
+/* ==========================================================================
+   Table of Contents Page
+   ========================================================================== */
+.toc-page {
+  break-after: page;
+}
+
+.toc-title {
+  font-size: 20pt;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 6px 0;
+  border-bottom: 2px solid #0F172A;
+  padding-bottom: 6px;
+}
+
+.toc-intro {
+  font-size: 9.5pt;
+  color: var(--text-muted);
+  margin: 0 0 16px 0;
+}
+
+.toc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.toc-item {
+  display: flex;
+  align-items: baseline;
+  margin: 5px 0;
+  font-size: 9.6pt;
+}
+
+.toc-item.level-1 {
+  font-weight: 700;
+  color: #0F172A;
+  margin-top: 12px;
+  font-size: 10.2pt;
+}
+
+.toc-item.level-2 {
+  padding-left: 16px;
+  color: #334155;
+}
+
+.toc-item a {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  color: #1D4ED8;
+  text-decoration: none;
+}
+
+.toc-item.level-1 a {
+  color: #0F172A;
+}
+
+.toc-item a .toc-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: #93C5FD;
+}
+
+.toc-item.level-1 a .toc-label {
+  text-decoration-color: #64748B;
+}
+
+.toc-item a:hover .toc-label {
+  color: #1D4ED8;
+  text-decoration-color: #1D4ED8;
+}
+
+.toc-dots {
+  flex: 1;
+  border-bottom: 1px dotted #CBD5E1;
+  margin: 0 8px;
+}
+
+.callout-interview {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-left: 4px solid #111827;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  break-inside: avoid;
+}
+
+.chapter-jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  margin: 6px 0 12px 0;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 5px;
+  font-size: 8.2pt;
+}
+
+.chapter-jump-bar span {
+  font-weight: 700;
+  color: #334155;
+  margin-right: 2px;
+}
+
+.chapter-jump-bar a {
+  color: #1D4ED8;
+  text-decoration: none;
+  padding: 1px 6px;
+  border: 1px solid #BFDBFE;
+  border-radius: 4px;
+  background: #FFFFFF;
+  font-weight: 600;
+}
+
+.toc-page-num {
+  font-size: 8.6pt;
+  font-weight: 700;
+  color: #111827;
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+.atlas-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.atlas-toc-link {
+  font-size: 8pt;
+  font-weight: 600;
+  color: #1D4ED8;
+  text-decoration: none;
+  padding: 2px 7px;
+  border: 1px solid #93C5FD;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.back-to-toc {
+  text-align: right;
+  margin: 0 0 6px 0;
+  font-size: 8.4pt;
+}
+
+.back-to-toc a {
+  color: #1D4ED8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a {
+  color: #1D4ED8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ==========================================================================
+   Part I — Visual Learning Atlas (8 Full-Page Charts)
+   ========================================================================== */
+.atlas-page {
+  page: atlas;
+  break-before: page;
+  break-after: page;
+  break-inside: avoid;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.atlas-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #0F172A;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+
+.atlas-badge {
+  font-size: 8pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 3px 9px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.atlas-title {
+  font-size: 13pt;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+.atlas-svg-wrap {
+  width: 100%;
+  flex: 1;
+}
+
+.atlas-svg-wrap svg {
+  width: 100%;
+  height: auto;
+  max-height: 230mm;
+  display: block;
+}
+
+.atlas-takeaway {
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-left: 4px solid #1D4ED8;
+  border-radius: 4px;
+  font-size: 8.6pt;
+  line-height: 1.4;
+  color: #1E293B;
+}
+
+/* ==========================================================================
+   Chapters & Prose
+   ========================================================================== */
+.chapter-block {
+  break-before: page;
+}
+
+h1 {
+  font-size: 19pt;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0 0 10px 0;
+  padding-bottom: 6px;
+  border-bottom: 2.5px solid #1D4ED8;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 13pt;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 20px 0 8px 0;
+  padding: 6px 10px;
+  background: #F8FAFC;
+  border-left: 4px solid #1D4ED8;
+  border-radius: 0 4px 4px 0;
+  break-after: avoid;
+}
+
+h3 {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #1E293B;
+  margin: 14px 0 6px 0;
+  break-after: avoid;
+}
+
+p {
+  margin: 0 0 9px 0;
+}
+
+ul, ol {
+  margin: 4px 0 10px 0;
+  padding-left: 20px;
+}
+
+li {
+  margin-bottom: 4px;
+}
+
+blockquote {
+  margin: 10px 0;
+  padding: 9px 13px;
+  background: var(--traffic-bg);
+  border: 1px solid var(--traffic-bd);
+  border-left: 4px solid var(--traffic-fg);
+  border-radius: 5px;
+  color: #1E293B;
+  font-size: 9.5pt;
+  break-inside: avoid;
+}
+
+blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Callout classes usable inside Markdown via HTML blocks if needed */
+.callout-audit {
+  background: #FFF7ED;
+  border: 1px solid #FDBA74;
+  border-left: 4px solid #EA580C;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  break-inside: avoid;
+}
+
+.callout-solution {
+  background: var(--emerald-bg);
+  border: 1px solid var(--emerald-bd);
+  border-left: 4px solid var(--emerald-fg);
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  break-inside: avoid;
+}
+
+.inline-svg-diagram {
+  margin: 14px 0;
+  padding: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-mid);
+  border-radius: 6px;
+  break-inside: avoid;
+}
+
+.inline-svg-diagram svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ==========================================================================
+   Tables
+   ========================================================================== */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px 0;
+  font-size: 8.8pt;
+  line-height: 1.42;
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  break-inside: avoid;
+}
+
+th {
+  background: #0F172A;
+  color: #FFFFFF;
+  font-weight: 600;
+  text-align: left;
+  padding: 7px 8px;
+  border: 1px solid #0F172A;
+}
+
+td {
+  padding: 6px 8px;
+  border: 1px solid var(--border-mid);
+  vertical-align: top;
+}
+
+tbody tr:nth-child(even) {
+  background: #F8FAFC;
+}
+
+/* ==========================================================================
+   Code Blocks & GitHub-Light Syntax Highlighting
+   ========================================================================== */
+code {
+  font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+  font-size: 8.7pt;
+  background: #F1F5F9;
+  color: #0F172A;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+pre {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-left: 3.5px solid #334155;
+  border-radius: 6px;
+  padding: 9px 11px;
+  margin: 8px 0 12px 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.42;
+  break-inside: avoid-page;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 8.2pt;
+  color: #0F172A;
+}
+
+/* Highlight.js GitHub Light Theme (Offline Self-Contained) */
+.hljs-comment,
+.hljs-quote { color: #6A737D; font-style: italic; }
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst { color: #D73A49; font-weight: 600; }
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag .hljs-attr { color: #005CC5; }
+.hljs-string,
+.hljs-doctag { color: #032F62; }
+.hljs-title,
+.hljs-section,
+.hljs-selector-id { color: #6F42C1; font-weight: 600; }
+.hljs-type,
+.hljs-class .hljs-title { color: #458; font-weight: 600; }
+.hljs-tag,
+.hljs-name,
+.hljs-attribute,
+.hljs-attr { color: #22863A; font-weight: 600; }
+.hljs-built_in,
+.hljs-builtin-name { color: #005CC5; }
+.hljs-meta { color: #735C0F; font-weight: 600; }

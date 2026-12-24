@@ -1,0 +1,31 @@
+# --- Part 1: AI's Kustomize kustomization.yaml ---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+commonLabels:
+  release: v2
+  env: prod
+images:
+  - name: nginx
+    newTag: latest
+---
+# --- Part 2: AI's Rendered Helm Output ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ecommerce
+  template:
+    metadata:
+      labels:
+        app: ecommerce
+    spec:
+      containers:
+        - name: ecommerce-api
+          image: nginxinc/nginx-unprivileged:1.27-alpine

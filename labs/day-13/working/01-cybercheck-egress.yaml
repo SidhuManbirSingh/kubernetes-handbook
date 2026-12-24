@@ -1,0 +1,41 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cybercheck-egress
+  namespace: order-system
+spec:
+  podSelector:
+    matchLabels:
+      app: cybercheck           # [LINK 1] Applies to cybercheck Pods
+  policyTypes:
+    - Egress
+  egress:
+    - to:                       # Rule 1: Allow CoreDNS lookups (:53)
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:          # No dash = AND (kube-dns inside kube-system)
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:                       # Rule 2: Allow reading customer-db (:5432)
+        - podSelector:
+            matchLabels:
+              app: customer-db  # [LINK 2] Matches customer-db Pod label
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:                       # Rule 3: External Credit Card API (:443)
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:             # Block internal/private networks!
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443

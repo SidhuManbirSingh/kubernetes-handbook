@@ -1,0 +1,46 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: order-auditor-binding
+  namespace: order-system
+subjects:
+  - kind: ServiceAccount
+    name: order-auditor-sa            # BUG 1? Check ServiceAccount name!
+    namespace: order-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: order-pod-reader
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inventory-db-pvc
+  namespace: order-system
+spec:
+  accessModes:
+    - ReadWriteMany                   # BUG 2? Check local/block StorageClass mode!
+  storageClassName: fast-ssd
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ecommerce-to-customer-db
+  namespace: order-system
+spec:
+  podSelector:
+    matchLabels:
+      app: customer-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ecommerce
+      ports:
+        - protocol: TCP
+          port: 5433                  # BUG 3? Check PostgreSQL port!

@@ -1,0 +1,10 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: order-system             # [LINK D] Blocks all traffic by default
+spec:
+  podSelector: {}                     # Applies to EVERY Pod in order-system
+  policyTypes:
+    - Ingress
+    - Egress

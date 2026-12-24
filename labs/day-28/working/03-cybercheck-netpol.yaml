@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cybercheck-netpol
+  namespace: order-system             # [LINK D]
+spec:
+  podSelector:
+    matchLabels:
+      app: cybercheck                 # [LINK C] Protects cybercheck Pods
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ecommerce          # Only ecommerce can call cybercheck
+      ports:
+        - protocol: TCP
+          port: 8443                  # [LINK B] Matches containerPort 8443
+  egress:
+    - to:
+        - namespaceSelector: {}       # Allow CoreDNS in kube-system
+      ports:
+        - protocol: UDP
+          port: 53                    # Required for DNS resolution!
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0           # External Credit Card API
+            except:
+              - 10.0.0.0/8            # Block internal cluster/private IPs
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443

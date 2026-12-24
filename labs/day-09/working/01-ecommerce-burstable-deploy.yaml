@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecommerce
+  namespace: order-system     # [LINK A] Checked against Quota & LimitRange
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ecommerce
+  template:
+    metadata:
+      labels:
+        app: ecommerce        # [LINK B] Matched by ecommerce-svc selector
+    spec:
+      containers:
+        - name: ecommerce-api
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 8080  # [LINK C] Target port inside container
+          resources:          # requests < limits => QoS Class: Burstable
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecommerce-svc
+  namespace: order-system
+spec:
+  type: ClusterIP
+  selector:
+    app: ecommerce            # [LINK B] Matches Deployment Pod labels
+  ports:
+    - port: 80
+      targetPort: 8080        # [LINK C] Matches containerPort 8080
