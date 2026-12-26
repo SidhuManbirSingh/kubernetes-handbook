@@ -6,6 +6,7 @@
   const STORAGE_NOTES = 'k8s_handbook_notes_v1';
   const STORAGE_TRACKER = 'k8s_handbook_tracker_v1';
   const STORAGE_PAPER = 'k8s_handbook_paper_v1';
+  const PDF_URL = './Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf';
 
   const safeGet = (k, fallback = null) => {
     try {
@@ -24,53 +25,80 @@
   };
 
   // =========================================================================
-  // 1. Build Floating Toolbar, Mobile TOC Toggle, Scribble Drawer & Overlay
+  // 1. Unified Toolbar, Backdrop, Sidebar Header & Scribble Drawer
   // =========================================================================
+  const backdrop = document.createElement('div');
+  backdrop.className = 'ui-backdrop';
+  backdrop.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(backdrop);
+
   const toolbar = document.createElement('div');
   toolbar.className = 'study-toolbar';
   toolbar.innerHTML = `
-    <button type="button" class="study-btn" id="btn-toggle-drawer" title="Open side-by-side Scribble & Notes Pad">
-      &#9998; Scribble Pad
+    <button type="button" class="study-btn mobile-toc-btn" id="btn-mobile-toc" aria-label="Open Contents">
+      &#9776; <span class="btn-label-full">Contents</span><span class="btn-label-short">Pages</span>
     </button>
-    <button type="button" class="study-btn" id="btn-toggle-annotate" title="Draw directly over charts & text">
-      &#128397; Draw on Page
-    </button>
-    <a class="study-btn" href="./Kubernetes-in-the-AI-Era-Preview.pdf" target="_blank" rel="noopener" title="Open printable PDF">
-      &#128196; PDF
-    </a>
+    <div class="toolbar-right-group">
+      <button type="button" class="study-btn" id="btn-toggle-drawer" title="Open Scribble & Notes Pad">
+        &#9998; <span class="btn-label-full">Scribble Pad</span><span class="btn-label-short">Pad</span>
+      </button>
+      <button type="button" class="study-btn" id="btn-toggle-annotate" title="Draw directly on screen">
+        &#128397; <span class="btn-label-full">Draw on Page</span><span class="btn-label-short">Draw</span>
+      </button>
+      <a class="study-btn" href="${PDF_URL}" target="_blank" rel="noopener" title="Open printable 400-page PDF">
+        &#128196; PDF
+      </a>
+    </div>
   `;
   document.body.appendChild(toolbar);
 
-  const mobileTocBtn = document.createElement('button');
-  mobileTocBtn.type = 'button';
-  mobileTocBtn.className = 'mobile-toc-toggle';
-  mobileTocBtn.textContent = '☰ Contents';
-  mobileTocBtn.addEventListener('click', () => {
-    document.body.classList.toggle('mobile-toc-open');
-  });
-  document.body.appendChild(mobileTocBtn);
-
-  // Close mobile TOC when clicking a link inside it
+  // Enhance sidebar with sticky mobile header, close button & live filter input
   const sidebar = document.querySelector('.screen-sidebar');
   if (sidebar) {
-    sidebar.querySelectorAll('a').forEach((a) => {
-      a.addEventListener('click', () => {
-        document.body.classList.remove('mobile-toc-open');
+    const inner = document.createElement('div');
+    inner.className = 'sidebar-inner-scroll';
+    while (sidebar.firstChild) {
+      inner.appendChild(sidebar.firstChild);
+    }
+
+    const mobileHeader = document.createElement('div');
+    mobileHeader.className = 'mobile-sidebar-header';
+    mobileHeader.innerHTML = `
+      <strong>Handbook Contents</strong>
+      <button type="button" class="sidebar-close-btn" id="btn-close-toc" aria-label="Close Contents">&#10005; Close</button>
+    `;
+
+    const filterWrap = document.createElement('div');
+    filterWrap.className = 'toc-filter-wrap';
+    filterWrap.innerHTML = `<input type="search" class="toc-filter-input" id="toc-filter-input" placeholder="Search days, charts, topics..." aria-label="Filter table of contents" />`;
+
+    inner.insertBefore(filterWrap, inner.firstChild);
+    sidebar.appendChild(mobileHeader);
+    sidebar.appendChild(inner);
+
+    const filterInput = document.getElementById('toc-filter-input');
+    const sidebarItems = Array.from(inner.querySelectorAll('li'));
+    filterInput.addEventListener('input', () => {
+      const q = filterInput.value.trim().toLowerCase();
+      sidebarItems.forEach((li) => {
+        const match = !q || li.textContent.toLowerCase().includes(q);
+        li.style.display = match ? '' : 'none';
       });
     });
   }
 
-  // Scribble Drawer
+  // Scribble & Quick Notes Drawer (z-index: 165 — always on top!)
   const drawer = document.createElement('aside');
   drawer.className = 'scribble-drawer';
   drawer.setAttribute('aria-label', 'Scribble & Study Pad');
   drawer.innerHTML = `
     <div class="drawer-header">
+      <button type="button" class="drawer-back-btn" id="btn-back-drawer" aria-label="Back to Page">&larr; Back</button>
       <div class="drawer-tabs">
-        <button type="button" class="drawer-tab active" data-tab="sketch">Sketch Pad</button>
-        <button type="button" class="drawer-tab" data-tab="notes">Quick Notes</button>
+        <button type="button" class="drawer-tab active" data-tab="sketch">Sketch</button>
+        <button type="button" class="drawer-tab" data-tab="notes">Notes</button>
       </div>
-      <button type="button" class="drawer-close" id="btn-close-drawer" title="Close">&times;</button>
+      <button type="button" class="drawer-close" id="btn-close-drawer" aria-label="Close Pad">&times;</button>
     </div>
 
     <div class="drawer-pane active" id="pane-sketch">
@@ -131,23 +159,74 @@
   document.body.appendChild(drawer);
 
   // =========================================================================
-  // 2. Drawer Toggle & Tabs
+  // 2. Coordinated Drawer State (Never Two Drawers Fighting on Screen!)
   // =========================================================================
+  const btnMobileToc = document.getElementById('btn-mobile-toc');
+  const btnCloseToc = document.getElementById('btn-close-toc');
   const btnToggleDrawer = document.getElementById('btn-toggle-drawer');
+  const btnBackDrawer = document.getElementById('btn-back-drawer');
   const btnCloseDrawer = document.getElementById('btn-close-drawer');
 
+  const syncScrollLock = () => {
+    const mobile = window.innerWidth < 1180;
+    const anyOpen =
+      document.body.classList.contains('mobile-toc-open') ||
+      document.body.classList.contains('drawer-open');
+    document.body.classList.toggle('overlay-locked', mobile && anyOpen);
+  };
+
+  const setTocOpen = (open) => {
+    if (open) setDrawerOpen(false);
+    document.body.classList.toggle('mobile-toc-open', open);
+    syncScrollLock();
+    if (open && sidebar) {
+      const activeLink = sidebar.querySelector('a.toc-active');
+      if (activeLink) {
+        activeLink.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    }
+  };
+
   const setDrawerOpen = (open) => {
+    if (open) {
+      document.body.classList.remove('mobile-toc-open');
+      setAnnotateMode(false);
+    }
     document.body.classList.toggle('drawer-open', open);
     btnToggleDrawer.classList.toggle('active', open);
+    syncScrollLock();
     if (open) {
       requestAnimationFrame(() => initOrResizeCanvas());
     }
   };
 
+  btnMobileToc.addEventListener('click', () => {
+    setTocOpen(!document.body.classList.contains('mobile-toc-open'));
+  });
+  if (btnCloseToc) btnCloseToc.addEventListener('click', () => setTocOpen(false));
   btnToggleDrawer.addEventListener('click', () => {
     setDrawerOpen(!document.body.classList.contains('drawer-open'));
   });
+  btnBackDrawer.addEventListener('click', () => setDrawerOpen(false));
   btnCloseDrawer.addEventListener('click', () => setDrawerOpen(false));
+  backdrop.addEventListener('click', () => {
+    setTocOpen(false);
+    setDrawerOpen(false);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      setTocOpen(false);
+      setDrawerOpen(false);
+      setAnnotateMode(false);
+    }
+  });
+
+  if (sidebar) {
+    sidebar.querySelectorAll('a').forEach((a) => {
+      a.addEventListener('click', () => setTocOpen(false));
+    });
+  }
 
   drawer.querySelectorAll('.drawer-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -190,14 +269,15 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mini-btn' + (idx === activeSheet ? ' active' : '');
-      b.textContent = `Sheet ${idx + 1}`;
+      b.textContent = `S${idx + 1}`;
+      b.title = `Sheet ${idx + 1}`;
       b.addEventListener('click', () => switchSheet(idx));
       container.appendChild(b);
     });
   };
 
   const loadSheetImage = (dataUrl) => {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!dataUrl) {
@@ -216,7 +296,7 @@
   const initOrResizeCanvas = () => {
     const rect = stage.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.floor(rect.width * dpr);
     const targetH = Math.floor(rect.height * dpr);
     if (canvas.width === targetW && canvas.height === targetH) return;
@@ -307,7 +387,6 @@
   canvas.addEventListener('pointerup', endStroke);
   canvas.addEventListener('pointercancel', endStroke);
 
-  // Tool, Color, Size, Paper listeners
   drawer.querySelectorAll('[data-tool]').forEach((btn) => {
     btn.addEventListener('click', () => {
       drawer.querySelectorAll('[data-tool]').forEach((b) => b.classList.remove('active'));
@@ -357,7 +436,7 @@
 
   document.getElementById('btn-clear-sketch').addEventListener('click', () => {
     pushUndo();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -380,7 +459,9 @@
 
   renderSheetTabs();
   window.addEventListener('resize', () => {
+    syncScrollLock();
     if (document.body.classList.contains('drawer-open')) initOrResizeCanvas();
+    if (document.body.classList.contains('annotate-mode')) sizePageCanvas();
   });
 
   // =========================================================================
@@ -425,7 +506,7 @@
   });
 
   // =========================================================================
-  // 5. Draw-on-Page Transparent Overlay
+  // 5. Viewport-Locked Draw-on-Page Canvas (Works Smoothly on iOS Safari!)
   // =========================================================================
   const pageCanvas = document.createElement('canvas');
   pageCanvas.className = 'page-annotate-canvas';
@@ -435,11 +516,11 @@
   const minibar = document.createElement('div');
   minibar.className = 'annotate-minibar';
   minibar.innerHTML = `
-    <span><strong>Draw on Page</strong></span>
+    <span><strong>Draw</strong></span>
     <button type="button" class="ink-swatch active" data-pcolor="#0F172A" style="background:#0F172A" title="Black"></button>
     <button type="button" class="ink-swatch" data-pcolor="#1D4ED8" style="background:#1D4ED8" title="Blue"></button>
     <button type="button" class="ink-swatch" data-pcolor="#B91C1C" style="background:#B91C1C" title="Red"></button>
-    <button type="button" class="mini-btn" id="btn-page-eraser">Eraser</button>
+    <button type="button" class="mini-btn" id="btn-page-eraser">Erase</button>
     <button type="button" class="mini-btn" id="btn-page-clear">Clear</button>
     <button type="button" class="mini-btn active" id="btn-page-done">Done</button>
   `;
@@ -451,26 +532,28 @@
   let pageLastPt = null;
 
   const sizePageCanvas = () => {
-    const w = document.documentElement.scrollWidth;
-    const h = document.documentElement.scrollHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(window.innerWidth * dpr);
+    const h = Math.floor(window.innerHeight * dpr);
     if (pageCanvas.width === w && pageCanvas.height === h) return;
-    const prev = pageCanvas.width > 0 && pageCanvas.height > 0 ? pageCanvas.toDataURL() : null;
     pageCanvas.width = w;
     pageCanvas.height = h;
-    pageCanvas.style.height = `${h}px`;
-    if (prev) {
-      const img = new Image();
-      img.onload = () => pctx.drawImage(img, 0, 0);
-      img.src = prev;
-    }
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
   const btnToggleAnnotate = document.getElementById('btn-toggle-annotate');
-  const setAnnotateMode = (on) => {
+  function setAnnotateMode(on) {
+    if (on) {
+      document.body.classList.remove('mobile-toc-open');
+      document.body.classList.remove('drawer-open');
+      btnToggleDrawer.classList.remove('active');
+    }
     document.body.classList.toggle('annotate-mode', on);
     btnToggleAnnotate.classList.toggle('accent-active', on);
     if (on) sizePageCanvas();
-  };
+    syncScrollLock();
+  }
+
   btnToggleAnnotate.addEventListener('click', () => {
     setAnnotateMode(!document.body.classList.contains('annotate-mode'));
   });
@@ -492,7 +575,10 @@
   });
 
   document.getElementById('btn-page-clear').addEventListener('click', () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    pctx.setTransform(1, 0, 0, 1, 0, 0);
     pctx.clearRect(0, 0, pageCanvas.width, pageCanvas.height);
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   });
 
   pageCanvas.addEventListener('pointerdown', (e) => {
@@ -512,7 +598,7 @@
     pctx.lineJoin = 'round';
     if (pageEraser) {
       pctx.globalCompositeOperation = 'destination-out';
-      pctx.lineWidth = 20;
+      pctx.lineWidth = 22;
     } else {
       pctx.globalCompositeOperation = 'source-over';
       pctx.lineWidth = 3;
@@ -534,8 +620,16 @@
   pageCanvas.addEventListener('pointercancel', endPageStroke);
 
   // =========================================================================
-  // 6. Upgrade 30-Day Progress Tracker Checkboxes + Copy Code Buttons
+  // 6. Responsive Tables, Interactive Checkboxes & Code Copy Buttons
   // =========================================================================
+  document.querySelectorAll('table').forEach((table) => {
+    if (table.parentElement && table.parentElement.classList.contains('table-scroll')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'table-scroll';
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
   let trackerState = {};
   try {
     trackerState = JSON.parse(safeGet(STORAGE_TRACKER, '{}')) || {};
@@ -589,7 +683,52 @@
   });
 
   // =========================================================================
-  // 7. Active Sidebar TOC Highlighting on Scroll
+  // 7. Quick Prev / Contents / Next Pagers + Floating Scroll-to-Top FAB
+  // =========================================================================
+  const sections = Array.from(document.querySelectorAll('.atlas-page, .chapter-block'));
+  sections.forEach((sec, i) => {
+    if (sec.querySelector('.chapter-pager')) return;
+    const pager = document.createElement('nav');
+    pager.className = 'chapter-pager';
+    pager.setAttribute('aria-label', 'Page navigation');
+
+    const prev = i > 0 ? sections[i - 1] : null;
+    const next = i < sections.length - 1 ? sections[i + 1] : null;
+
+    const prevHtml = prev && prev.id
+      ? `<a class="pager-btn" href="#${prev.id}">&larr; Prev</a>`
+      : `<span></span>`;
+    const tocHtml = `<a class="pager-btn" href="#toc">&#9776; Index</a>`;
+    const nextHtml = next && next.id
+      ? `<a class="pager-btn primary" href="#${next.id}">Next &rarr;</a>`
+      : `<span></span>`;
+
+    pager.innerHTML = prevHtml + tocHtml + nextHtml;
+    sec.appendChild(pager);
+  });
+
+  const fab = document.createElement('button');
+  fab.type = 'button';
+  fab.className = 'scroll-top-fab';
+  fab.setAttribute('aria-label', 'Back to top');
+  fab.textContent = '↑';
+  fab.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.body.appendChild(fab);
+
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      fab.classList.toggle('visible', window.scrollY > 380);
+      ticking = false;
+    });
+  }, { passive: true });
+
+  // =========================================================================
+  // 8. Active Sidebar TOC Highlighting on Scroll
   // =========================================================================
   if (sidebar) {
     const links = Array.from(sidebar.querySelectorAll('a[href^="#"]'));
@@ -606,7 +745,7 @@
           const match = targets.find((t) => t.el === visible.target);
           if (match) match.a.classList.add('toc-active');
         },
-        { rootMargin: '-10% 0px -75% 0px', threshold: 0 }
+        { rootMargin: '-12% 0px -72% 0px', threshold: 0 }
       );
       targets.forEach((t) => obs.observe(t.el));
     }
