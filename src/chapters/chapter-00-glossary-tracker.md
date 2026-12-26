@@ -64,7 +64,7 @@ Check off each day as you complete all 7 sections (A through G) and the companio
 |---|---|---|---|---|
 | **Day 1** | Cluster Architecture (Control Plane, Nodes, CRI/CNI/CSI, Reconcile Loop) | Cluster Architecture (25%) | &#9744; | |
 | **Day 2** | Reading K8s Codebases & Tracing the 4 File Connection Chains | Architecture (25%) / Troubleshooting (30%) | &#9744; | |
-| **Day 3** | Pods, Multi-Container Patterns (Init, Sidecars) & Lifecycles | Workloads & Scheduling (15%) | &#9744; | |
+| **Day 3** | Pods, Multi-Container Patterns (Init, Native Sidecars) & Lifecycles | Workloads & Scheduling (15%) | &#9744; | |
 | **Day 4** | Deployments, ReplicaSets, Rolling Updates, Rollbacks & Probes | Workloads & Scheduling (15%) | &#9744; | |
 | **Day 5** | StatefulSets, DaemonSets, Jobs & CronJobs (Building D1 & D2) | Workloads (15%) / Storage (10%) | &#9744; | |
 | **Day 6** | ConfigMaps, Secrets & Preventing Credential Leaks | Workloads (15%) / Architecture (25%) | &#9744; | |
@@ -74,9 +74,9 @@ Check off each day as you complete all 7 sections (A through G) and the companio
 
 | Day | Topic | CKA Exam Domain (Weight) | Done | Notes / Weak Areas |
 |---|---|---|---|---|
-| **Day 8** | Storage Chains (PV, PVC, StorageClass, Access Modes, Reclaim) | Storage (10%) | &#9744; | |
+| **Day 8** | Storage Chains (PV, PVC, StorageClass, Dynamic Prov., Expansion) | Storage (10%) | &#9744; | |
 | **Day 9** | Resource Management (Requests, Limits, QoS, OOMKilled, Quota, PDB) | Workloads & Scheduling (15%) | &#9744; | |
-| **Day 10** | Pod Scheduling (nodeSelector, Affinity, Taints, Static Pods, HPA) | Workloads & Scheduling (15%) | &#9744; | |
+| **Day 10** | Pod Scheduling (nodeSelector, Affinity, Taints, Static Pods, HPA/VPA) | Workloads & Scheduling (15%) | &#9744; | |
 | **Day 11** | Service Discovery (ClusterIP, NodePort, LB, Headless, EndpointSlices, DNS) | Services & Networking (20%) | &#9744; | |
 | **Day 12** | North-South Traffic (Ingress, TLS/cert-manager, Gateway API) | Services & Networking (20%) | &#9744; | |
 | **Day 13** | Zero-Trust Networking (NetworkPolicies: Default-Deny & Locking Arrows) | Services & Networking (20%) | &#9744; | |
@@ -86,7 +86,7 @@ Check off each day as you complete all 7 sections (A through G) and the companio
 
 | Day | Topic | CKA Exam Domain (Weight) | Done | Notes / Weak Areas |
 |---|---|---|---|---|
-| **Day 15** | RBAC Security Chain (ServiceAccounts, Roles, Bindings, `auth can-i`) | Cluster Architecture (25%) | &#9744; | |
+| **Day 15** | RBAC Security Chain (ServiceAccounts, Roles, Bindings, CSRs, `auth can-i`) | Cluster Architecture (25%) | &#9744; | |
 | **Day 16** | Container Hardening (`securityContext`, Non-Root, PSS, Admission) | Cluster Architecture (25%) | &#9744; | |
 | **Day 17** | Helm & Kustomize (Reading Templates vs. Auditing Rendered Output) | Cluster Architecture (25%) | &#9744; | |
 | **Day 18** | CRDs, Operators & GitOps Fundamentals | Cluster Architecture (25%) | &#9744; | |

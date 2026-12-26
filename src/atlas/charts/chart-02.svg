@@ -29,7 +29,7 @@
   <!-- kube-apiserver (center hub) -->
   <rect x="220" y="132" width="280" height="74" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
   <text x="360" y="153" text-anchor="middle" font-size="12.5" font-weight="800" fill="#111827">kube-apiserver (:6443)</text>
-  <text x="360" y="169" text-anchor="middle" font-size="9.5" fill="#4B5563">1. AuthN (Certs/Tokens) &rarr; 2. AuthZ (RBAC)</text>
+  <text x="360" y="169" text-anchor="middle" font-size="9.5" fill="#4B5563">1. AuthN (Certs/CSRs/Tokens) &rarr; 2. AuthZ</text>
   <text x="360" y="183" text-anchor="middle" font-size="9.5" fill="#4B5563">3. Admission Control (Mutate/Validate)</text>
   <text x="360" y="197" text-anchor="middle" font-size="9" font-weight="700" fill="#B91C1C">ONLY component allowed to talk to etcd!</text>
 
@@ -118,7 +118,7 @@
   <!-- CRI / CNI / CSI Plugins Row -->
   <rect x="28" y="612" width="212" height="94" rx="7" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
   <text x="134" y="632" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">CRI (Container Runtime)</text>
-  <text x="134" y="649" text-anchor="middle" font-size="9.5" fill="#4B5563">e.g. containerd, CRI-O</text>
+  <text x="134" y="649" text-anchor="middle" font-size="9.2" fill="#4B5563">containerd (SystemdCgroup), CRI-O</text>
   <text x="134" y="665" text-anchor="middle" font-size="9.5" fill="#4B5563">Pulls images &amp; starts containers</text>
   <text x="134" y="681" text-anchor="middle" font-size="9.5" fill="#4B5563">using Linux cgroups + namespaces</text>
   <text x="134" y="697" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">CLI: crictl ps / crictl logs</text>

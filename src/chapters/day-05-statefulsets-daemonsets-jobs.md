@@ -62,7 +62,28 @@ A **Job** creates one or more Pods and tracks how many succeed (`exit 0`):
 - **`parallelism`:** How many Pods can run at the same time (default `1`).
 - **`backoffLimit`:** How many retries Kubernetes attempts before marking the Job `Failed` (default `6`).
 - **`activeDeadlineSeconds`:** Maximum runtime in seconds before Kubernetes kills a hung Job.
+- **`ttlSecondsAfterFinished`:** Automatically deletes a finished Job (and its completed/failed Pods) N seconds after completion (for example, `3600` seconds = 1 hour) so old Pods do not bloat `etcd`.
 - **Crucial rule:** A Job's `template.spec.restartPolicy` **cannot** be `Always` (the Deployment default). It must be `OnFailure` (restart container in the same Pod) or `Never` (create a new Pod on failure).
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: order-backfill
+  namespace: order-system
+spec:
+  completions: 4              # Need 4 successful Pod runs total
+  parallelism: 2              # Run 2 Pods at a time
+  backoffLimit: 3             # Fail the Job after 3 retries
+  ttlSecondsAfterFinished: 300  # Auto-clean Job + Pods 5m after finish
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: worker
+          image: busybox:1.36
+          command: ["sh", "-c", "echo 'Processed batch'; sleep 2"]
+```
 
 ### 4. CronJobs: Scheduled Jobs (`nightly-stock-audit`)
 A **CronJob** wraps a `jobTemplate` inside a standard 5-field cron `schedule` (`minute hour day-of-month month day-of-week`):
@@ -277,6 +298,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 2
+      ttlSecondsAfterFinished: 3600  # Auto-delete finished Job after 1h
       template:
         metadata:
           labels:

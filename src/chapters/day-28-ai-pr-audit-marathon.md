@@ -229,7 +229,7 @@ spec:
 [Namespace: order-system] [LINK D]
    |
    +--[LINK A]--> ServiceAccount(cybercheck-sa)
-   |                 |-- bound via RoleBinding --> Role(cybercheck-secret-reader: cc-api-secret)
+   |                 |-- RoleBinding --> Role(cybercheck-secret-reader)
    |                 +-- mounted in Deployment(cybercheck)
    |
    +--[LINK B]--> Port Wiring: containerPort(8443) == readinessProbe(8443)
@@ -322,7 +322,8 @@ kubectl diff -f labs/day-28/working/
 kubectl apply --dry-run=server -f labs/day-28/working/
 
 # 3. Verify least-privilege RBAC for any ServiceAccount
-kubectl auth can-i --list --as=system:serviceaccount:order-system:cybercheck-sa -n order-system
+kubectl auth can-i --list -n order-system \
+  --as=system:serviceaccount:order-system:cybercheck-sa
 
 # 4. Check recent Warning events sorted chronologically
 kubectl get events -n order-system --field-selector type=Warning --sort-by=.lastTimestamp
@@ -384,8 +385,10 @@ spec:
               cpu: 50m
 EOF
 
-kubectl expose deploy ecommerce-v2 -n order-system --name=ecommerce-v2-svc --port=80 --target-port=8080
-kubectl create pdb ecommerce-v2-pdb -n order-system --selector=app=ecommerce-v2 --min-available=1
+kubectl expose deploy ecommerce-v2 -n order-system \
+  --name=ecommerce-v2-svc --port=80 --target-port=8080
+kubectl create pdb ecommerce-v2-pdb -n order-system \
+  --selector=app=ecommerce-v2 --min-available=1
 
 # Verification
 kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-v2-svc

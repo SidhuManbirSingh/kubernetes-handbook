@@ -1,7 +1,7 @@
 # Day 21: Week 3 Security & Cluster Admin Practice Lab
 
 **CKA Exam Domains:** Cluster Architecture, Installation & Configuration (25%) + Workloads & Scheduling (15%)  
-**Online Order System Focus:** Integrating RBAC (`cybercheck-sa`), `securityContext` & Pod Security Standards (`restricted`), and safe cluster maintenance (`customer-db-pdb`, `cordon`/`drain`, `etcd` backup checks) inside `order-system`.
+**Online Order System Focus:** Integrating RBAC (`cybercheck-sa`), `securityContext` & Pod Security Standards (`restricted`), Helm/Kustomize pre-deploy audits, and safe cluster maintenance (`customer-db-pdb`, `cordon`/`drain`, `kubeadm` cert checks, and `etcd` DR backups) inside `order-system`.
 
 ---
 
@@ -17,7 +17,8 @@ Before you run this Week 3 capstone lab, let us review the key terms that connec
 | **`restricted` Profile** | The strictest PSS tier. It requires non-root users, dropped Linux capabilities (`ALL`), no privilege escalation, and a `RuntimeDefault` seccomp profile. |
 | **`securityContext`** | The Pod-level and container-level YAML block where you configure `runAsNonRoot`, `readOnlyRootFilesystem`, and `capabilities.drop`. |
 | **`PodDisruptionBudget` (`customer-db-pdb`)** | A maintenance guardrail (`minAvailable: 1`) that prevents `kubectl drain` from taking down all replicas of `customer-db` at once. |
-| **Maintenance Window** | A planned sequence: verify `etcd` backup -> `cordon` node -> `drain` node -> upgrade/patch -> `uncordon` node. |
+| **Maintenance Window** | A planned sequence: save & verify `etcd` snapshot -> check `kubeadm certs` & PDBs -> `cordon` node -> `drain` node -> upgrade/patch -> `uncordon` node. |
+| **Rendered Manifest Audit** | Running `helm template` or `kubectl kustomize` before deployment to verify every rendered Pod in `order-system` carries the right `serviceAccountName` and `restricted` `securityContext`. |
 | **`kubectl auth can-i`** | A built-in dry-run permission tester that confirms whether `cybercheck-sa` can (or cannot) access a specific Secret. |
 | **Defense in Depth** | Layering multiple independent protections (RBAC + PSS + `securityContext` + PDBs + `etcd` backups) so a single mistake never causes a breach or outage. |
 
@@ -30,9 +31,10 @@ Over Week 3, you learned three pillars of senior Kubernetes administration: **Id
 To see how these pieces protect `order-system` together, picture **upgrading a high-security bank branch while it stays open**:
 
 1. **RBAC (`cybercheck-sa`) is the teller's keycard.** The fraud-check teller (`cybercheck`) can only open one specific drawer (`cc-api-creds` Secret)—not the entire vault.
-2. **Pod Security Standards (`restricted`) is the building's dress code.** Nobody walks onto the floor wearing master-root keys (`runAsNonRoot: true`, `drop: ["ALL"]`). If an AI assistant generates an insecure Pod, the door guard rejects it before it ever starts.
-3. **PDBs (`customer-db-pdb`) and `cordon`/`drain` are the shift handoff rules.** When the facilities team repairs a floor tile (node upgrade), they never close the last open teller window (`minAvailable: 1`).
-4. **`etcd` snapshots are the off-site vault backup.** Before touching any hardware, you save and verify a clean snapshot so you can recover `order-system` in minutes if anything goes wrong.
+2. **Pod Security Standards (`restricted`) is the building's dress code.** Nobody walks onto the floor wearing master-root keys (`runAsNonRoot: true`, `drop: ["ALL"]`, `seccompProfile: RuntimeDefault`). If an AI assistant generates an insecure Pod, the door guard rejects it before it ever starts.
+3. **Helm & Kustomize audits are the blueprint inspection before construction.** Before deploying packaged `ecommerce` (Helm) or `shipping` (Kustomize) manifests into `order-system`, you render the final YAML (`helm template` / `kubectl kustomize`) to prove they obey both RBAC and `restricted` PSS.
+4. **PDBs (`customer-db-pdb`) and `cordon`/`drain` are the shift handoff rules.** When the facilities team repairs a floor tile (`kubeadm` node upgrade), they check certificate health and never close the last open teller window (`minAvailable: 1`).
+5. **`etcd` snapshots are the off-site vault backup.** Before touching any hardware, you save and verify a clean snapshot so you can recover `order-system` in minutes if anything goes wrong.
 
 ---
 
@@ -66,12 +68,26 @@ kubectl auth can-i list secrets -n order-system \
   --as=system:serviceaccount:order-system:cybercheck-sa   # no
 ```
 
-### 3. Layer 3 — Safe Cluster Maintenance (`customer-db-pdb` + `etcd` Snapshot)
-Before draining a node for a `kubeadm` upgrade, an admin follows a strict three-step checklist:
+### 3. Layer 3 — Packaging Audits with Helm & Kustomize
+In a real team, workloads arrive packaged via Helm (`labs/day-17/working/helm-ecommerce/`) or Kustomize (`labs/day-17/working/kustomize-shipping/overlays/prod/`). Before applying either into a `restricted` namespace, always render offline and audit the output:
 
-1. **Snapshot `etcd` first:** Run `etcdctl snapshot save` and verify with `etcdutl snapshot status`.
-2. **Check PDBs in `order-system`:** Confirm `customer-db-pdb` (`minAvailable: 1`) has `ALLOWED DISRUPTIONS >= 1` (meaning at least 2 replicas of `customer-db` are currently Ready).
-3. **Drain, patch, and uncordon:** Run `kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`, perform the node upgrade, and finish with `kubectl uncordon <node>`.
+```bash
+# Audit rendered Helm output before installing into order-system
+helm template ecommerce labs/day-17/working/helm-ecommerce \
+  -n order-system | grep -E "serviceAccountName|runAsNonRoot|RuntimeDefault"
+
+# Audit rendered Kustomize overlay before kubectl apply -k
+kubectl kustomize labs/day-17/working/kustomize-shipping/overlays/prod \
+  | grep -E "serviceAccountName|runAsNonRoot|RuntimeDefault"
+```
+
+### 4. Layer 4 — Safe Cluster Maintenance (`kubeadm` + `customer-db-pdb` + `etcd` DR)
+Before draining a node for a `kubeadm` upgrade, an admin follows a strict four-step checklist:
+
+1. **Snapshot `etcd` first:** Run `etcdctl snapshot save /opt/week3-pre-maint.db` (using the certs from `/etc/kubernetes/manifests/etcd.yaml`) and verify it with `etcdutl --write-out=table snapshot status`.
+2. **Check `kubeadm` cert health & PDBs:** Run `sudo kubeadm certs check-expiration` on the control plane and verify `customer-db-pdb` (`minAvailable: 1`) has `ALLOWED DISRUPTIONS >= 1`.
+3. **Drain, patch, and uncordon:** Run `kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`, perform the `kubeadm upgrade node` + `kubelet` upgrade, and finish with `kubectl uncordon <node>`.
+4. **Know your restore path:** If anything corrupts cluster state, restore `/opt/week3-pre-maint.db` with `etcdutl snapshot restore --data-dir=/var/lib/etcd-restored` and update `hostPath.path` in `/etc/kubernetes/manifests/etcd.yaml`.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks, <em>"You applied a hardened Deployment into a namespace with Pod Security Standards set to restricted, and kubectl get deploy shows 0/1 Ready with no Pods listed. What happened and how do you prove it?"</em> answer clearly: <strong>"The Deployment controller passed admission, but the ReplicaSet controller's Pod creation requests were rejected by the Pod Security Admission controller. I would run kubectl get events -n order-system or kubectl describe rs to see the exact restricted policy violation—usually missing seccompProfile.type: RuntimeDefault, allowPrivilegeEscalation: false, or capabilities.drop: [ALL]."</strong>
@@ -150,11 +166,12 @@ spec:
       serviceAccountName: cybercheck-sa
       securityContext:
         runAsNonRoot: true             # Required by PSS restricted
+        runAsUser: 10001               # Explicit non-root UID
         seccompProfile:
           type: RuntimeDefault         # Required by PSS restricted
       containers:
         - name: cybercheck
-          image: nginxinc/nginx-unprivileged:1.25-alpine
+          image: nginxinc/nginx-unprivileged:1.27-alpine
           ports:
             - containerPort: 8080
           securityContext:
@@ -191,11 +208,16 @@ spec:
      └──> RoleBinding (cybercheck-read-binding) ──> Role (cybercheck-read-secret)
             └──> Grants ONLY `get` on Secret `cc-api-creds` in `order-system`
 
-[3. Maintenance & Drain Chain]
+[3. Packaging Audit Chain (Helm & Kustomize)]
+  helm template / kubectl kustomize -> audit rendered YAML -> apply into order-system
+     └──> Verifies namespace, ServiceAccount, and restricted securityContext upfront
+
+[4. Maintenance & Drain Chain]
+  sudo kubeadm certs check-expiration
   kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
      └──> Checks customer-db-pdb (minAvailable: 1) before evicting customer-db Pods
 
-[4. Disaster Recovery Chain]
+[5. Disaster Recovery Chain]
   etcdctl snapshot save -> /opt/etcd-backup.db -> etcdutl snapshot restore
      └──> Protects entire order-system (RBAC, Deployments, PDBs, Secrets)
 ```
@@ -227,7 +249,7 @@ spec:
         runAsNonRoot: false            # BUG 2? Violates PSS restricted!
       containers:
         - name: cybercheck
-          image: nginx:1.25-alpine     # Runs as root (UID 0) by default!
+          image: nginx:1.27-alpine     # Runs as root (UID 0) by default!
           securityContext:
             allowPrivilegeEscalation: true  # BUG 2! Violates PSS restricted!
 ---
@@ -251,9 +273,9 @@ spec:
    - **How to fix it:** Set `serviceAccountName: cybercheck-sa`.
 
 2. **Bug 2 — Violates `restricted` Pod Security Standards (`runAsNonRoot: false`, `allowPrivilegeEscalation: true`, Missing `drop: ["ALL"]` & `seccompProfile`):**
-   - **Where:** Pod and container `securityContext` plus root `nginx:1.25-alpine` image.
+   - **Where:** Pod and container `securityContext` plus root `nginx:1.27-alpine` image.
    - **Why it breaks production:** Because `order-system` enforces `restricted` PSS, the `ReplicaSet` will be blocked from creating any Pods (`0/2` Ready forever).
-   - **How to fix it:** Use a non-root image (`nginxinc/nginx-unprivileged:1.25-alpine`), set `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault`, `allowPrivilegeEscalation: false`, and `capabilities.drop: ["ALL"]`.
+   - **How to fix it:** Use a non-root image (`nginxinc/nginx-unprivileged:1.27-alpine`), set `runAsNonRoot: true`, `runAsUser: 10001`, `seccompProfile.type: RuntimeDefault`, `allowPrivilegeEscalation: false`, and `capabilities.drop: ["ALL"]`.
 
 3. **Bug 3 — `customer-db-pdb` Created in `default` Instead of `order-system`:**
    - **Where:** `PodDisruptionBudget.metadata.namespace: default`.
@@ -275,6 +297,8 @@ Use this Week 3 combined checklist to debug RBAC, PSS, PDBs, and `etcd` in secon
 | `kubectl drain` hangs on a Pod | `kubectl get pdb -n order-system` (check `ALLOWED DISRUPTIONS`) |
 | Check node status & unschedulable taint | `kubectl get nodes -o wide` |
 | Verify `etcd` snapshot before maintenance | `sudo etcdutl --write-out=table snapshot status /opt/etcd-backup.db` |
+| Audit Helm / Kustomize output before apply | `helm template ... -n order-system` / `kubectl kustomize overlays/prod` |
+| Check control-plane certificate expiration | `sudo kubeadm certs check-expiration` |
 | List all RoleBindings in `order-system` | `kubectl get role,rolebinding -n order-system` |
 
 ---
@@ -283,19 +307,20 @@ Use this Week 3 combined checklist to debug RBAC, PSS, PDBs, and `etcd` in secon
 
 Time yourself strictly (15 minutes total for both tasks) to simulate real CKA exam pressure.
 
-### Task 1: Deploy & Verify the Hardened `cybercheck` Stack in `order-system` (Target: 8 Minutes)
-- **Context:** Prepare `order-system` with `restricted` PSS, `cybercheck-sa` RBAC, and the hardened `cybercheck` Deployment.
+### Task 1: Deploy & Verify Hardened `cybercheck` + Kustomize `shipping` Audit (Target: 8 Minutes)
+- **Context:** Prepare `order-system` with `restricted` PSS, `cybercheck-sa` RBAC, the hardened `cybercheck` Deployment, and audit the Day 17 Kustomize `shipping` overlay before deploying.
 - **Requirements:**
   1. Apply `labs/day-21/working/order-system-pss-rbac.yaml`, `cybercheck-hardened-deploy.yaml`, and `customer-db-pdb.yaml`.
   2. Create Secret `cc-api-creds` in `order-system` (`--from-literal=api-key=week3-secret`).
   3. Verify `cybercheck` reaches `2/2` Ready under `restricted` PSS, and confirm `kubectl auth can-i` returns `yes` for `get secret/cc-api-creds` and `no` for `list secrets` as `cybercheck-sa`.
+  4. Render `labs/day-17/working/kustomize-shipping/overlays/prod` with `kubectl kustomize` and confirm the rendered `shipping` Deployment passes `restricted` PSS (`runAsNonRoot: true`, `RuntimeDefault`, `drop: ["ALL"]`).
 
-### Task 2: Safe Node Maintenance Drill with PDB Protection (Target: 7 Minutes)
+### Task 2: Pre-Maintenance `etcd` Backup, Cert Check & Safe Node Drain Drill (Target: 7 Minutes)
 - **Context:** A worker node needs maintenance while `order-system` stays online.
 - **Requirements:**
-  1. Verify `customer-db-pdb` exists in `order-system` with `minAvailable: 1`.
-  2. Cordon a worker node (`kubectl cordon <worker-node>`), verify `cybercheck` Pods cannot be newly scheduled onto it, then drain it (`kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data`).
-  3. Uncordon the worker node (`kubectl uncordon <worker-node>`) and save `kubectl get nodes` output to `/tmp/week3-nodes-ready.txt`.
+  1. On a `kubeadm` control plane, take an `etcd` snapshot to `/opt/week3-pre-maint.db` (using certs from `/etc/kubernetes/manifests/etcd.yaml`), verify it with `etcdutl --write-out=table snapshot status`, and run `sudo kubeadm certs check-expiration`.
+  2. Verify `customer-db-pdb` exists in `order-system` with `minAvailable: 1`.
+  3. Cordon a worker node (`kubectl cordon <worker-node>`), drain it (`kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data`), then uncordon it (`kubectl uncordon <worker-node>`) and save `kubectl get nodes` output to `/tmp/week3-nodes-ready.txt`.
 
 ---
 
@@ -310,7 +335,8 @@ kubectl apply -f labs/day-21/working/
 
 # 2. Create the target Secret
 kubectl create secret generic cc-api-creds -n order-system \
-  --from-literal=api-key=week3-secret --dry-run=client -o yaml | kubectl apply -f -
+  --from-literal=api-key=week3-secret --dry-run=client -o yaml \
+  | kubectl apply -f -
 
 # 3. Verify Deployment is 2/2 Ready under restricted PSS
 kubectl rollout status deployment/cybercheck -n order-system
@@ -324,6 +350,10 @@ kubectl auth can-i get secret/cc-api-creds -n order-system \
 kubectl auth can-i list secrets -n order-system \
   --as=system:serviceaccount:order-system:cybercheck-sa
 # Expected: no
+
+# 5. Audit Day 17 Kustomize shipping overlay for restricted PSS fields
+kubectl kustomize labs/day-17/working/kustomize-shipping/overlays/prod \
+  | grep -E "namespace:|runAsNonRoot:|RuntimeDefault|ALL"
 ```
 </div>
 
@@ -331,15 +361,25 @@ kubectl auth can-i list secrets -n order-system \
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Confirm PDB in order-system
+# 1. Pre-maintenance etcd snapshot & kubeadm cert check (on control plane)
+sudo ETCDCTL_API=3 etcdctl \
+  --endpoints=https://127.0.0.1:2379 \
+  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+  --cert=/etc/kubernetes/pki/etcd/server.crt \
+  --key=/etc/kubernetes/pki/etcd/server.key \
+  snapshot save /opt/week3-pre-maint.db
+sudo etcdutl --write-out=table snapshot status /opt/week3-pre-maint.db
+sudo kubeadm certs check-expiration
+
+# 2. Confirm PDB in order-system
 kubectl get pdb customer-db-pdb -n order-system
 
-# 2. Cordon and drain target worker node (replace <worker-node>)
+# 3. Cordon and drain target worker node (replace <worker-node>)
 kubectl cordon <worker-node>
 kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data
 kubectl get nodes
 
-# 3. Uncordon and record final node state
+# 4. Uncordon and record final node state
 kubectl uncordon <worker-node>
 kubectl get nodes > /tmp/week3-nodes-ready.txt
 cat /tmp/week3-nodes-ready.txt

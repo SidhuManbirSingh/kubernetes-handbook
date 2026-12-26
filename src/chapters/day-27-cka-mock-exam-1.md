@@ -50,13 +50,13 @@ Set a timer for **120 minutes**. Assume your default namespace is `default` unle
 - **Context:** `k8s-order-prod`
 - **Task:** Take a live snapshot of `etcd` running on the control plane at `https://127.0.0.1:2379` using the CA cert `/etc/kubernetes/pki/etcd/ca.crt`, cert `/etc/kubernetes/pki/etcd/server.crt`, and key `/etc/kubernetes/pki/etcd/server.key`. Save the snapshot to `/opt/etcd-backup-day27.db` and verify its status.
 
-#### Scenario 3 — Safe Node Drain with PDB (Weight: 5% | Target: 5 min)
-- **Context:** `k8s-order-prod`
-- **Task:** Mark node `worker-2` as unschedulable and safely drain all Pods from it (`--ignore-daemonsets --delete-emptydir-data`). Ensure the `PodDisruptionBudget` `ecommerce-pdb` in `order-system` is respected (do not use `--disable-eviction`).
+#### Scenario 3 — `kubeadm` Worker Node Upgrade & Safe Drain with PDB (Weight: 5% | Target: 6 min)
+- **Context:** `k8s-order-prod` (Control plane + SSH to `worker-2`)
+- **Task:** Safely drain `worker-2` (`--ignore-daemonsets --delete-emptydir-data`) while respecting `PodDisruptionBudget` `ecommerce-pdb` (`policy/v1`) in `order-system` (do not use `--disable-eviction`). On `worker-2`, upgrade `kubeadm`, `kubelet`, and `kubectl` from `v1.31.0` to `v1.31.1`, run `sudo kubeadm upgrade node`, restart `kubelet`, and uncordon `worker-2`.
 
 #### Scenario 4 — Rolling Update & Rollback Verification (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-prod`
-- **Task:** In namespace `order-system`, update the `ecommerce` Deployment image from `nginx:1.25` to `nginx:1.27` and record the change cause (`kubectl annotate` or `--record` equivalent). Verify the rollout succeeds, then roll back `ecommerce` to revision 1.
+- **Task:** In namespace `order-system`, update the `ecommerce` Deployment image from `nginx:1.25` to `nginx:1.27` and record the change cause via the `kubernetes.io/change-cause` annotation. Verify the rollout succeeds, then roll back `ecommerce` to revision 1.
 
 #### Scenario 5 — Pod Scheduling with `nodeSelector` & Toleration (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-prod`
@@ -68,21 +68,21 @@ Set a timer for **120 minutes**. Assume your default namespace is `default` unle
   1. `app` (`busybox:1.36`): writes `order-processed` every 5 seconds to `/var/log/orders/app.log`.
   2. `sidecar` (`busybox:1.36`): runs `tail -n+1 -F /var/log/orders/app.log`.
 
-#### Scenario 7 — HorizontalPodAutoscaler (HPA) (Weight: 4% | Target: 4 min)
+#### Scenario 7 — HorizontalPodAutoscaler (HPA `autoscaling/v2`) (Weight: 4% | Target: 4 min)
 - **Context:** `k8s-order-prod`
-- **Task:** Create an HPA named `ecommerce-hpa` in `order-system` targeting Deployment `ecommerce` with `--min=2`, `--max=6`, and `--cpu-percent=70`.
+- **Task:** Create an HPA (`autoscaling/v2`) named `ecommerce-hpa` in `order-system` targeting Deployment `ecommerce` with `--min=2`, `--max=6`, and `--cpu-percent=70`.
 
-#### Scenario 8 — StorageClass & PVC Binding (Weight: 6% | Target: 6 min)
+#### Scenario 8 — StorageClass, PVC Binding & Volume Expansion (Weight: 6% | Target: 6 min)
 - **Context:** `k8s-order-prod`
-- **Task:** Create a `StorageClass` named `fast-ssd` with provisioner `kubernetes.io/no-provisioner` and `volumeBindingMode: WaitForFirstConsumer`. Create a `PersistentVolumeClaim` named `inventory-db-pvc` in `order-system` requesting `5Gi` with `ReadWriteOnce` and `storageClassName: fast-ssd`.
+- **Task:** Create a `StorageClass` named `fast-ssd` with provisioner `kubernetes.io/no-provisioner` and `volumeBindingMode: WaitForFirstConsumer`, plus a `PersistentVolumeClaim` named `inventory-db-pvc` in `order-system` requesting `5Gi` (`ReadWriteOnce`, `storageClassName: fast-ssd`). Then expand the existing dynamically provisioned PVC `customer-db-pvc` in `order-system` (whose CSI `StorageClass` sets `allowVolumeExpansion: true`) from `5Gi` to `10Gi`.
 
-#### Scenario 9 — ConfigMap & Secret Injection (Weight: 5% | Target: 5 min)
+#### Scenario 9 — Helm Release Install & ConfigMap/Secret Wiring (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-prod`
-- **Task:** Create a `ConfigMap` named `shipping-cfg` in `order-system` with `CARRIER=fastship` and `RETRY_LIMIT=3`. Create a `Secret` named `cc-api-secret` in `order-system` with `API_KEY=demo-key-991`. Mount `shipping-cfg` as environment variables (`envFrom`) and `cc-api-secret` as a volume at `/etc/cc-secret` in a Pod named `shipping-worker` (`nginx:1.27`).
+- **Task:** In namespace `order-system`, install the local Helm chart at `/opt/charts/shipping-worker` as release `shipping-worker`, overriding `--set replicaCount=2` and `--set config.carrier=fastship`. Also create a `Secret` named `cc-api-secret` (`API_KEY=demo-key-991`) in `order-system` and verify `helm list -n order-system` shows status `deployed`.
 
-#### Scenario 10 — Gateway API & HTTPRoute (Weight: 7% | Target: 7 min)
+#### Scenario 10 — Gateway API & HTTPRoute (`gateway.networking.k8s.io/v1`) (Weight: 7% | Target: 7 min)
 - **Context:** `k8s-order-prod`
-- **Task:** In `order-system`, create a `Gateway` named `order-gateway` (`gatewayClassName: nginx`) listening on HTTP port `80`. Create an `HTTPRoute` named `order-httproute` attached to `order-gateway` that routes path prefix `/api/orders` to Service `ecommerce-svc` on port `8080`.
+- **Task:** In `order-system`, create a `Gateway` (`gateway.networking.k8s.io/v1`) named `order-gateway` (`gatewayClassName: nginx`) listening on HTTP port `80`. Create an `HTTPRoute` named `order-httproute` attached to `order-gateway` that routes path prefix `/api/orders` to Service `ecommerce-svc` on port `8080`.
 
 #### Scenario 11 — NetworkPolicy Traffic Restriction (Weight: 7% | Target: 7 min)
 - **Context:** `k8s-order-prod`
@@ -120,13 +120,13 @@ Set a timer for **120 minutes**. Assume your default namespace is `default` unle
 |---|---|---|---|
 | 1. RBAC `order-auditor` | Cluster Arch (25%) | 4% | `kubectl auth can-i list pods/log --as=system:serviceaccount:order-system:order-auditor -n order-system` returns `yes` |
 | 2. `etcd` Snapshot | Cluster Arch (25%) | 8% | `/opt/etcd-backup-day27.db` exists and passes `etcdutl snapshot status` |
-| 3. Node Drain + PDB | Cluster Arch (25%) | 5% | `worker-2` shows `Ready,SchedulingDisabled`; `ecommerce` respects PDB |
+| 3. `kubeadm` Upgrade + PDB | Cluster Arch (25%) | 5% | `worker-2` upgraded to `v1.31.1`, `Ready`; `ecommerce-pdb` respected |
 | 4. Rolling Update & Rollback | Workloads (15%) | 5% | `ecommerce` image back on `nginx:1.25`, revision 3 active |
 | 5. `nodeSelector` & Toleration | Workloads (15%) | 5% | `cybercheck-pci` is `Running` on `worker-1` |
 | 6. Sidecar Pod | Workloads (15%) | 6% | `order-logger` shows `2/2 Running`; `sidecar` logs `order-processed` |
 | 7. HPA `ecommerce-hpa` | Workloads (15%) | 4% | `kubectl get hpa ecommerce-hpa -n order-system` shows min=2, max=6, target 70% |
-| 8. `fast-ssd` & PVC | Storage (10%) | 6% | `fast-ssd` has `WaitForFirstConsumer`; `inventory-db-pvc` requests `5Gi` |
-| 9. ConfigMap & Secret | Workloads (15%) | 5% | `shipping-worker` has env `CARRIER=fastship` and file `/etc/cc-secret/API_KEY` |
+| 8. `fast-ssd` & PVC Resize | Storage (10%) | 6% | `fast-ssd` created; `inventory-db-pvc` 5Gi; `customer-db-pvc` resized to `10Gi` |
+| 9. Helm & Secret Wiring | Cluster Arch (25%) | 5% | `helm list -n order-system` shows `shipping-worker` deployed; `cc-api-secret` exists |
 | 10. Gateway & HTTPRoute | Networking (20%) | 7% | `order-httproute` attaches to `order-gateway` and routes `/api/orders` |
 | 11. NetworkPolicy | Networking (20%) | 7% | `customer-db` ingress allows port `5432` only from `app: ecommerce` |
 | 12. Service & CoreDNS | Networking (20%) | 6% | `cybercheck-svc` has non-empty `EndpointSlice` and resolves via DNS |
@@ -156,19 +156,29 @@ ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup-day27.db \
   --key=/etc/kubernetes/pki/etcd/server.key
 etcdutl snapshot status /opt/etcd-backup-day27.db --write-out=table
 
-# Scenario 3: Drain worker-2
+# Scenario 3: Drain worker-2 (respecting PDB), upgrade via kubeadm, uncordon
 kubectl drain worker-2 --ignore-daemonsets --delete-emptydir-data
+# On worker-2:
+sudo apt-mark unhold kubeadm kubelet kubectl
+sudo apt-get update && sudo apt-get install -y kubeadm=1.31.1-*
+sudo kubeadm upgrade node
+sudo apt-get install -y kubelet=1.31.1-* kubectl=1.31.1-*
+sudo apt-mark hold kubeadm kubelet kubectl
+sudo systemctl daemon-reload && sudo systemctl restart kubelet
+# Back on controlplane:
+kubectl uncordon worker-2
 
 # Scenario 4: Rolling Update & Rollback
 kubectl set image deploy/ecommerce nginx=nginx:1.27 -n order-system
-kubectl annotate deploy/ecommerce kubernetes.io/change-cause="Update to 1.27" -n order-system
+kubectl annotate deploy/ecommerce -n order-system \
+  kubernetes.io/change-cause="Update to 1.27"
 kubectl rollout status deploy/ecommerce -n order-system
 kubectl rollout undo deploy/ecommerce -n order-system --to-revision=1
 
 # Scenario 5: nodeSelector & Toleration
 kubectl run cybercheck-pci -n order-system --image=busybox:1.36 \
   --dry-run=client -o yaml -- sleep 3600 > /tmp/s5.yaml
-# Add nodeSelector: {disk: ssd} and tolerations: [{key: pci, value: "true", effect: NoSchedule}]
+# Add nodeSelector {disk: ssd} and toleration {key: pci, value: "true", NoSchedule}
 kubectl apply -f /tmp/s5.yaml
 
 # Scenario 6: Sidecar Logging Pod
@@ -185,7 +195,10 @@ spec:
   containers:
     - name: app
       image: busybox:1.36
-      command: ["sh", "-c", "while true; do echo order-processed >> /var/log/orders/app.log; sleep 5; done"]
+      command:
+        - sh
+        - -c
+        - "while true; do echo order-processed >> /var/log/orders/app.log; sleep 5; done"
       volumeMounts:
         - name: logs
           mountPath: /var/log/orders
@@ -197,22 +210,53 @@ spec:
           mountPath: /var/log/orders
 EOF
 
-# Scenario 7: HPA
+# Scenario 7: HPA (autoscaling/v2)
 kubectl autoscale deploy ecommerce -n order-system --name=ecommerce-hpa \
   --min=2 --max=6 --cpu-percent=70
 
-# Scenario 8: StorageClass & PVC
+# Scenario 8: StorageClass, PVC Binding & PVC Volume Expansion
 kubectl apply -f labs/day-27/working/01-fast-ssd-pvc.yaml
+kubectl patch pvc customer-db-pvc -n order-system \
+  -p '{"spec":{"resources":{"requests":{"storage":"10Gi"}}}}'
 
-# Scenario 9: ConfigMap & Secret Injection
-kubectl create cm shipping-cfg -n order-system \
-  --from-literal=CARRIER=fastship --from-literal=RETRY_LIMIT=3
+# Scenario 9: Helm Release Install & Secret Wiring
 kubectl create secret generic cc-api-secret -n order-system \
   --from-literal=API_KEY=demo-key-991
-# Create Pod shipping-worker with envFrom configMapRef: shipping-cfg and volume secret: cc-api-secret
+helm upgrade --install shipping-worker /opt/charts/shipping-worker \
+  -n order-system --set replicaCount=2 --set config.carrier=fastship
+helm list -n order-system
 
-# Scenario 10: Gateway & HTTPRoute
-# Apply Gateway (nginx, port 80) and HTTPRoute (prefix /api/orders -> ecommerce-svc:8080)
+# Scenario 10: Gateway & HTTPRoute (gateway.networking.k8s.io/v1)
+cat <<'EOF' | kubectl apply -f -
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: order-gateway
+  namespace: order-system
+spec:
+  gatewayClassName: nginx
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: order-httproute
+  namespace: order-system
+spec:
+  parentRefs:
+    - name: order-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/orders
+      backendRefs:
+        - name: ecommerce-svc
+          port: 8080
+EOF
 
 # Scenario 11: NetworkPolicy
 kubectl apply -f labs/day-27/working/03-customer-db-netpol-pdb.yaml
@@ -220,12 +264,14 @@ kubectl apply -f labs/day-27/working/03-customer-db-netpol-pdb.yaml
 # Scenario 12: Fix cybercheck-svc
 kubectl get endpointslices -n order-system -l kubernetes.io/service-name=cybercheck-svc
 kubectl get pods -n order-system --show-labels
-kubectl patch svc cybercheck-svc -n order-system -p '{"spec":{"selector":{"app":"cybercheck"}}}'
+kubectl patch svc cybercheck-svc -n order-system \
+  -p '{"spec":{"selector":{"app":"cybercheck"}}}'
 kubectl run dns-test --rm -it --image=busybox:1.36 -n order-system --restart=Never -- \
   nslookup cybercheck-svc.order-system.svc.cluster.local
 
 # Scenario 13: Fix kube-apiserver (on controlplane)
-# Edit /etc/kubernetes/manifests/kube-apiserver.yaml: change --etcd-servers=https://127.0.0.1:2389 -> 2379
+# Edit /etc/kubernetes/manifests/kube-apiserver.yaml:
+# change --etcd-servers=https://127.0.0.1:2389 -> https://127.0.0.1:2379
 # Wait ~30s, then: kubectl get nodes
 
 # Scenario 14: Fix kubelet (on worker-3)
@@ -246,7 +292,8 @@ kubectl delete pod cybercheck -n order-system
 # Scenario 17: JSONPath & Sorting
 kubectl get pods -n order-system --sort-by=.metadata.creationTimestamp \
   -o custom-columns=NAME:.metadata.name --no-headers > /tmp/order-pods-sorted.txt
-kubectl get nodes -o jsonpath='{range .items[*]}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}' > /tmp/node-ips.txt
+JP='{range .items[*]}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}'
+kubectl get nodes -o jsonpath="$JP" > /tmp/node-ips.txt
 ```
 
 <div class="callout-interview">
@@ -403,7 +450,7 @@ spec:
 [Namespace: order-system] [LINK D]
    |
    +--[LINK A]--> 00-order-system-rbac.yaml
-   |                 ServiceAccount(order-auditor) <-- RoleBinding <-- Role(order-pod-reader)
+   |                 SA(order-auditor) <-- RoleBinding <-- Role(order-pod-reader)
    |
    +--[LINK B]--> 01-fast-ssd-pvc.yaml
    |                 StorageClass(fast-ssd) <-- PVC(inventory-db-pvc)
@@ -412,7 +459,7 @@ spec:
                      Deployment(ecommerce) <-- HPA(ecommerce-hpa)
                         |                  <-- PDB(ecommerce-pdb)
                         v [app: ecommerce]
-                     NetworkPolicy(allow-ecommerce-to-customer-db) --> [app: customer-db:5432]
+                     NetPol(allow-ecommerce-to-customer-db) --> [customer-db:5432]
 ```
 
 ---
@@ -493,7 +540,8 @@ Fastest verification commands during the exam:
 
 ```bash
 # 1. Verify RBAC in 1 second
-k auth can-i get pods/log --as=system:serviceaccount:order-system:order-auditor -n order-system
+k auth can-i get pods/log -n order-system \
+  --as=system:serviceaccount:order-system:order-auditor
 
 # 2. Check all warning events across the cluster
 k get events -A --field-selector type=Warning --sort-by=.lastTimestamp
@@ -559,7 +607,8 @@ spec:
 EOF
 
 kubectl create pdb shipping-pdb -n order-system --selector=app=shipping --min-available=1
-kubectl autoscale deploy shipping -n order-system --name=shipping-hpa --min=2 --max=5 --cpu-percent=80
+kubectl autoscale deploy shipping -n order-system --name=shipping-hpa \
+  --min=2 --max=5 --cpu-percent=80
 
 # Verification
 kubectl get deploy,pdb,hpa -n order-system

@@ -599,9 +599,11 @@ kubectl rollout status deploy/shipping -n order-system
 kubectl get endpointslices -n order-system
 
 # 3. Verify HTTP connectivity to all 3 Services
-kubectl run curl-test -n order-system --rm -i --restart=Never --image=curlimages/curl -- \
-  sh -c "curl -sI http://ecommerce-svc | head -n1; curl -sI http://cybercheck-svc | head -n1; curl -sI http://shipping-svc | head -n1" \
-  > /tmp/capstone-http.txt
+kubectl run curl-test -n order-system --rm -i --restart=Never \
+  --image=curlimages/curl -- sh -c \
+  "for s in ecommerce-svc cybercheck-svc shipping-svc; do
+     curl -sI http://\$s | head -n1
+   done" > /tmp/capstone-http.txt
 cat /tmp/capstone-http.txt
 ```
 </div>
@@ -622,7 +624,8 @@ kubectl patch svc cybercheck-svc -n order-system --type='json' \
 
 # 3. Fix shipping serviceAccountName -> shipping-sa
 kubectl patch deploy shipping -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/template/spec/serviceAccountName","value":"shipping-sa"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/serviceAccountName",
+        "value":"shipping-sa"}]'
 kubectl rollout status deploy/shipping -n order-system
 
 # Verify SA

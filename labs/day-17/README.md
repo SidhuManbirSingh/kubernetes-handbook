@@ -3,8 +3,8 @@
 These manifests match **Day 17 (Sections D & E)** in the handbook.
 
 ## 1. Working Manifests (`working/`)
-- `helm-ecommerce/`: Helm Chart (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) for `ecommerce`.
-- `kustomize-shipping/`: Kustomize Base + `prod` Overlay (`base/deployment.yaml`, `base/kustomization.yaml`, `overlays/prod/kustomization.yaml`, `overlays/prod/replicas-patch.yaml`).
+- `helm-ecommerce/`: Helm Chart (`Chart.yaml`, `values.yaml`, `templates/deployment.yaml`) for `ecommerce` (passes `restricted` PSS).
+- `kustomize-shipping/`: Kustomize Base + `prod` Overlay (`base/deployment.yaml`, `base/kustomization.yaml`, `overlays/prod/kustomization.yaml` with `configMapGenerator`, `images`, and `patches`, plus `overlays/prod/replicas-patch.yaml`).
 - `rendered-ecommerce.yaml` & `rendered-shipping.yaml`: Pre-rendered plain YAML outputs for auditing.
 
 ```bash

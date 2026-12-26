@@ -23,6 +23,10 @@ Before we upgrade a live cluster or drain a node, let us define every `kubeadm` 
 | **`kubectl uncordon`** | Removes the `SchedulingDisabled` mark after maintenance finishes so the node can accept new Pods again. |
 | **`PodDisruptionBudget` (`PDB`)** | A safety rule (such as `minAvailable: 1`) that stops `kubectl drain` from evicting too many replicas of an app at the same time. |
 | **Static Pod** | A Pod managed directly by `kubelet` from a YAML file in `/etc/kubernetes/manifests/`, not by the API server. Control-plane components run as Static Pods. |
+| **Stacked vs. External `etcd`** | The two High Availability (HA) control-plane layouts: **Stacked** runs `etcd` on the same servers as `kube-apiserver`; **External** runs `etcd` on its own dedicated servers. |
+| **Control-Plane Endpoint (`:6443`)** | A stable load balancer DNS name or virtual IP (`--control-plane-endpoint`) placed in front of all HA control-plane nodes so `kubelet` and `kubectl` never depend on one server. |
+| **Raft Quorum (`2n+1`)** | The odd-number majority rule (`3` nodes survive `1` loss; `5` nodes survive `2` losses) required for an HA `etcd` cluster to keep accepting writes. |
+| **`kubeadm certs`** | Built-in `kubeadm` subcommands (`check-expiration` and `renew all`) used to inspect and renew cluster TLS certificates stored under `/etc/kubernetes/pki/`. |
 
 ---
 
@@ -44,15 +48,76 @@ To understand how `kubeadm`, `cordon`, `drain`, and `PodDisruptionBudget` work t
 
 Let us walk through the exact sequence of commands used in both real-world production and the CKA exam. Memorizing the **order** of operations prevents 90% of upgrade failures.
 
-### 1. Bootstrapping & Joining Nodes with `kubeadm`
-When you build a cluster from scratch using `kubeadm`, every Linux node first needs a container runtime (usually `containerd`) plus three packages: `kubeadm`, `kubelet`, and `kubectl`.
+### 1. Bootstrapping a Cluster From Scratch with `kubeadm`
+When you build a Kubernetes cluster from bare Linux servers using `kubeadm`, every node (control plane and workers) must complete four OS prerequisites before running `kubeadm init` or `kubeadm join`:
 
-- **Step 1 — Initialize the control plane:** You run `kubeadm init --pod-network-cidr=10.244.0.0/16` (the CIDR must match your CNI plugin, such as Flannel or Calico). This creates `/etc/kubernetes/admin.conf` (your admin `kubeconfig`) and writes Static Pod manifests into `/etc/kubernetes/manifests/`.
-- **Step 2 — Install a CNI plugin:** Nodes stay `NotReady` until a CNI network plugin (Calico, Cilium, or Flannel) is applied.
-- **Step 3 — Join worker nodes:** `kubeadm init` prints a `kubeadm join` command containing a token (valid for 24 hours) and a `--discovery-token-ca-cert-hash`. If the token expires later, generate a fresh one on the control plane with `kubeadm token create --print-join-command`.
+1. **Disable swap** (`kubelet` expects swap off by default):
+   ```bash
+   sudo swapoff -a
+   sudo sed -i '/ swap / s/^/#/' /etc/fstab
+   ```
+2. **Load kernel modules and enable IPv4 forwarding** so Pod networking and `iptables` work:
+   ```bash
+   cat <<'EOF' | sudo tee /etc/modules-load.d/k8s.conf
+   overlay
+   br_netfilter
+   EOF
+   sudo modprobe overlay
+   sudo modprobe br_netfilter
 
-### 2. The Kubernetes Version Skew Policy (Why Order Matters)
-You can only upgrade **one minor version at a time** (for example, `1.30.x` -> `1.31.x`, never `1.30` -> `1.32` in one jump). Within a minor upgrade, you must upgrade in this exact order:
+   cat <<'EOF' | sudo tee /etc/sysctl.d/k8s.conf
+   net.bridge.bridge-nf-call-iptables  = 1
+   net.bridge.bridge-nf-call-ip6tables = 1
+   net.ipv4.ip_forward                 = 1
+   EOF
+   sudo sysctl --system
+   ```
+3. **Configure `containerd` to use the `systemd` cgroup driver** (`SystemdCgroup = true` is mandatory so `containerd` and `kubelet` agree on resource cgroups):
+   ```bash
+   sudo mkdir -p /etc/containerd
+   containerd config default | sudo tee /etc/containerd/config.toml >/dev/null
+   sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' \
+     /etc/containerd/config.toml
+   sudo systemctl restart containerd && sudo systemctl enable containerd
+   ```
+4. **Install `kubeadm`, `kubelet`, and `kubectl`**, then initialize the first control plane, copy `admin.conf`, install a CNI plugin, and join worker nodes:
+   ```bash
+   # On the first control-plane node:
+   sudo kubeadm init --pod-network-cidr=10.244.0.0/16
+
+   # Configure kubectl for your shell:
+   mkdir -p $HOME/.kube
+   sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+   sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+   # Install a CNI plugin (e.g., Flannel or Calico) so Nodes become Ready:
+   FLANNEL_URL="https://github.com/flannel-io/flannel/releases/latest"
+   kubectl apply -f "${FLANNEL_URL}/download/kube-flannel.yml"
+
+   # Generate a fresh join command anytime (tokens expire after 24h):
+   sudo kubeadm token create --print-join-command
+   # Run the printed `sudo kubeadm join <ip>:6443 --token ...`
+   # `--discovery-token-ca-cert-hash ...` command on each worker node!
+   ```
+
+### 2. High Availability (HA) Control Plane Architecture
+A single control-plane node is a single point of failure: if that VM crashes, you cannot schedule new Pods or run `kubectl`. Production clusters run a **High Availability (HA) control plane** with two architectural choices:
+
+- **Stacked `etcd` topology (most common):** Each control-plane node runs `kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, **and** a local `etcd` member on the same server. It requires fewer machines (minimum 3 nodes), though losing a node loses both a control-plane instance and an `etcd` member.
+- **External `etcd` topology:** Dedicated servers run only `etcd` (minimum 3), while separate control-plane servers run `kube-apiserver` and controllers. This decouples storage failures from API server failures at the cost of extra servers (minimum 6 nodes).
+
+In **both** topologies, two HA rules always apply:
+1. **API Load Balancer (`:6443`) + `--control-plane-endpoint`:** Put a TCP load balancer (like HAProxy, NGINX, or a cloud NLB) on port `6443` in front of all control-plane nodes. Initialize the first control plane with `--control-plane-endpoint` and `--upload-certs` (which uploads encrypted cluster certs for 2 hours so extra control-plane nodes can join automatically):
+   ```bash
+   sudo kubeadm init \
+     --control-plane-endpoint="k8s-api.example.com:6443" \
+     --upload-certs --pod-network-cidr=10.244.0.0/16
+   ```
+   Additional control-plane nodes join using the printed `kubeadm join ... --control-plane --certificate-key <key>` command.
+2. **Odd-Number Raft Quorum (`2n+1`):** Because `etcd` uses Raft consensus, you must run an **odd** number of `etcd` members: **3 nodes** tolerate 1 failure (`quorum = 2`); **5 nodes** tolerate 2 failures (`quorum = 3`). Running **2** control-plane nodes is *worse* than 1—losing either node breaks quorum (`2/2` required) and halts all cluster writes!
+
+### 3. The Kubernetes Version Skew Policy (Why Order Matters)
+You can only upgrade **one minor version at a time** (for example, `1.30.x` -> `1.31.x`, never `1.30` -> `1.32` in one jump). Before moving to a new minor release on Debian/Ubuntu, also update the minor version URL in `/etc/apt/sources.list.d/kubernetes.list` (for example, `v1.30` -> `v1.31`). Within a minor upgrade, you must upgrade in this exact order:
 
 1. **First Control-Plane Node** (`kubeadm` -> `kubeadm upgrade apply` -> `drain` -> `kubelet`/`kubectl` -> `uncordon`)
 2. **Additional Control-Plane Nodes** (`kubeadm` -> `kubeadm upgrade node` -> `drain` -> `kubelet`/`kubectl` -> `uncordon`)
@@ -60,7 +125,7 @@ You can only upgrade **one minor version at a time** (for example, `1.30.x` -> `
 
 Why control plane first? Because `kube-apiserver` must always be at the highest version in the cluster. If you upgrade a worker's `kubelet` to `1.31` while `kube-apiserver` is still `1.30`, you violate the version skew policy and risk API incompatibilities.
 
-### 3. Step-by-Step: Upgrading the Control-Plane Node
+### 4. Step-by-Step: Upgrading the Control-Plane Node
 Suppose our cluster is on `1.30.4` and the CKA task asks us to upgrade to `1.31.2` (always check the exact version requested in the exam prompt!).
 
 1. **Upgrade `kubeadm` on the control-plane node:**
@@ -92,7 +157,8 @@ Suppose our cluster is on `1.30.4` and the CKA task asks us to upgrade to `1.31.
 5. **Upgrade `kubelet` and `kubectl`, then restart `kubelet`:**
    ```bash
    sudo apt-mark unhold kubelet kubectl
-   sudo apt-get update && sudo apt-get install -y kubelet=1.31.2-1.1 kubectl=1.31.2-1.1
+   sudo apt-get update
+   sudo apt-get install -y kubelet=1.31.2-1.1 kubectl=1.31.2-1.1
    sudo apt-mark hold kubelet kubectl
    sudo systemctl daemon-reload
    sudo systemctl restart kubelet
@@ -103,7 +169,7 @@ Suppose our cluster is on `1.30.4` and the CKA task asks us to upgrade to `1.31.
    kubectl uncordon controlplane
    ```
 
-### 4. Step-by-Step: Upgrading a Worker Node Safely
+### 5. Step-by-Step: Upgrading a Worker Node Safely
 Worker nodes host our **Online Order System** (`ecommerce` with 3 replicas, and `customer-db` protected by `customer-db-pdb`). Never SSH into a worker and reboot it blindly!
 
 1. **Drain the worker node from the control plane:**
@@ -113,12 +179,15 @@ Worker nodes host our **Online Order System** (`ecommerce` with 3 replicas, and 
    - `--ignore-daemonsets` is almost always required because `DaemonSet` Pods (like `kube-proxy` and your CNI agent) are pinned to every node and cannot be evicted by `drain`.
    - `--delete-emptydir-data` allows `drain` to evict Pods that use temporary `emptyDir` scratch volumes.
 
-2. **SSH into `worker-1` and upgrade `kubeadm`, run `kubeadm upgrade node`, and upgrade `kubelet`/`kubectl`:**
+2. **SSH into `worker-1`, upgrade `kubeadm`, run `kubeadm upgrade node`, and upgrade `kubelet`/`kubectl`:**
    ```bash
-   sudo apt-mark unhold kubeadm kubelet kubectl
+   sudo apt-mark unhold kubeadm
    sudo apt-get update && sudo apt-get install -y kubeadm=1.31.2-1.1
    sudo apt-mark hold kubeadm
+
    sudo kubeadm upgrade node
+
+   sudo apt-mark unhold kubelet kubectl
    sudo apt-get install -y kubelet=1.31.2-1.1 kubectl=1.31.2-1.1
    sudo apt-mark hold kubelet kubectl
    sudo systemctl daemon-reload
@@ -131,6 +200,23 @@ Worker nodes host our **Online Order System** (`ecommerce` with 3 replicas, and 
    kubectl get nodes
    ```
    Verify `worker-1` shows `STATUS: Ready` and `VERSION: v1.31.2`.
+
+### 6. Control-Plane Certificate Management (`kubeadm certs`)
+By default, `kubeadm` client and serving TLS certificates under `/etc/kubernetes/pki/` expire after **1 year** (while the root CA lasts 10 years). Running `kubeadm upgrade apply` automatically renews control-plane certificates—but if a cluster has not been upgraded recently, expired certs will break `kubectl` and `kube-apiserver`!
+
+Always know these two `kubeadm certs` commands for production and the CKA exam:
+
+```bash
+# 1. Inspect expiration dates of all control-plane certificates
+sudo kubeadm certs check-expiration
+
+# 2. Renew all control-plane certificates (apiserver, etcd, front-proxy, etc.)
+sudo kubeadm certs renew all
+
+# 3. Restart control-plane Static Pods (or restart kubelet) & refresh admin.conf
+sudo systemctl restart kubelet
+sudo cp /etc/kubernetes/admin.conf $HOME/.kube/config
+```
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks, <em>"What happens when you run kubectl drain on a node hosting a 1-replica StatefulSet protected by a PodDisruptionBudget with minAvailable: 1?"</em> answer clearly: <strong>"kubectl drain uses the Eviction API, not forced Pod deletion. The Eviction API checks the PodDisruptionBudget, sees that evicting the only replica would drop available Pods below 1, and blocks the eviction with HTTP 429 Too Many Requests until the Pod is safely scaled or moved—preventing accidental downtime."</strong>
@@ -230,8 +316,10 @@ spec:
 
 ```
 [1. Workload & PDB Chain]
-  Deployment (ecommerce, replicas: 3) ──labels: app=ecommerce──> ecommerce-pdb (minAvailable: 2)
-  StatefulSet (customer-db, replicas: 2) ─labels: app=customer-db─> customer-db-pdb (minAvailable: 1)
+  Deployment (ecommerce, 3 replicas) -> labels: app=ecommerce
+     └──> ecommerce-pdb (minAvailable: 2)
+  StatefulSet (customer-db, 2 replicas) -> labels: app=customer-db
+     └──> customer-db-pdb (minAvailable: 1)
 
 [2. Eviction & Drain Chain]
   kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data
@@ -241,10 +329,10 @@ spec:
      │      └──> Evicts only when Ready count stays >= minAvailable
      └──> Skips DaemonSet Pods & Static Pods
 
-[3. kubeadm Upgrade Chain]
+[3. kubeadm Upgrade & Certs Chain]
   Control Plane: kubeadm upgrade plan -> kubeadm upgrade apply v1.31.2
-     └──> Updates /etc/kubernetes/manifests/*.yaml (Static Pods)
-  Worker Node:   kubeadm upgrade node -> apt-get install kubelet -> systemctl restart kubelet
+     └──> Updates /etc/kubernetes/manifests/*.yaml & renews certs
+  Worker Node:   kubeadm upgrade node -> install kubelet -> restart kubelet
      └──> kubectl uncordon worker-1 (Node Ready at v1.31.2)
 ```
 
@@ -303,6 +391,8 @@ Keep these high-speed commands ready during any `kubeadm` upgrade or node mainte
 | Check PDB status and allowed disruptions | `kubectl get pdb -n order-system` |
 | Generate a fresh `kubeadm join` command | `kubeadm token create --print-join-command` |
 | Check `kubeadm` version and upgrade plan | `kubeadm version && sudo kubeadm upgrade plan` |
+| Check control-plane certificate expiration dates | `sudo kubeadm certs check-expiration` |
+| Renew all control-plane TLS certificates | `sudo kubeadm certs renew all` |
 | Check `kubelet` service status and logs | `sudo systemctl status kubelet && sudo journalctl -u kubelet -n 50` |
 
 ### Fast Version-Check Shortcut Before Upgrading
@@ -331,11 +421,11 @@ Complete both tasks in your practice cluster before checking the solutions.
   2. Verify `kubectl get pdb -n order-system` shows `ALLOWED DISRUPTIONS: 1` for both PDBs.
   3. Cordon and drain your target worker node (`--ignore-daemonsets --delete-emptydir-data`), verify the node shows `Ready,SchedulingDisabled`, and then uncordon it.
 
-### Task 2: `kubeadm` Upgrade Readiness & Join Token Generation (Target: 6 Minutes)
-- **Context:** You are preparing to add a new worker node and upgrade the control plane.
+### Task 2: `kubeadm` Upgrade Readiness, Cert Expiration & Join Token (Target: 6 Minutes)
+- **Context:** You are preparing to add a new worker node and audit a `kubeadm` control plane before upgrading.
 - **Requirements:**
-  1. On a `kubeadm` cluster, check the current `kubeadm` version and run `kubeadm upgrade plan` (or `kubectl version` on single-binary/kind labs) and save the target cluster version to `/tmp/cluster-version.txt`.
-  2. Inspect `/etc/kubernetes/manifests/` (on a `kubeadm` node) and record the list of Static Pod manifest filenames into `/tmp/static-manifests.txt`.
+  1. On a `kubeadm` cluster, check the current `kubeadm` version and run `kubeadm upgrade plan` (or `kubectl version -o yaml` on single-binary/kind labs) and save the cluster `gitVersion` lines to `/tmp/cluster-version.txt`.
+  2. Inspect `/etc/kubernetes/manifests/` (on a `kubeadm` node) and record the list of Static Pod manifest filenames into `/tmp/static-manifests.txt`, and check certificate expiration dates with `sudo kubeadm certs check-expiration`.
   3. Generate a fresh `kubeadm join` command without modifying existing nodes (or inspect `kubeadm token list`).
 
 ---
@@ -376,13 +466,15 @@ kubectl get nodes
 # 1. Check version and upgrade plan (on a kubeadm control-plane node)
 kubeadm version
 sudo kubeadm upgrade plan
-kubectl version --short 2>/dev/null || kubectl version -o yaml | grep gitVersion > /tmp/cluster-version.txt
+kubectl version -o yaml | grep gitVersion > /tmp/cluster-version.txt
 cat /tmp/cluster-version.txt
 
-# 2. List Static Pod manifests on control plane
+# 2. List Static Pod manifests & check cert expiration on control plane
 ls -1 /etc/kubernetes/manifests/ > /tmp/static-manifests.txt
 cat /tmp/static-manifests.txt
-# Expected: etcd.yaml, kube-apiserver.yaml, kube-controller-manager.yaml, kube-scheduler.yaml
+# Expected: etcd.yaml, kube-apiserver.yaml,
+#           kube-controller-manager.yaml, kube-scheduler.yaml
+sudo kubeadm certs check-expiration
 
 # 3. Generate a fresh join command (valid 24h)
 sudo kubeadm token create --print-join-command

@@ -52,13 +52,13 @@ export do="--dry-run=client -o yaml"
 export now="--force --grace-period=0"
 ```
 
-And configure `~/.vimrc` so YAML never breaks on tabs:
+And configure `~/.vimrc` (shorthand `set et ts=2 sw=2`) so YAML never breaks on tabs:
 
 ```vim
-set tabstop=2
-set shiftwidth=2
-set expandtab
+set et ts=2 sw=2
 ```
+
+If you prefer `nano`, add `set tabsize 2` and `set tabstospaces` to `~/.nanorc` so pressing `Tab` always inserts two spaces instead of an illegal YAML tab character.
 
 Always check the context banner at the top of **every** question and run the exact `kubectl config use-context <context-name>` command provided. Also note if the question tells you to SSH into a specific node (`ssh <node>`), and remember to `exit` back to the base student node before starting the next question!
 
@@ -92,6 +92,7 @@ Many CKA tasks ask you to extract specific fields and write them to a file. Keep
   `k get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}'`
 - **Simpler alternative (`custom-columns`):** Whenever a task does *not* force `jsonpath`, `-o custom-columns` is much easier to type under pressure:
   `k get pods -n order-system -o custom-columns="POD:.metadata.name,IMAGE:.spec.containers[*].image,NODE:.spec.nodeName" --no-headers`
+- **Sorting by any field (`--sort-by`):** Combine `--sort-by` with `jsonpath` or `custom-columns` to answer ranking questions in one shot (for example, `k get pv --sort-by=.spec.capacity.storage` or `k get pods -n order-system --sort-by=.metadata.creationTimestamp`).
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"How do you quickly generate and audit Kubernetes manifests without copying stale YAML from old projects?"</em>, answer: Use <code>kubectl create ... --dry-run=client -o yaml</code> to generate clean, version-accurate YAML skeletons, verify unfamiliar API fields locally with <code>kubectl explain --recursive</code>, and validate against cluster admission controllers with <code>kubectl apply --dry-run=server</code> before rolling out.
@@ -350,13 +351,15 @@ k get deploy,svc,ep,cm -n order-system
 
 ```bash
 # 1. Create and verify the Job imperatively
-kubectl create job order-check -n order-system --image=busybox:1.36 -- /bin/sh -c "echo order-system-ok"
+kubectl create job order-check -n order-system --image=busybox:1.36 -- \
+  /bin/sh -c "echo order-system-ok"
 kubectl wait --for=condition=complete job/order-check -n order-system --timeout=60s
 kubectl logs job/order-check -n order-system
 
 # 2. Extract shipping Pod names and Pod IPs with jsonpath
 kubectl get pods -n order-system -l app=shipping \
-  -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.podIP}{"\n"}{end}' > /tmp/shipping-endpoints.txt
+  -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.podIP}{"\n"}{end}' \
+  > /tmp/shipping-endpoints.txt
 cat /tmp/shipping-endpoints.txt
 ```
 </div>

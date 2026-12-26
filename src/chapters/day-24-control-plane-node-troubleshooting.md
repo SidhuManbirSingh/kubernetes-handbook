@@ -45,12 +45,18 @@ Control Plane and Node failures always show up on the CKA exam because they test
 ### 1. Diagnosing a `NotReady` Node (Broken `kubelet`)
 Suppose `kubectl get nodes` shows `worker-01   NotReady`, and `order-system` Pods on `worker-01` are stuck in `Terminating` or `Unknown`. Follow this exact checklist after SSHing into `worker-01`:
 
-1. **Check if `kubelet` is running:**
+1. **Check Node Conditions before SSHing:**
    ```bash
+   kubectl describe node worker-01 | grep -A 8 "Conditions:"
+   ```
+   Look for `DiskPressure=True`, `MemoryPressure=True`, or `PIDPressure=True` (indicating a full root filesystem or exhausted RAM on the Node, which you verify via `df -h` and `free -m` on the Node) alongside `Ready=False` or `Unknown`.
+2. **Check if `containerd` and `kubelet` are running:**
+   ```bash
+   sudo systemctl status containerd
    sudo systemctl status kubelet
    ```
-   If it says `inactive (dead)` or `activating (auto-restart)` (crash-looping), `kubelet` is down!
-2. **Read `kubelet`'s Linux logs:**
+   If `containerd` is stopped (`inactive (dead)`), `kubelet` cannot talk to the container runtime socket (`/run/containerd/containerd.sock`) and marks the Node `NotReady`. Start and enable `containerd` first (`sudo systemctl enable --now containerd`), then check `kubelet`!
+3. **Read `kubelet`'s Linux logs:**
    ```bash
    sudo journalctl -u kubelet -n 50 --no-pager
    ```
@@ -58,7 +64,7 @@ Suppose `kubectl get nodes` shows `worker-01   NotReady`, and `order-system` Pod
    - `failed to load kubelet config file, path: /var/lib/kubelet/config.yaml` (typo or wrong `staticPodPath` / invalid YAML).
    - `misconfiguration: kubelet cgroup driver: "cgroupfs" is different from docker/containerd` (cgroup driver mismatch).
    - `unable to load client CA file` (wrong certificate path in `/etc/kubernetes/kubelet.conf`).
-3. **Fix, reload, and restart:**
+4. **Fix, reload, and restart:**
    After fixing `/var/lib/kubelet/config.yaml` or `/etc/systemd/system/kubelet.service.d/10-kubeadm.conf`, always run:
    ```bash
    sudo systemctl daemon-reload
@@ -91,6 +97,9 @@ Once you fix `/etc/kubernetes/manifests/kube-apiserver.yaml` (for example, fixin
 If `kubectl` fails with `Unable to connect to the server: x509: certificate has expired or is not yet valid`, check all Control Plane certificate dates on the Control Plane node:
 ```bash
 sudo kubeadm certs check-expiration
+
+# Inspect an individual cert's exact NotBefore / NotAfter dates with openssl
+sudo openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -dates
 ```
 To renew all Control Plane certificates safely:
 ```bash
@@ -292,11 +301,12 @@ On the CKA exam, always check whether you are on the **jump host** or SSHed into
 |---|---|
 | Check Node status and K8s version | `kubectl get nodes -o wide` |
 | See why a Node is `NotReady` (conditions & taints) | `kubectl describe node <node-name>` |
-| Check `kubelet` systemd status on the Node | `sudo systemctl status kubelet` |
+| Check `kubelet` & `containerd` systemd status on the Node | `sudo systemctl status containerd kubelet` |
 | Read last 50 `kubelet` log lines on the Node | `sudo journalctl -u kubelet -n 50 --no-pager` |
 | List Static Pods & containers when API is down | `sudo crictl ps -a` |
 | Read logs of a crashed Control Plane container | `sudo crictl logs <container-id>` |
 | Check all Control Plane TLS cert expiration dates | `sudo kubeadm certs check-expiration` |
+| Check a specific cert's exact expiration dates | `sudo openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -dates` |
 | Renew all Control Plane TLS certificates | `sudo kubeadm certs renew all` |
 
 ### Fast Recovery Shortcuts
@@ -308,7 +318,7 @@ sudo systemctl daemon-reload && sudo systemctl restart kubelet
 # 2. Check Control Plane Static Pods in kube-system
 kubectl get pods -n kube-system -l tier=control-plane
 
-# 3. Force kubelet to recreate Static Pods after cert renewal (move out, wait 5s, move back)
+# 3. Recreate Static Pods after cert renewal (move out, wait 5s, move back)
 sudo mv /etc/kubernetes/manifests/*.yaml /tmp/k8s-manifests-bak/
 sleep 5
 sudo mv /tmp/k8s-manifests-bak/*.yaml /etc/kubernetes/manifests/
@@ -346,7 +356,7 @@ Practice diagnosing and recovering a `NotReady` Node and a broken Control Plane 
 sudo systemctl status kubelet
 sudo journalctl -u kubelet -n 40 --no-pager
 
-# Fix /var/lib/kubelet/config.yaml (e.g., cgroupDriver: systemd, staticPodPath: /etc/kubernetes/manifests)
+# Fix /var/lib/kubelet/config.yaml (cgroupDriver & staticPodPath)
 sudo sed -i 's/cgroupDriver: cgroupfs/cgroupDriver: systemd/' /var/lib/kubelet/config.yaml
 sudo systemctl daemon-reload
 sudo systemctl restart kubelet
@@ -366,11 +376,13 @@ kubectl get nodes
 kubectl get pods -n kube-system -l component=kube-scheduler
 kubectl describe pod -n kube-system -l component=kube-scheduler
 
-# 2. On the Control Plane node, fix /etc/kubernetes/manifests/kube-scheduler.yaml:
-sudo sed -i 's|scheduler.conf-missing|scheduler.conf|g' /etc/kubernetes/manifests/kube-scheduler.yaml
+# 2. On the Control Plane node, fix kube-scheduler.yaml:
+sudo sed -i 's|scheduler.conf-missing|scheduler.conf|g' \
+  /etc/kubernetes/manifests/kube-scheduler.yaml
 
-# 3. Wait for kubelet to restart kube-scheduler automatically, then test scheduling in order-system
-kubectl wait --for=condition=Ready pod -l component=kube-scheduler -n kube-system --timeout=60s
+# 3. Wait for kubelet to restart kube-scheduler, then test scheduling
+kubectl wait --for=condition=Ready pod -l component=kube-scheduler \
+  -n kube-system --timeout=60s
 kubectl apply -f labs/day-24/working/03-order-system-canary.yaml
 kubectl wait --for=condition=Ready pod/shipping-health-check -n order-system --timeout=60s
 kubectl get pod shipping-health-check -n order-system -o wide

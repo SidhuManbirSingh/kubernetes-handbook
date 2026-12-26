@@ -16,7 +16,10 @@ spec:
       containers:
         - name: ecommerce-api
           image: python:3.12-alpine
-          command: ["python3", "-c", "x = bytearray(64 * 1024 * 1024); import time; time.sleep(3600)"]
+          command:
+            - python3
+            - -c
+            - "x = bytearray(64 * 1024 * 1024); import time; time.sleep(3600)"
           ports:
             - containerPort: 8080
           resources:

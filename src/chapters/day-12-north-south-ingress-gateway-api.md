@@ -47,7 +47,12 @@ In older clusters, a single **`Ingress`** object (`order-ingress`) combined the 
 Let us trace what happens when an External Customer types `https://orders.example.com` into their browser and hits our `order-system` namespace.
 
 ### 1. Classic Ingress (`networking.k8s.io/v1`) vs. Gateway API
-For years, Kubernetes used `Ingress` as its standard HTTP router. An `Ingress` object looks simple, but it has one big weakness: the standard `Ingress` spec only supports basic host and path routing.
+For years, Kubernetes used `Ingress` as its standard HTTP router. Every classic `Ingress` rule specifies an `ingressClassName` (such as `nginx`), optional `tls` Secrets, and one or more paths with a `pathType`:
+- **`Prefix`:** Matches URL path prefixes split by `/` (for example, `/orders` matches `/orders` and `/orders/42`, but not `/orders-v2`).
+- **`Exact`:** Matches the URL path strictly character-for-character (`/orders` matches only `/orders`).
+- **`ImplementationSpecific`:** Leaves path matching semantics up to the chosen Ingress Controller.
+
+An `Ingress` object looks simple, but it has one big weakness: the standard `Ingress` spec only supports basic host and path routing.
 
 Whenever teams needed traffic splitting (canary releases), header matching, or gRPC routing, they had to paste dozens of vendor-specific `annotations:` (like `nginx.ingress.kubernetes.io/rewrite-target`) into the `Ingress` YAML. That made manifests hard to port between controllers.
 
@@ -78,6 +83,52 @@ Every Gateway API failure in production or on the CKA exam comes down to one of 
 - **Link 2 (`Gateway` -> `TLS Secret`):** `Gateway.spec.listeners[0].tls.certificateRefs[0].name` must match an existing `kubernetes.io/tls` Secret (`order-tls-cert`) in the same namespace. If missing, `ResolvedRefs` turns `False`.
 - **Link 3 (`HTTPRoute` -> `Gateway`):** `HTTPRoute.spec.parentRefs[0].name` must match `order-gateway`, and if `sectionName` is set (such as `https`), it must match the listener's `name` on the Gateway. Also, the Gateway's `allowedRoutes` must permit routes from that namespace.
 - **Link 4 (`HTTPRoute` -> `Service` -> `Pod`):** `HTTPRoute.spec.rules[0].backendRefs[0]` must name `ecommerce-svc` and use the **Service port (`80`)**, NOT the Pod `containerPort` (`8080`). `ecommerce-svc` then maps `port: 80` to `targetPort: 8080`.
+
+### 4. Canary Traffic Splitting (`weight`) & Header Matching in `HTTPRoute`
+One of the biggest reasons the CKA exam tests Gateway API is native Layer 7 routing without controller-specific annotations. Inside `HTTPRoute.spec.rules`, you can match HTTP **headers** (or query params/methods) and split traffic across multiple Services using **`weight`**:
+
+```yaml
+rules:
+  - matches:
+      - headers:
+          - name: X-Canary
+            value: "true"
+    backendRefs:
+      - name: ecommerce-v2-svc   # Internal testers with X-Canary: true -> v2
+        port: 80
+  - matches:
+      - path:
+          type: PathPrefix
+          value: /
+    backendRefs:
+      - name: ecommerce-svc      # 90% of customer traffic -> stable v1
+        port: 80
+        weight: 90
+      - name: ecommerce-v2-svc   # 10% of customer traffic -> canary v2
+        port: 80
+        weight: 10
+```
+
+Gateway API computes each backend's share as `weight / sum(weights)`—so `90` and `10` send 90% to `ecommerce-svc` and 10% to `ecommerce-v2-svc` (omitting `weight` defaults to `1`).
+
+### 5. Migrating an Existing `Ingress` to Gateway API (CKA Exam Playbook)
+A very common 2025/2026 CKA exam task gives you a working `Ingress` (like `order-ingress`) and asks you to migrate it cleanly to Gateway API (`Gateway` + `HTTPRoute`) while reusing the existing TLS Secret and backend Service. Use this direct field-translation map:
+
+| Classic `Ingress` Field | Gateway API Equivalent |
+|---|---|
+| `spec.ingressClassName: nginx` | `Gateway.spec.gatewayClassName: <existing-gatewayclass>` |
+| `spec.tls[].hosts` + `secretName` | `Gateway.spec.listeners[].hostname` + `tls.certificateRefs` |
+| `spec.rules[].host` | `HTTPRoute.spec.hostnames` |
+| `pathType: Prefix` / `Exact` | `HTTPRoute` `matches[].path.type: PathPrefix` / `Exact` |
+| `backend.service.name` & `port.number` | `HTTPRoute` `rules[].backendRefs[].name` & `port` |
+| Vendor `annotations` (canary/headers) | Native `HTTPRoute` `matches.headers`, `filters`, and `weight` |
+
+**5-Step Zero-Downtime Migration Checklist:**
+1. **Inspect the source `Ingress` and cluster `GatewayClass`:** Run `kubectl get ingress order-ingress -n order-system -o yaml` and `kubectl get gatewayclass` (always reuse the cluster's existing `GatewayClass` name on the exam!).
+2. **Create or verify the `Gateway`:** Bind the HTTPS listener on port `443` with `tls.mode: Terminate` pointing to the existing `order-tls-cert` Secret.
+3. **Create the `HTTPRoute`:** Attach to the `Gateway` via `parentRefs`, copy `hostnames` and paths (`PathPrefix` / `Exact`), and point `backendRefs` to the same Service (`ecommerce-svc:80`).
+4. **Verify status & test live:** Confirm `Accepted: True`, `Programmed: True`, and `ResolvedRefs: True` on both objects, and test via `curl -vk --resolve orders.example.com:443:<GW_IP> https://orders.example.com`.
+5. **Cut over DNS & retire the `Ingress`:** Only delete `order-ingress` after traffic flows cleanly through `order-gateway`.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Why is the industry moving from Ingress to Gateway API, and how do you debug a 404 or unprogrammed Gateway?"</em>, explain that Gateway API separates cluster-operator concerns (<code>GatewayClass</code> and <code>Gateway</code> TLS/ports) from developer routing rules (<code>HTTPRoute</code>) without vendor-specific annotations. To debug, inspect <code>status.conditions</code> on both the <code>Gateway</code> (checking <code>Accepted</code> and <code>Programmed</code>) and the <code>HTTPRoute</code> (checking <code>Accepted</code> and <code>ResolvedRefs</code>).
@@ -198,12 +249,12 @@ External Customer --(HTTPS :443, orders.example.com)--> [02-gateway.yaml: order-
                                                             |
   Chain 2: tls.certificateRefs: order-tls-cert =============+==> [Secret: order-tls-cert]
                                                             |
-  Chain 3: parentRefs: order-gateway (sectionName: https) <=+==  [03-httproute.yaml: order-httproute]
+  Chain 3: parentRefs: order-gateway (https) <==============+==  [03-httproute.yaml]
                                                                     |
-  Chain 4: backendRefs: ecommerce-svc :80 ==========================+==> [Service: ecommerce-svc]
-                                                                            | (targetPort: 8080)
+  Chain 4: backendRefs: ecommerce-svc :80 ==========================+==> [ecommerce-svc]
+                                                                            | (:80->8080)
                                                                             v
-                                                                         [Pod: ecommerce :8080]
+                                                                         [Pod: ecommerce]
 ```
 
 ---
@@ -303,10 +354,11 @@ Use these fast commands to inspect, create, and verify Ingress and Gateway API r
 # 1. Create a TLS Secret quickly from existing cert/key files
 kubectl create secret tls order-tls-cert -n order-system --cert=tls.crt --key=tls.key
 
-# 2. Generate a classic Ingress manifest in 2 seconds (use --dry-run=client -o yaml)
+# 2. Generate a classic Ingress manifest in 2 seconds (--dry-run=client -o yaml)
+# Note: trailing "/*" sets pathType: Prefix; omitting "*" sets pathType: Exact!
 kubectl create ingress order-ingress -n order-system \
   --class=nginx \
-  --rule="orders.example.com/=ecommerce-svc:80,tls=order-tls-cert" \
+  --rule="orders.example.com/*=ecommerce-svc:80,tls=order-tls-cert" \
   --dry-run=client -o yaml > 04-ingress-legacy.yaml
 
 # 3. Note: Gateway, GatewayClass, and HTTPRoute do not have kubectl create subcommands.

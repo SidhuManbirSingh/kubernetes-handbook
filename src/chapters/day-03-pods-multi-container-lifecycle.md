@@ -13,13 +13,14 @@ Before we build multi-container Pods and trace container lifecycles, let us defi
 |---|---|
 | **Pod** | The smallest deployable unit in Kubernetes. It wraps one or more tightly coupled containers that share the same IP address and storage volumes. |
 | **Init Container** | A helper container that runs to completion *before* the main app container starts. If it fails, Kubernetes restarts it until it succeeds. |
-| **Sidecar Container** | A helper container that runs *alongside* the main app container for the entire life of the Pod (for example, shipping logs or proxying TLS traffic). |
+| **Sidecar Container (Classic)** | A helper container defined in `spec.containers` that runs *alongside* the main app container (for example, shipping logs or proxying TLS traffic). |
+| **Native Sidecar Container** | A modern (Kubernetes 1.29+) sidecar defined inside `spec.initContainers` with `restartPolicy: Always`. It starts *before* the main app, stays running, and terminates cleanly when Jobs finish. |
 | **Shared Volume (`emptyDir`)** | A temporary folder created when a Pod starts and deleted when the Pod dies. Any container inside the same Pod can read and write to it. |
 | **Pod Phase** | The high-level life stage of a Pod: `Pending`, `Running`, `Succeeded`, `Failed`, or `Unknown`. |
 | **Container State** | The detailed status of one container inside a Pod: `Waiting` (e.g., `ImagePullBackOff`), `Running`, or `Terminated` (e.g., `Completed` or `Error`). |
 | **CrashLoopBackOff** | A status meaning a container keeps starting, crashing, and getting restarted by `kubelet` with longer and longer pauses (10s, 20s, 40s, up to 5m). |
 | **RestartPolicy** | Tells `kubelet` when to restart a container: `Always` (default for Deployments), `OnFailure` (common for Jobs), or `Never`. |
-| **Lifecycle Hook (`preStop`)** | A command or HTTP call Kubernetes runs *right before* sending `SIGTERM` to stop a container, giving it time to finish active requests. |
+| **Lifecycle Hooks (`postStart` / `preStop`)** | Container hooks triggered by `kubelet`: `postStart` runs immediately after container creation, while `preStop` runs *right before* `SIGTERM` so active requests finish cleanly. |
 | **TerminationGracePeriod** | How many seconds (default `30`) Kubernetes waits after asking a container to stop gracefully (`SIGTERM`) before forcefully killing it (`SIGKILL`). |
 | **Exit Code** | The number a Linux process returns when it stops: `0` means clean success; `1` means app error; `137` means killed (`SIGKILL` or OOMKilled); `143` means graceful `SIGTERM`. |
 
@@ -66,15 +67,51 @@ Containers inside a Pod have isolated filesystems by default. To let `cybercheck
 
 Notice how Chain 4 (Storage) works even for temporary storage: `volumes[].name` must match `volumeMounts[].name` character-for-character.
 
-### 3. Native Sidecars vs. Classic Sidecars (CKA Awareness)
-Historically, sidecars were placed inside `spec.containers` alongside the main app. Starting in Kubernetes 1.28+ (and stable in modern clusters), Kubernetes also supports **native sidecars** by placing a container in `spec.initContainers` with `restartPolicy: Always`. A native sidecar starts before the main container and—unlike a classic `spec.containers` sidecar—automatically terminates when a `Job` finishes. For long-running Deployments like `cybercheck`, classic `spec.containers` sidecars remain common and fully tested on the CKA.
+### 3. Native Sidecar Containers (`initContainers` + `restartPolicy: Always`, K8s 1.29+)
+Historically, sidecars were placed inside `spec.containers` alongside the main app ("classic sidecars"). That caused two real-world headaches:
+1. **No startup ordering:** The main app could start before its log shipper or TLS proxy was ready.
+2. **Broken Jobs:** In a `Job`, a classic sidecar never exits, trapping the Job in `Running` forever even after the main batch container exits `0`.
 
-### 4. Graceful Termination & `preStop` Hooks
-When a Deployment scales down or rolls out a new image, Kubernetes sends a Pod into `Terminating` state:
+Starting in **Kubernetes 1.29+** (beta enabled by default, now GA and tested on the current CKA), Kubernetes solves both problems with **Native Sidecar Containers**. You declare the sidecar inside **`spec.initContainers`** and add **`restartPolicy: Always`** directly on that container:
+
+```yaml
+spec:
+  initContainers:
+    - name: audit-sidecar
+      image: busybox:1.36
+      restartPolicy: Always          # Makes this initContainer a Native Sidecar!
+      command: ["sh", "-c", "tail -F /logs/audit.log"]
+      startupProbe:                  # Main container waits until this passes
+        exec:
+          command: ["sh", "-c", "test -d /logs"]
+      volumeMounts:
+        - name: audit-logs
+          mountPath: /logs
+  containers:
+    - name: cybercheck-api
+      image: python:3.12-slim
+      command: ["python3", "-m", "http.server", "8081"]
+      volumeMounts:
+        - name: audit-logs
+          mountPath: /var/log/cybercheck
+```
+
+How `kubelet` manages a Native Sidecar:
+- **Starts first:** `kubelet` starts `audit-sidecar` and waits for it to be started (and pass its `startupProbe`, if defined) *before* starting `cybercheck-api`.
+- **Stays alive & restarts independently:** Unlike normal Init Containers (which must exit `0`), a Native Sidecar keeps running alongside the main container and restarts automatically if it crashes.
+- **Stops last (and cleanly ends Jobs):** During shutdown, `kubelet` terminates main containers *first* and stops Native Sidecars *afterward*. Inside a `Job`, once the main container exits `0`, `kubelet` automatically sends `SIGTERM` to the Native Sidecar so the Job reaches `Completed`.
+
+### 4. Lifecycle Hooks (`postStart` & `preStop`) and Graceful Termination
+Kubernetes lets you hook into both the start and stop of a container using `spec.containers[].lifecycle`:
+
+- **`postStart` hook:** Runs immediately after `kubelet` creates the container. It runs **asynchronously** alongside the container's `ENTRYPOINT` (there is no guarantee `postStart` finishes before the app binary starts). If the `postStart` command or HTTP call fails, `kubelet` kills the container and restarts it according to `restartPolicy`.
+- **`preStop` hook:** Runs **synchronously** right before `kubelet` sends `SIGTERM` when a Pod enters `Terminating` state.
+
+Here is the exact shutdown timeline when a Deployment scales down or rolls out a new image:
 
 1. At the exact same moment, Kubernetes removes the Pod's IP from `EndpointSlices` (so `cybercheck-svc` stops sending new requests) **and** runs any `lifecycle.preStop` hook inside the container.
 2. Why does a 5-second `preStop: sleep 5` matter in production? Because `kube-proxy` on other Worker Nodes takes a moment to update `iptables` rules! Sleeping 5 seconds lets in-flight credit card requests finish before the app closes its socket.
-3. After `preStop` finishes, `kubelet` sends `SIGTERM` (exit code `143`). If the container is still running when `terminationGracePeriodSeconds` expires (default `30s`), `kubelet` sends `SIGKILL` (exit code `137`).
+3. After `preStop` finishes, `kubelet` sends **`SIGTERM`** (exit code `143`). The entire shutdown budget (`preStop` + `SIGTERM` handling) shares **`terminationGracePeriodSeconds`** (default `30s`). If the container is still running when that timer expires, `kubelet` sends **`SIGKILL`** (exit code `137`).
 
 ### 5. Reading Pod Failures Fast: `CrashLoopBackOff` vs `Error`
 When a container fails, `kubectl get pods` shows clues in the `STATUS` column:
@@ -395,9 +432,10 @@ kubectl describe pod broken-cc -n order-system | grep -A 6 "Last State"
 kubectl logs broken-cc -n order-system --previous
 
 # 2. Save Exit Code and Reason to /tmp/broken-cc-report.txt
+FMT='Reason={.status.containerStatuses[0].lastState.terminated.reason}'
+FMT="$FMT ExitCode={.status.containerStatuses[0].lastState.terminated.exitCode}"
 kubectl get pod broken-cc -n order-system \
-  -o jsonpath='Reason={.status.containerStatuses[0].lastState.terminated.reason} ExitCode={.status.containerStatuses[0].lastState.terminated.exitCode}{"\n"}' \
-  > /tmp/broken-cc-report.txt
+  -o jsonpath="${FMT}{\"\n\"}" > /tmp/broken-cc-report.txt
 cat /tmp/broken-cc-report.txt
 
 # 3. Replace with healthy Pod with terminationGracePeriodSeconds: 5

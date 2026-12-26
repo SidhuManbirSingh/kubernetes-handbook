@@ -18,7 +18,7 @@ spec:
         runAsNonRoot: false            # BUG 2: Violates PSS restricted
       containers:
         - name: cybercheck
-          image: nginx:1.25-alpine     # BUG 2: Runs as root (UID 0)
+          image: nginx:1.27-alpine     # BUG 2: Runs as root (UID 0)
           securityContext:
             allowPrivilegeEscalation: true  # BUG 2: Violates PSS restricted
 ---

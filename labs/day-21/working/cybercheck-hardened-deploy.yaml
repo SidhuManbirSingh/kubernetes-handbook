@@ -16,11 +16,12 @@ spec:
       serviceAccountName: cybercheck-sa
       securityContext:
         runAsNonRoot: true             # Required by PSS restricted
+        runAsUser: 10001               # Explicit non-root UID
         seccompProfile:
           type: RuntimeDefault         # Required by PSS restricted
       containers:
         - name: cybercheck
-          image: nginxinc/nginx-unprivileged:1.25-alpine
+          image: nginxinc/nginx-unprivileged:1.27-alpine
           ports:
             - containerPort: 8080
           securityContext:

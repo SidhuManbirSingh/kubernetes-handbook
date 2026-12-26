@@ -59,8 +59,9 @@ Set your timer for **120 minutes**. Switch to the context specified in each scen
 
 #### Scenario 5 — Zero-Trust NetworkPolicy Isolation + DNS (Weight: 7% | Target: 8 min)
 - **Context:** `k8s-order-hard`
-- **Task:** In `order-system`, create a default-deny `NetworkPolicy` named `default-deny-all` blocking all Ingress and Egress for all Pods (`podSelector: {}`). Then create a `NetworkPolicy` named `allow-order-flows` that allows:
+- **Task:** In `order-system`, create a default-deny `NetworkPolicy` (`networking.k8s.io/v1`) named `default-deny-all` blocking all Ingress and Egress for all Pods (`podSelector: {}`). Then create policies (`allow-order-flows` and `allow-customer-db-ingress`) that allow:
   1. `ecommerce` (`app: ecommerce`) to receive TCP `8080` from `order-gateway` (`app: order-gateway`) and send TCP `5432` to `customer-db` (`app: customer-db`), plus UDP/TCP `53` for DNS.
+  2. `customer-db` (`app: customer-db`) to receive TCP `5432` Ingress from `ecommerce` (`app: ecommerce`).
 
 #### Scenario 6 — Gateway API `HTTPRoute` 404/503 Troubleshooting (Weight: 7% | Target: 7 min)
 - **Context:** `k8s-order-hard`
@@ -86,21 +87,21 @@ Set your timer for **120 minutes**. Switch to the context specified in each scen
 - **Context:** `k8s-order-hard`
 - **Task:** ServiceAccount `order-deployer` in `order-system` gets `deployments.apps is forbidden` when updating `ecommerce`. Inspect existing Roles/RoleBindings in `order-system`, add `update` and `patch` verbs to `order-deployer-role` for `deployments` (`apps`), and verify with `kubectl auth can-i`.
 
-#### Scenario 12 — Sidecar Volume Mount Permission Failure (Weight: 5% | Target: 5 min)
+#### Scenario 12 — Kustomize Overlay Patch & Sidecar Permission Fix (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-hard`
-- **Task:** Pod `ecommerce-audit` in `order-system` has a `log-writer` container failing with `Read-only file system` when writing to `/var/log/audit`. Update the `volumeMounts` entry for `log-writer` to remove `readOnly: true` (keep `readOnly: true` on the `log-shipper` sidecar) and verify `2/2 Running`.
+- **Task:** The `ecommerce-audit` Deployment in `order-system` is managed via Kustomize at `/opt/kustomize/order-audit/overlays/prod/`. Its `log-writer` container fails with `Read-only file system` because a Kustomize patch sets `readOnly: true` on `log-writer`'s `/var/log/audit` mount. Fix the patch in `overlays/prod/` (keep `readOnly: true` on the `log-shipper` sidecar), preview with `kubectl kustomize`, apply with `kubectl apply -k`, and verify `2/2 Running`.
 
 #### Scenario 13 — `ResourceQuota` Blocking ReplicaSet Scaling (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-hard`
 - **Task:** Scaling `shipping` to `4` replicas in `order-system` fails silently. Run `kubectl describe rs -n order-system` to spot `exceeded quota: order-quota` (`pods: 10`), then patch `ResourceQuota` `order-quota` in `order-system` to allow `pods: "15"` and verify all `4` `shipping` Pods run.
 
-#### Scenario 14 — Taint & Toleration Blocking `customer-db` (Weight: 5% | Target: 5 min)
+#### Scenario 14 — CRD Inspection & Custom Resource Repair (`apiextensions.k8s.io/v1`) (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-hard`
-- **Task:** `customer-db-0` is `Pending` due to node taint `db-only=true:NoSchedule` on `worker-2`. Add the matching toleration to StatefulSet `customer-db` in `order-system` and verify `customer-db-0` runs on `worker-2`.
+- **Task:** List all `CustomResourceDefinitions` (`apiextensions.k8s.io/v1`) in the cluster and write their names to `/tmp/order-crds.txt`. Inspect the `orderpolicies.orders.example.com` CRD schema via `kubectl explain orderpolicies.spec`, fix the invalid field (`maxRetry` -> `maxRetries: 3`) in `/opt/cr/cybercheck-policy.yaml`, and apply it in `order-system`.
 
-#### Scenario 15 — Approve CSR & Bind ClusterRole (Weight: 5% | Target: 5 min)
+#### Scenario 15 — Approve CSR (`certificates.k8s.io/v1`) & Bind ClusterRole (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-hard`
-- **Task:** A `CertificateSigningRequest` named `maya-ops` is `Pending`. Approve it with `kubectl certificate approve maya-ops`, then create a `RoleBinding` named `maya-order-view` in `order-system` binding user `maya-ops` to ClusterRole `view`.
+- **Task:** A `CertificateSigningRequest` (`certificates.k8s.io/v1`) named `maya-ops` is `Pending`. Approve it with `kubectl certificate approve maya-ops`, then create a `RoleBinding` named `maya-order-view` in `order-system` binding user `maya-ops` to ClusterRole `view`.
 
 #### Scenario 16 — HPA Showing `<unknown>/70%` (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-hard`
@@ -127,9 +128,9 @@ Set your timer for **120 minutes**. Switch to the context specified in each scen
 | 9. `ImagePullBackOff` | Troubleshooting (30%) | 5% | `cybercheck` uses `regcred` and reaches `Running` |
 | 10. PVC `WaitForFirstConsumer` | Storage (10%) | 6% | `customer-db-pvc` is `Bound`; Pod runs on `worker-2` |
 | 11. RBAC `403` Fix | Cluster Arch (25%) | 5% | `kubectl auth can-i update deploy --as=system:serviceaccount:order-system:order-deployer -n order-system` returns `yes` |
-| 12. Sidecar `readOnly` | Workloads (15%) | 5% | `ecommerce-audit` is `2/2 Running` |
+| 12. Kustomize & Sidecar | Cluster Arch (25%) | 5% | `kubectl apply -k` succeeds; `ecommerce-audit` is `2/2 Running` |
 | 13. `ResourceQuota` Fix | Cluster Arch (25%) | 5% | `order-quota` allows `pods: "15"`; `shipping` has `4/4` Ready |
-| 14. Taint & Toleration | Workloads (15%) | 5% | `customer-db-0` runs on `worker-2` |
+| 14. CRD & CR Repair | Cluster Arch (25%) | 5% | `/tmp/order-crds.txt` populated; `OrderPolicy` CR applied cleanly |
 | 15. CSR Approval | Cluster Arch (25%) | 5% | `maya-ops` CSR `Approved,Issued`; `maya-order-view` RoleBinding exists |
 | 16. HPA `<unknown>` Fix | Workloads (15%) | 5% | `ecommerce` has `requests.cpu: 100m`; HPA shows numeric `%` |
 | 17. Canary `HTTPRoute` | Networking (20%) | 5% | `order-httproute` weights `90` / `10` on port `8080` |
@@ -140,13 +141,15 @@ Set your timer for **120 minutes**. Switch to the context specified in each scen
 
 ```bash
 # Scenario 1: Fix kube-scheduler (on controlplane)
-sudo sed -i 's/--leader-elect=maybe/--leader-elect=true/' /etc/kubernetes/manifests/kube-scheduler.yaml
+sudo sed -i 's/--leader-elect=maybe/--leader-elect=true/' \
+  /etc/kubernetes/manifests/kube-scheduler.yaml
 kubectl get pods -n kube-system -l component=kube-scheduler
 
 # Scenario 2: etcd Restore (on controlplane)
-sudo ETCDCTL_API=3 etcdutl snapshot restore /var/lib/etcd-backup/order-snapshot.db \
+sudo etcdutl snapshot restore /var/lib/etcd-backup/order-snapshot.db \
   --data-dir=/var/lib/etcd-restored
-# Edit /etc/kubernetes/manifests/etcd.yaml: update volumes[name=etcd-data].hostPath.path -> /var/lib/etcd-restored
+# Edit /etc/kubernetes/manifests/etcd.yaml:
+# update volumes[name=etcd-data].hostPath.path -> /var/lib/etcd-restored
 # Wait 45s for kubelet to restart etcd and kube-apiserver, then verify:
 kubectl get pods -n order-system
 
@@ -175,7 +178,7 @@ kubectl patch svc inventory-db-svc -n order-system -p \
 
 # Scenario 8: Fix shipping-0 Init:CrashLoopBackOff
 kubectl logs shipping-0 -n order-system -c wait-for-db
-# Patch StatefulSet/Deployment initContainer command: inventory-db-service -> inventory-db-svc
+# Patch initContainer command: inventory-db-service -> inventory-db-svc
 
 # Scenario 9: Fix ImagePullBackOff
 kubectl patch deploy cybercheck -n order-system -p \
@@ -190,24 +193,30 @@ kubectl patch deploy customer-db -n order-system -p \
 kubectl patch role order-deployer-role -n order-system --type=json -p='[
   {"op":"replace","path":"/rules/0/verbs","value":["get","list","watch","update","patch"]}
 ]'
-kubectl auth can-i update deploy --as=system:serviceaccount:order-system:order-deployer -n order-system
+kubectl auth can-i update deploy -n order-system \
+  --as=system:serviceaccount:order-system:order-deployer
 
-# Scenario 12: Fix Sidecar readOnly: true
-kubectl get pod ecommerce-audit -n order-system -o yaml > /tmp/audit.yaml
-# Remove readOnly: true from log-writer container, then:
-kubectl replace --force -f /tmp/audit.yaml
+# Scenario 12: Fix Kustomize Overlay Patch & Sidecar readOnly: true
+# Remove readOnly: true from log-writer in /opt/kustomize/order-audit/overlays/prod/
+kubectl kustomize /opt/kustomize/order-audit/overlays/prod/
+kubectl apply -k /opt/kustomize/order-audit/overlays/prod/
+kubectl rollout status deploy/ecommerce-audit -n order-system
 
 # Scenario 13: Fix ResourceQuota
 kubectl describe rs -n order-system
-kubectl patch resourcequota order-quota -n order-system -p '{"spec":{"hard":{"pods":"15"}}}'
+kubectl patch resourcequota order-quota -n order-system \
+  -p '{"spec":{"hard":{"pods":"15"}}}'
 
-# Scenario 14: Add Toleration to customer-db
-kubectl patch sts customer-db -n order-system -p \
-  '{"spec":{"template":{"spec":{"tolerations":[{"key":"db-only","value":"true","effect":"NoSchedule"}]}}}}'
+# Scenario 14: Inspect CRDs & Fix Custom Resource (apiextensions.k8s.io/v1)
+kubectl get crds -o custom-columns=NAME:.metadata.name --no-headers > /tmp/order-crds.txt
+kubectl explain orderpolicies.spec
+sed -i 's/maxRetry:/maxRetries:/' /opt/cr/cybercheck-policy.yaml
+kubectl apply -f /opt/cr/cybercheck-policy.yaml -n order-system
 
-# Scenario 15: Approve CSR & Bind Role
+# Scenario 15: Approve CSR (certificates.k8s.io/v1) & Bind Role
 kubectl certificate approve maya-ops
-kubectl create rolebinding maya-order-view -n order-system --clusterrole=view --user=maya-ops
+kubectl create rolebinding maya-order-view -n order-system \
+  --clusterrole=view --user=maya-ops
 
 # Scenario 16: Fix HPA <unknown>
 kubectl set resources deploy ecommerce -n order-system --requests=cpu=100m
@@ -321,6 +330,26 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-customer-db-ingress
+  namespace: order-system             # [LINK D] Required under default-deny!
+spec:
+  podSelector:
+    matchLabels:
+      app: customer-db                # [LINK C] Allows Ingress to customer-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ecommerce          # Only ecommerce can connect on 5432
+      ports:
+        - protocol: TCP
+          port: 5432
 ```
 
 ### The 4 File-Connection Chains Map
@@ -336,10 +365,10 @@ spec:
    |                 +--> 10% ecommerce-canary-svc:8080
    |
    +--[LINK C]--> 02-order-default-deny-netpol.yaml (blocks all by default)
-                     + 03-order-allow-flows-netpol.yaml:
-                        [app: order-gateway] --(8080)--> [app: ecommerce] --(5432)--> [app: customer-db]
-                                                               |
-                                                               +--(UDP/TCP 53)--> CoreDNS
+                     + 03-order-allow-flows-netpol.yaml (Egress + DB Ingress):
+                        [order-gateway] --(8080)--> [ecommerce] --(5432)--> [customer-db]
+                                                         |
+                                                         +--(UDP/TCP 53)--> CoreDNS
 ```
 
 ---
@@ -483,7 +512,8 @@ spec:
               value: demo
 EOF
 
-kubectl expose deploy customer-db -n order-system --name=customer-db-svc --port=5432 --target-port=5432
+kubectl expose deploy customer-db -n order-system \
+  --name=customer-db-svc --port=5432 --target-port=5432
 kubectl apply -f labs/day-29/working/02-order-default-deny-netpol.yaml
 kubectl apply -f labs/day-29/working/03-order-allow-flows-netpol.yaml
 

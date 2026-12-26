@@ -20,6 +20,8 @@ Before we open our troubleshooting toolbox, let us define every Pod failure stat
 | **Exit Code 1** | General application error—for example, a bad command-line flag, missing config file, or syntax error in startup code. |
 | **Exit Code 137 (OOMKilled)** | The Linux kernel's Out-Of-Memory (OOM) killer forcibly shot the process (`128 + 9 = 137`, `SIGKILL`) because it used more RAM than its `resources.limits.memory`. |
 | **Exit Code 143** | Graceful shutdown (`128 + 15 = 143`, `SIGTERM`). Kubernetes asked the container to stop nicely, and it did. |
+| **Init:CrashLoopBackOff** | An `initContainer` (a startup helper that must finish before the main app starts) keeps failing—so the main container never even launches. |
+| **kubectl debug** | Attaches a temporary **ephemeral debug container** (such as `busybox` or `nicolaka/netshoot`) to a running or minimal/distroless Pod that lacks `sh` or `curl`. |
 | **kubectl describe pod** | Your #1 diagnostic command for `Pending`, `ImagePullBackOff`, and `OOMKilled`. It shows the **Events** timeline at the bottom. |
 | **kubectl logs --previous** | Reads the logs from the *crashed* container that just died, rather than the brand-new container currently restarting. |
 | **Back-off timer** | An exponential delay (10s, 20s, 40s, up to 5 minutes) so a broken Pod does not hammer your Node CPU or container registry in an infinite tight loop. |
@@ -82,6 +84,33 @@ Last State:     Terminated
 Why does `OOMKilled` happen? Every container with `resources.limits.memory` gets a Linux cgroup memory ceiling. If `ecommerce` tries to allocate 96Mi of RAM while `limits.memory` is `32Mi`, the Linux kernel immediately kills the process with `SIGKILL` (`128 + 9 = 137`). Even if the Node still has 16 GiB of free RAM, the **container limit** triggers the kill!
 
 If `Exit Code` is `1` (Reason: `Error`), the app itself crashed—for example, a bad `command`/`args` script, missing database connection to `customer-db:5432`, or bad config file. That is when `kubectl logs <pod> -n order-system --previous` reveals the exact error message.
+
+### 6. Diagnosing `Init:CrashLoopBackOff` and Failing Health Probes
+Two common CKA exam traps look like healthy or stalled Pods until you inspect the exact container and Events:
+- **`Init:CrashLoopBackOff`:** Every `initContainer` must exit with `0` before the main application container starts. If `shipping` stays in `Init:CrashLoopBackOff` (for example, a `wait-for-db` init container polling a misspelled Service name `inventory-db-typo`), regular `kubectl logs <pod>` fails or asks for a container name. Always specify `-c <init-container-name>` (and `--previous` if it already restarted):
+  ```bash
+  kubectl logs <pod> -n order-system -c wait-for-db --previous
+  ```
+- **Failing Startup, Readiness, and Liveness Probes:**
+  - **Failing `readinessProbe`:** The Pod stays `Running` with `0/1 READY` and **0 restarts**. `kubectl describe pod` shows `Warning Unhealthy Readiness probe failed`, and Kubernetes removes the Pod IP from `EndpointSlices` (causing Service outages).
+  - **Failing `livenessProbe` or `startupProbe`:** `kubelet` kills and restarts the container repeatedly (`RESTARTS` climbs, `Exit Code: 137` or `143`, Events show `Killing Container ... failed liveness probe`). Check whether the probe port/path matches the container (`8080` vs. `80`) or whether a slow-booting app needs a `startupProbe` (or larger `initialDelaySeconds`).
+
+### 7. Debugging Minimal / Distroless Containers with `kubectl debug`
+Modern production images (like Google **distroless** or scratch-based Go binaries) intentionally ship **without** `sh`, `bash`, `curl`, or `nslookup` for security. Running `kubectl exec -it <pod> -- sh` fails with `executable file not found in $PATH`.
+
+Use **`kubectl debug`** to inject a temporary **ephemeral container** into the running Pod's network and process namespace without restarting the Pod:
+
+```bash
+# Attach busybox to a running minimal container and share its process namespace
+kubectl debug -it <pod-name> -n order-system \
+  --image=busybox:1.36 --target=ecommerce-api
+
+# If the Pod is in CrashLoopBackOff, clone it with a safe shell command to inspect files
+kubectl debug <pod-name> -n order-system -it \
+  --copy-to=ecommerce-debug --container=ecommerce-api -- sh
+```
+
+With `--target=ecommerce-api`, you can run `ps aux`, `ss -tulpn`, `wget`, or `nslookup` from inside the exact same network stack and filesystem view as `ecommerce-api`!
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Your Pod is in CrashLoopBackOff, and <code>kubectl logs</code> shows nothing or looks healthy—what do you check next?"</em>, answer: First run <code>kubectl logs --previous</code> to see the logs of the terminated container instance, and run <code>kubectl describe pod</code> to inspect <code>Last State.Reason</code> and <code>Exit Code</code>. If you see <code>OOMKilled (Exit Code 137)</code>, the Linux kernel killed the process before the app could even log an error, so you must raise <code>resources.limits.memory</code> or fix the app's memory leak.
@@ -221,7 +250,10 @@ spec:
       containers:
         - name: ecommerce-api
           image: python:3.12-alpine
-          command: ["python3", "-c", "x = bytearray(64 * 1024 * 1024); import time; time.sleep(3600)"]
+          command:
+            - python3
+            - -c
+            - "x = bytearray(64 * 1024 * 1024); import time; time.sleep(3600)"
           ports:
             - containerPort: 8080
           resources:
@@ -307,7 +339,8 @@ On the CKA exam, you do not have time to read 200 lines of `kubectl describe` ou
 | Sort events by timestamp in `order-system` | `kubectl get events -n order-system --sort-by='.lastTimestamp'` |
 | Jump straight to `Last State` / `Reason` / `Exit Code` | `kubectl get pod <pod> -n order-system -o jsonpath='{.status.containerStatuses[0].lastState}'` |
 | Read crashed container logs (before restart) | `kubectl logs <pod> -n order-system --previous` |
-| Check logs for a specific sidecar container | `kubectl logs <pod> -n order-system -c <container-name> --previous` |
+| Check logs for a specific sidecar or init container | `kubectl logs <pod> -n order-system -c <container-name> --previous` |
+| Attach ephemeral debug container to a distroless Pod | `kubectl debug -it <pod> -n order-system --image=busybox:1.36 --target=<container>` |
 | Check Node allocatable CPU/RAM for `Pending` Pods | `kubectl describe nodes \| grep -A 5 "Allocated resources"` |
 | Patch a Deployment image in 1 command | `kubectl set image deploy/shipping shipping-api=nginx:1.27-alpine -n order-system` |
 
@@ -323,7 +356,8 @@ k get pods -n order-system -w
 k get events -A --field-selector type=Warning --sort-by='.lastTimestamp'
 
 # 3. Quickly raise memory limits on a Deployment without editing full YAML
-k set resources deploy/ecommerce -n order-system --limits=memory=256Mi --requests=memory=128Mi
+k set resources deploy/ecommerce -n order-system \
+  --limits=memory=256Mi --requests=memory=128Mi
 ```
 
 ---
@@ -356,8 +390,10 @@ Practice diagnosing and fixing real workload failures inside `order-system` unde
 
 ```bash
 # 1. Inspect the crashing Pod and record Reason + Exit Code
-POD=$(kubectl get pods -n order-system -l app=ecommerce -o jsonpath='{.items[0].metadata.name}')
-kubectl describe pod "$POD" -n order-system | grep -E "Reason:|Exit Code:" > /tmp/ecommerce-oom.txt
+POD=$(kubectl get pods -n order-system -l app=ecommerce \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl describe pod "$POD" -n order-system | \
+  grep -E "Reason:|Exit Code:" > /tmp/ecommerce-oom.txt
 cat /tmp/ecommerce-oom.txt
 # Expected: Reason: OOMKilled / Exit Code: 137
 
@@ -382,7 +418,8 @@ kubectl set image deploy/shipping shipping-api=nginx:1.27-alpine -n order-system
 # 2. Fix cybercheck secretRef typo (cc-api-creds-typo -> cc-api-creds)
 kubectl describe pods -n order-system -l app=cybercheck | grep -i "secret"
 kubectl patch deploy cybercheck -n order-system --type='json' \
-  -p='[{"op": "replace", "path": "/spec/template/spec/containers/0/envFrom/0/secretRef/name", "value": "cc-api-creds"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/envFrom/0/secretRef/name",
+  "value":"cc-api-creds"}]'
 
 # 3. Verify all three workloads are 1/1 Ready
 kubectl rollout status deploy/shipping -n order-system --timeout=60s

@@ -46,7 +46,23 @@ To understand CRDs, Operators, and GitOps, picture **installing new apps on a sm
 
 Let us trace how to read **any** unfamiliar CRD or Operator YAML in a real repository, even if you have never seen that tool before.
 
-### 1. How to Read Any Custom Resource in 30 Seconds
+### 1. Reading & Inspecting a `CustomResourceDefinition` (`apiextensions.k8s.io/v1`)
+Before you can create any Custom Resource, a **`CustomResourceDefinition` (CRD)** must be installed in the cluster. On the CKA exam, you often need to inspect an existing CRD or write a simple one yourself. Every modern CRD uses `apiVersion: apiextensions.k8s.io/v1` and has four key fields under `spec`:
+
+- **`spec.group`**: The custom API group (for example, `cert-manager.io` or `ecommerce.example.com`).
+- **`spec.scope`**: Either `Namespaced` (lives inside namespaces like `order-system`) or `Cluster` (cluster-wide, like `ClusterIssuer` or `Node`).
+- **`spec.names`**: Tells `kubectl` the `plural` (`certificates`), `singular` (`certificate`), `kind` (`Certificate`), and optional `shortNames` (`cert`).
+- **`spec.versions`**: Lists served API versions (`v1`), which one is saved in `etcd` (`storage: true`), and the `schema.openAPIV3Schema` rules that validate every field.
+
+To discover and read any installed CRD on the exam without guessing, use three built-in commands:
+
+```bash
+kubectl get crd                                    # List all installed CRDs
+kubectl api-resources --api-group=cert-manager.io  # Check shortnames & scope
+kubectl explain certificate.spec                   # Read OpenAPI schema offline
+```
+
+### 2. How to Read Any Custom Resource in 30 Seconds
 When you open a project and see an unfamiliar `kind:` like `Certificate`, `Cluster`, or `Application`, always look at the **top four lines** first:
 
 1. **`apiVersion`:** Tells you *who owns* this object (for example, `cert-manager.io/v1` or `argoproj.io/v1alpha1`). Built-in Kubernetes objects use `v1`, `apps/v1`, or `networking.k8s.io/v1`.
@@ -54,18 +70,22 @@ When you open a project and see an unfamiliar `kind:` like `Certificate`, `Clust
 3. **`metadata.namespace`:** Where the CR lives. Watch out: **Argo CD `Application` CRs usually live in the `argocd` namespace**, while their `spec.destination.namespace` points to `order-system`!
 4. **`kubectl explain`:** On the CKA exam or at work, `kubectl explain certificate.spec` reads the CRD schema directly from `kube-apiserver` and prints every valid field!
 
-### 2. Tracing `cert-manager`: From `Certificate` to `Secret`
+### 3. Tracing `cert-manager` & Operator Reconciliation Loops
+An Operator runs a continuous **reconciliation loop**: it watches `kube-apiserver` for changes to its Custom Resources, compares the desired `spec` against real cluster state, creates or updates underlying built-in objects (`Secret`, `Pod`, `PVC`), and writes progress back into the CR's `.status.conditions`.
+
 Our Online Order System's Ingress gateway needs an HTTPS certificate for `orders.example.com`. Instead of manually running `openssl` every 90 days, we create two CRs in `order-system`:
 
 - An **`Issuer`** (`order-ca-issuer`) that holds the signing configuration.
 - A **`Certificate`** (`order-tls-cert`) that references `issuerRef.name: order-ca-issuer` and declares `secretName: order-tls-secret`.
 
-Once applied, the `cert-manager` Operator creates a standard `v1/Secret` named `order-tls-secret` in `order-system`. Your Ingress or Gateway simply mounts `order-tls-secret`—it does not even need to know `cert-manager` exists!
+Once applied, the `cert-manager` Operator reconciles the CR, creates a standard `v1/Secret` named `order-tls-secret` in `order-system`, and sets `Ready: True` in `status`. Your Ingress or Gateway simply mounts `order-tls-secret`—it does not even need to know `cert-manager` exists!
 
-### 3. Tracing a Database Operator (`postgresql.cnpg.io/v1`)
+### 4. Tracing a Database Operator (`postgresql.cnpg.io/v1`)
 Running PostgreSQL manually with raw Deployments risks data corruption. With a Postgres Operator like CloudNativePG, you write one `Cluster` CR (`customer-db-pg`) specifying `instances: 3` and `storage.size: 10Gi`. Behind the scenes, the Operator creates 3 Pods (1 primary + 2 streaming replicas), 3 PVCs, and read/write Services—and automatically promotes a replica if the primary node crashes.
 
-### 4. Tracing GitOps with Argo CD (`argoproj.io/v1alpha1`)
+### 5. Tracing GitOps with Argo CD (`argoproj.io/v1alpha1`)
+Traditional CI/CD uses a **push model** (a CI pipeline holds cluster admin credentials and runs `kubectl apply`). **GitOps** flips this to a **pull model**: an in-cluster agent (Argo CD or Flux) pulls signed manifests from Git and reconciles the cluster continuously.
+
 An Argo CD `Application` CR connects **Source** (your Git repo, branch, and folder path) to **Destination** (your cluster URL and `order-system` namespace). Two `syncPolicy.automated` flags are critical in production:
 
 - `prune: true`: Deletes orphaned resources from `order-system` when removed from Git.
@@ -235,6 +255,7 @@ The CKA exam frequently asks you to list CRDs, inspect custom fields with `kubec
 | Goal | Command |
 |---|---|
 | List all CRDs installed in the cluster | `kubectl get crd` |
+| List all API resources (built-in + CRDs) & scope | `kubectl api-resources` (or `--api-group=cert-manager.io`) |
 | Filter CRDs for a specific Operator | `kubectl get crd \| grep -E "cert-manager\|cnpg\|argoproj"` |
 | Read the schema of any CRD offline on the exam | `kubectl explain certificate.spec` |
 | Recursively view all fields of a CRD | `kubectl explain certificate.spec --recursive` |
@@ -340,11 +361,15 @@ kubectl get crd -o custom-columns=NAME:.metadata.name --no-headers > /tmp/all-cr
 cat /tmp/all-crds.txt
 
 # 2. Save scope of orders.ecommerce.example.com
-kubectl get crd orders.ecommerce.example.com -o jsonpath='{.spec.scope}{"\n"}' > /tmp/order-crd-scope.txt
+kubectl get crd orders.ecommerce.example.com \
+  -o jsonpath='{.spec.scope}{"\n"}' > /tmp/order-crd-scope.txt
 cat /tmp/order-crd-scope.txt
 # Expected: Namespaced
 
 # 3. Record Operator note
-echo "A CRD only defines the API schema in etcd; an Operator controller must run to reconcile the CR into Pods or actions." > /tmp/operator-note.txt
+cat <<'EOF' > /tmp/operator-note.txt
+A CRD only defines the API schema in etcd; an Operator controller must
+run to reconcile the CR into Pods or actions.
+EOF
 ```
 </div>

@@ -28,7 +28,7 @@ if (!html.includes('./assets/web-addons.css')) {
 if (!html.includes('sidebar-pdf-link')) {
   html = html.replace(
     '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>',
-    '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>\n    <a class="sidebar-pdf-link" href="./Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf" target="_blank" rel="noopener">Download Full 30-Day PDF (376 pp.)</a>'
+    '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>\n    <a class="sidebar-pdf-link" href="./Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf" target="_blank" rel="noopener">Download Full 30-Day PDF (400 pp.)</a>'
   );
 }
 

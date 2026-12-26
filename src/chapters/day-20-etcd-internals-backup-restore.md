@@ -61,6 +61,8 @@ Inside `etcd.yaml`, look for these four critical items:
 - `--key-file=/etc/kubernetes/pki/etcd/server.key` (becomes `--key`)
 - `volumes` -> `name: etcd-data` -> `hostPath.path: /var/lib/etcd` (the live data directory)
 
+*(CKA Exam Tip — External `etcd`: If `etcd` runs on a separate server instead of a local Static Pod, `/etc/kubernetes/manifests/etcd.yaml` will not exist on the control plane. Instead, read `--etcd-servers`, `--etcd-cafile`, `--etcd-certfile`, and `--etcd-keyfile` inside `/etc/kubernetes/manifests/kube-apiserver.yaml`!)*
+
 ### 2. Taking a Snapshot Backup (`etcdctl snapshot save`)
 Taking a snapshot does **not** interrupt traffic to `order-system`. Always pass all three TLS flags (`--cacert`, `--cert`, `--key`) and the `--endpoints` flag:
 
@@ -73,7 +75,7 @@ sudo ETCDCTL_API=3 etcdctl \
   snapshot save /opt/etcd-backup.db
 ```
 
-Immediately verify the snapshot is valid and non-empty using `etcdutl` (or `etcdctl` on older v3.4 clusters):
+Immediately verify the snapshot is valid and non-empty using `etcdutl` (on older nodes where `etcdutl` is not installed, `ETCDCTL_API=3 etcdctl --write-out=table snapshot status` works the same way):
 
 ```bash
 sudo etcdutl --write-out=table snapshot status /opt/etcd-backup.db
@@ -97,13 +99,14 @@ sudo etcdutl snapshot restore /opt/etcd-backup.db \
 Open `/etc/kubernetes/manifests/etcd.yaml` and update the `etcd-data` `hostPath` from `/var/lib/etcd` to `/var/lib/etcd-restored`. Keep `volumeMounts.mountPath` as `/var/lib/etcd`—only the **host** path changes!
 
 **Step 3 — Wait for `kubelet` to restart `etcd` and `kube-apiserver`:**
-As soon as you save `/etc/kubernetes/manifests/etcd.yaml`, `kubelet` detects the file change, stops the old `etcd` container, and starts a new `etcd` container mounted to `/var/lib/etcd-restored`. During the 15–30 second restart, `kubectl` commands may briefly return `The connection to the server was refused`—stay calm and wait!
+As soon as you save `/etc/kubernetes/manifests/etcd.yaml`, `kubelet` detects the file change, stops the old `etcd` container, and starts a new `etcd` container mounted to `/var/lib/etcd-restored`. During the 15–30 second restart, `kubectl` commands may briefly return `The connection to the server was refused`—stay calm and wait! If `etcd` does not restart within 30 seconds, check `sudo crictl ps | grep etcd` or trigger a clean reload with `sudo systemctl restart kubelet`.
 
-**Step 4 — Verify `order-system` is back:**
+**Step 4 — Verify `kube-apiserver` and `order-system` are back:**
 ```bash
+kubectl get pods -n kube-system
 kubectl get all,pdb,secret -n order-system
 ```
-Watch `ecommerce`, `customer-db`, `customer-db-pdb`, and `cc-api-creds` reappear exactly as they were at snapshot time.
+Watch `etcd` and `kube-apiserver` report `Running`, and watch `ecommerce`, `customer-db`, `customer-db-pdb`, and `cc-api-creds` reappear exactly as they were at snapshot time.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks, <em>"Why do we restore an etcd snapshot into a new directory like /var/lib/etcd-restored instead of overwriting /var/lib/etcd, and why don't we pass TLS certs to etcdutl snapshot restore?"</em> answer clearly: <strong>"Restoring to a new directory prevents corrupting the live etcd process's open WAL files and gives us a clean rollback path if needed. And etcdutl snapshot restore works purely offline on local disk files—initializing a new member data directory from the .db file—so it never connects to a running etcd server over HTTPS."</strong>
@@ -308,7 +311,8 @@ Complete both tasks in your practice cluster before checking the solutions.
 
 ```bash
 # 1. Confirm cert paths and endpoint
-sudo grep -E "listen-client-urls|trusted-ca-file|cert-file|key-file" /etc/kubernetes/manifests/etcd.yaml
+sudo grep -E "listen-client-urls|trusted-ca-file|cert-file|key-file" \
+  /etc/kubernetes/manifests/etcd.yaml
 
 # 2. Save snapshot
 sudo ETCDCTL_API=3 etcdctl \
@@ -319,7 +323,8 @@ sudo ETCDCTL_API=3 etcdctl \
   snapshot save /opt/order-system-snapshot.db
 
 # 3. Verify snapshot status
-sudo etcdutl --write-out=table snapshot status /opt/order-system-snapshot.db > /tmp/etcd-snapshot-status.txt
+sudo etcdutl --write-out=table snapshot status \
+  /opt/order-system-snapshot.db > /tmp/etcd-snapshot-status.txt
 cat /tmp/etcd-snapshot-status.txt
 ```
 </div>
@@ -332,13 +337,15 @@ cat /tmp/etcd-snapshot-status.txt
 sudo etcdutl snapshot restore /opt/order-system-snapshot.db \
   --data-dir=/var/lib/etcd-restored
 
-# 2. Update hostPath in /etc/kubernetes/manifests/etcd.yaml
-# Change: path: /var/lib/etcd  -->  path: /var/lib/etcd-restored
-sudo sed -i 's|path: /var/lib/etcd$|path: /var/lib/etcd-restored|' /etc/kubernetes/manifests/etcd.yaml
+# 2. Update ONLY hostPath.path in /etc/kubernetes/manifests/etcd.yaml
+# (Keep --data-dir and volumeMounts.mountPath as /var/lib/etcd!)
+sudo sed -i \
+  's|^\([[:space:]]*\)path: /var/lib/etcd$|\1path: /var/lib/etcd-restored|' \
+  /etc/kubernetes/manifests/etcd.yaml
 
-# 3. Watch container restart via crictl, then verify order-system
-sudo crictl ps | grep etcd
-kubectl get nodes
+# 3. Watch container restart via crictl, then verify kube-apiserver & order-system
+sudo crictl ps | grep -E "etcd|kube-apiserver"
+kubectl get pods -n kube-system
 kubectl get configmap order-backup-marker -n order-system
 ```
 </div>

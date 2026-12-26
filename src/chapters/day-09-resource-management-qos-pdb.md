@@ -23,6 +23,8 @@ Before we size containers or debug a crashing Pod, let us define every resource-
 | **PodDisruptionBudget (PDB)** | A safety rule (like `customer-db-pdb`) that tells Kubernetes: *"During voluntary maintenance like `kubectl drain`, never take down too many replicas at once."* |
 | **Voluntary Disruption** | Planned maintenance triggered by an admin or autoscaler—such as draining a Worker Node for OS patching or scaling down a cluster. |
 | **Involuntary Disruption** | Unplanned failures—such as a physical server crashing, a kernel panic, or a Worker Node losing network connectivity. PDBs cannot stop hardware failures. |
+| **PriorityClass** | A cluster-wide object (`scheduling.k8s.io/v1`) that assigns a numeric priority `value` to Pods so critical apps like `customer-db` schedule ahead of batch jobs. |
+| **Preemption** | The action `kube-scheduler` takes when a high-priority Pod cannot fit on any node: it evicts lower-priority Pods to free up CPU and memory. |
 
 ---
 
@@ -40,6 +42,7 @@ Imagine our **Online Order System** (`ecommerce`, `cybercheck`, `shipping`, `cus
    - **`Guaranteed`** (requests equal limits for every container) stays plugged in **last**—which is why `customer-db` must always be `Guaranteed`.
 4. **`LimitRange` and `ResourceQuota` are Apartment Rules.** `LimitRange` says *"No single roommate may bring a 10-ton industrial freezer"* (per-Pod rules and defaults). `ResourceQuota` says *"The entire apartment `order-system` may not use more than 4 CPUs and 4Gi of RAM total."*
 5. **A `PodDisruptionBudget` (`customer-db-pdb`) is the Maintenance Lock.** When a plumber wants to shut off a pipe (`kubectl drain node-2`), `customer-db-pdb` blocks the drain until a healthy replica is running elsewhere.
+6. **A `PriorityClass` is the VIP Boarding Pass.** If the building is completely full and a critical tenant (`customer-db`) arrives, the landlord bumps a low-priority temporary guest (**Preemption**) to make room.
 
 ---
 
@@ -92,6 +95,28 @@ A `PodDisruptionBudget` (`policy/v1`) attaches to Pods via `spec.selector.matchL
 - **`maxUnavailable`** (for example, `maxUnavailable: 1`): At most this many matching Pods may be down at once.
 
 You may specify `minAvailable` **or** `maxUnavailable`, never both in the same `PDB`. Also note a classic CKA trap: if `customer-db` has `replicas: 1` and `customer-db-pdb` sets `minAvailable: 1`, `kubectl drain` will **block safely** until `customer-db` is scaled or moved—protecting you from accidental downtime.
+
+### 6. `PriorityClass` & Preemption
+QoS classes control which running Pods `kubelet` evicts when a node runs out of memory. **`PriorityClass`** (`scheduling.k8s.io/v1`) controls **scheduling order and Preemption** when the cluster has no free capacity for a new Pod.
+
+Every `PriorityClass` is **cluster-scoped** and defines an integer `value` (up to `1,000,000,000` for user workloads; Kubernetes reserves `2,000,000,000+` for built-in classes `system-cluster-critical` and `system-node-critical`):
+
+```yaml
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: order-critical          # Cluster-scoped (no namespace!)
+value: 1000000                  # Higher number = higher priority
+globalDefault: false            # Only Pods opting in get this priority
+preemptionPolicy: PreemptLowerPriority  # Or "Never" to queue without evicting
+description: "Reserved for Online Order System databases and payment APIs."
+```
+
+To use it, reference `priorityClassName: order-critical` in `Pod.spec`:
+- **Scheduling queue:** `kube-scheduler` attempts to place higher-priority `Pending` Pods before lower-priority ones.
+- **Preemption (`PreemptLowerPriority`, default):** If `customer-db` (`order-critical`) is `Pending` due to insufficient CPU/RAM, `kube-scheduler` finds a node where evicting lower-priority Pods (such as a `shipping` batch job) frees enough space, evicts them gracefully, and schedules `customer-db`.
+- **Non-preempting (`preemptionPolicy: Never`):** The Pod jumps to the front of the waiting queue, but never evicts already-running Pods.
+- **PDB interaction:** Preemption makes a best-effort attempt to respect `PodDisruptionBudget`s, though it is not strictly blocked if no other node is viable. Only **one** `PriorityClass` in a cluster may set `globalDefault: true`.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We added a ResourceQuota to our namespace and suddenly CI/CD deployments started failing even though the namespace has plenty of CPU left—why?"</em>, explain that once a <code>ResourceQuota</code> tracks CPU or memory, the API Server rejects any Pod that omits <code>resources.requests</code> or <code>limits</code>. The clean platform fix is pairing the <code>ResourceQuota</code> with a <code>LimitRange</code> that injects <code>default</code> and <code>defaultRequest</code> values automatically.
@@ -347,6 +372,8 @@ Use these fast commands to inspect resource usage, quotas, QoS classes, and PDBs
 | Find `OOMKilled` containers and exit codes | `kubectl describe pod <pod> -n order-system \| grep -E "Reason\|Exit Code"` |
 | Create a PDB imperatively in 2 seconds | `kubectl create pdb customer-db-pdb --selector=app=customer-db --min-available=1 -n order-system` |
 | Create a ResourceQuota imperatively | `kubectl create quota order-quota --hard=pods=10,requests.cpu=2,requests.memory=2Gi -n order-system` |
+| List all PriorityClasses in the cluster | `kubectl get priorityclass` |
+| Create a PriorityClass imperatively | `kubectl create priorityclass order-critical --value=1000000 --description="Critical order workloads"` |
 
 ---
 
@@ -398,7 +425,8 @@ spec:
 EOF
 
 # 2. Create ResourceQuota order-quota
-kubectl create quota order-quota -n order-system --hard=pods=10,requests.cpu=2,requests.memory=2Gi
+kubectl create quota order-quota -n order-system \
+  --hard=pods=10,requests.cpu=2,requests.memory=2Gi
 
 # 3. Create shipping-worker without resources and inspect inherited QoS (Burstable)
 kubectl run shipping-worker -n order-system --image=nginx:1.27-alpine
@@ -435,10 +463,12 @@ kubectl get pod db-guaranteed -n order-system -o jsonpath='{.status.qosClass}{"\
 
 ```bash
 # 1. Create ecommerce Deployment with 3 replicas
-kubectl create deploy ecommerce -n order-system --image=nginx:1.27-alpine --replicas=3 --port=8080
+kubectl create deploy ecommerce -n order-system \
+  --image=nginx:1.27-alpine --replicas=3 --port=8080
 
 # 2. Create PDB ecommerce-pdb imperatively
-kubectl create pdb ecommerce-pdb -n order-system --selector=app=ecommerce --min-available=2
+kubectl create pdb ecommerce-pdb -n order-system \
+  --selector=app=ecommerce --min-available=2
 
 # 3. Wait for Pods and verify PDB status
 kubectl rollout status deploy/ecommerce -n order-system

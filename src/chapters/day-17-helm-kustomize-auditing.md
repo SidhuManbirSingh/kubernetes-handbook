@@ -17,10 +17,13 @@ Before we render a single chart or overlay, let us define every Helm and Kustomi
 | **`values.yaml`** | The settings file for a Helm Chart. Instead of editing 10 YAML files, you change `replicas: 3` or `image.tag: "1.27"` in `values.yaml`. |
 | **Go Template (`{{ ... }}`)** | Placeholder syntax used inside Helm `templates/` files (for example, `{{ .Values.replicaCount }}`) that gets replaced with real values at render time. |
 | **Helm Release** | One live installation of a Helm Chart inside a namespace. You can install the same chart twice with different release names. |
+| **Helm Repository (`helm repo`)** | A remote catalog of packaged Helm Charts (like `bitnami` or `ingress-nginx`). You register it with `helm repo add`, refresh it with `helm repo update`, and browse it with `helm search repo`. |
+| **Helm History & Rollback** | Helm records every release revision (`helm history`). If an upgrade breaks production, `helm rollback <release> <revision>` restores the last known-good version in seconds. |
 | **`helm template`** | A safe, offline command that fills in all `{{ ... }}` placeholders and prints the **final plain YAML** to your screen without touching the cluster. |
 | **Kustomize** | A template-free Kubernetes tool built directly into `kubectl` (`kubectl apply -k`). It takes valid, plain YAML and applies patches on top of it. |
 | **Base & Overlay** | In Kustomize, **Base** holds the shared default YAML (`deployment.yaml`, `service.yaml`), while **Overlay** (`dev/`, `prod/`) holds environment-specific tweaks. |
-| **`kustomization.yaml`** | The recipe file that tells Kustomize which YAML files to read and what labels, namespaces, image tags, or patches to apply. |
+| **`kustomization.yaml`** | The recipe file that tells Kustomize which YAML files to read and what labels, namespaces, image tags, ConfigMaps, or patches to apply. |
+| **`configMapGenerator`** | A Kustomize feature that builds a `ConfigMap` from literals or files and appends a short content hash to its name (for example, `shipping-config-m92dm82mb7`) so Pods automatically roll when settings change. |
 | **Rendered Output** | The final, plain Kubernetes YAML produced after Helm or Kustomize finishes all substitutions and patches. **This is what `kube-apiserver` actually receives.** |
 | **`kubectl apply -k`** | Built-in `kubectl` command that runs Kustomize on a folder and applies the rendered output directly to your cluster. |
 
@@ -42,25 +45,49 @@ Helm and Kustomize solve this problem in two different ways. Picture **two diffe
 
 Let us compare how Helm and Kustomize render YAML, and learn the exact inspection workflow that catches bugs before deployment.
 
-### 1. How Helm Works: `Chart.yaml` + `values.yaml` + `templates/`
+### 1. How Helm Works: Repositories, Charts & Release Lifecycle
 A minimal Helm chart for our `ecommerce` service has three parts:
 
 - `Chart.yaml`: Declares `apiVersion: v2`, `name: ecommerce`, and `version: 0.1.0`.
 - `values.yaml`: Stores defaults like `replicaCount: 2`, `serviceAccountName: ecommerce-sa`, and `image.tag: "1.27-alpine"`.
 - `templates/deployment.yaml`: Uses Go templates such as `{{ .Release.Namespace }}` and `{{ .Values.replicaCount }}`.
 
+On the CKA exam, you must be fluent with the **complete Helm CLI lifecycle**—from adding a remote chart repo to rolling back or uninstalling a release:
+
+```bash
+# 1. Add a chart repository, refresh its index, and search available charts
+helm repo add bitnami https://charts.bitnami.com/bitnami
+helm repo update
+helm search repo bitnami/nginx
+
+# 2. Render locally to audit YAML before touching the cluster
+helm template ecommerce ./helm-ecommerce -n order-system
+
+# 3. Install a new release (or upgrade --install idempotently)
+helm install ecommerce ./helm-ecommerce -n order-system --create-namespace
+helm upgrade --install ecommerce ./helm-ecommerce \
+  -n order-system --set replicaCount=3
+
+# 4. Inspect releases, view revision history, roll back, or uninstall
+helm list -A
+helm history ecommerce -n order-system
+helm rollback ecommerce 1 -n order-system
+helm uninstall ecommerce -n order-system
+```
+
 **Common Helm Gotcha — Indentation & `nindent`:** YAML depends strictly on spaces. Inside Helm templates, helpers like `{{- toYaml .Values.securityContext | nindent 8 }}` insert a newline plus 8 spaces. If someone writes `nindent 6` instead of `nindent 8`, `helm template` produces **invalid YAML** or attaches `securityContext` to the wrong parent key!
 
 **Common Helm Gotcha — `--namespace` vs. Hardcoded Namespace:** If a template omits `namespace: {{ .Release.Namespace }}`, `helm install ecommerce ./chart -n order-system` still works—Helm injects the release namespace automatically. **However**, if you run `helm template ecommerce ./chart` without `-n order-system`, the rendered YAML has no `namespace:` field and defaults to `default` if piped to `kubectl apply -f -`! Always pass `--namespace order-system` to `helm template`.
 
-### 2. How Kustomize Works: `kustomization.yaml` + Patches
+### 2. How Kustomize Works: `kustomization.yaml`, `configMapGenerator` & Patches
 Kustomize is built directly into `kubectl` (no extra binary needed on the CKA exam). A `kustomization.yaml` file can:
 
-- List input files under `resources:`
+- List input files or base folders under `resources:`
 - Force a target namespace on **every** resource with `namespace: order-system`
-- Add prefixes/suffixes (`namePrefix: prod-`)
+- Generate hash-suffixed ConfigMaps automatically with `configMapGenerator:` (whenever a literal or file changes, Kustomize generates a new ConfigMap name like `shipping-config-m92dm82mb7` and updates any Pod references automatically, triggering a clean rolling restart!)
 - Swap container image tags safely without touching base YAML (`images:`)
 - Apply targeted YAML overrides (`patches:`)
+- Render offline with `kubectl kustomize <dir>` and apply directly with `kubectl apply -k <dir>`
 
 **Common Kustomize Gotcha — `commonLabels` vs. `labels`:** Older Kustomize examples use `commonLabels:`. Be careful! `commonLabels` injects labels into **both** `Deployment.spec.selector.matchLabels` **and** `Pod.metadata.labels`. Because `Deployment.spec.selector` is **immutable** in Kubernetes, adding a new `commonLabel` to an already-running Deployment causes `kubectl apply -k` to fail! Modern Kustomize prefers `labels:` with `includeSelectors: false` when you only want metadata labels.
 
@@ -117,6 +144,8 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ecommerce-api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -135,6 +164,11 @@ kind: Kustomization
 namespace: order-system                # [LINK C] Forces namespace on all items
 resources:
   - ../../base                         # [LINK B] Pulls base/deployment.yaml
+configMapGenerator:
+  - name: shipping-config              # [LINK C] Generates hashed ConfigMap
+    literals:
+      - SHIPPING_REGION=us-east-1
+      - LOG_LEVEL=info
 images:
   - name: nginxinc/nginx-unprivileged
     newTag: "1.27-alpine"              # [LINK C] Pins exact prod image tag
@@ -144,6 +178,15 @@ patches:
 
 ### File 4: `rendered-shipping.yaml` (Output of `kubectl kustomize`)
 ```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipping-config-m92dm82mb7     # [LINK C] Generated with content hash
+  namespace: order-system              # [LINK C] Injected by kustomization.yaml
+data:
+  LOG_LEVEL: info
+  SHIPPING_REGION: us-east-1
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -163,6 +206,8 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: shipping-api
           image: nginxinc/nginx-unprivileged:1.27-alpine # [LINK C] Tag pinned
@@ -267,12 +312,17 @@ The CKA exam tests Helm (`helm install`, `helm upgrade`, `helm list`, `helm roll
 
 | Goal | Command |
 |---|---|
+| Add a Helm repository and update its chart index | `helm repo add <name> <url> && helm repo update` |
+| Search charts in added Helm repositories | `helm search repo <keyword>` (add `--versions` for all tags) |
 | Render Helm chart locally without installing | `helm template ecommerce ./helm-ecommerce -n order-system` |
+| Install a new Helm release | `helm install ecommerce ./helm-ecommerce -n order-system --create-namespace` |
 | Install or upgrade a Helm release safely | `helm upgrade --install ecommerce ./helm-ecommerce -n order-system --create-namespace` |
 | List all Helm releases across all namespaces | `helm list -A` |
+| View revision history of a Helm release | `helm history ecommerce -n order-system` |
 | Check what values a live Helm release is using | `helm get values ecommerce -n order-system` |
 | Inspect the exact live YAML Helm deployed | `helm get manifest ecommerce -n order-system` |
 | Roll back a broken Helm upgrade | `helm rollback ecommerce 1 -n order-system` |
+| Uninstall a Helm release completely | `helm uninstall ecommerce -n order-system` |
 | Render Kustomize overlay to stdout for auditing | `kubectl kustomize overlays/prod` |
 | Apply a Kustomize overlay directly | `kubectl apply -k overlays/prod` |
 | Diff Kustomize output against live cluster | `kubectl diff -k overlays/prod` |
@@ -283,18 +333,18 @@ The CKA exam tests Helm (`helm install`, `helm upgrade`, `helm list`, `helm roll
 
 Complete both tasks in your practice environment before checking the solutions.
 
-### Task 1: Helm Template Audit, Install & Upgrade (Target: 7 Minutes)
+### Task 1: Helm Template Audit, Install, Upgrade & Rollback (Target: 7 Minutes)
 - **Context:** Use the `helm-ecommerce` chart in `labs/day-17/working/helm-ecommerce/` (or any local chart).
 - **Requirements:**
   1. Render the chart offline into `/tmp/ecommerce-rendered.yaml` for namespace `order-system` with release name `ecommerce` and `replicaCount=3` (via `--set`), without installing it yet.
   2. Verify `/tmp/ecommerce-rendered.yaml` contains `namespace: order-system` and `replicas: 3`.
-  3. Install the release into `order-system` using `helm upgrade --install`, then list all releases in `order-system`.
+  3. Install revision 1 with `helm install` (`replicaCount=2`), upgrade to revision 2 with `helm upgrade --install` (`replicaCount=3`), inspect `helm history ecommerce -n order-system`, then roll back to revision 1 with `helm rollback`.
 
 ### Task 2: Kustomize Overlay Rendering & Dry-Run Verification (Target: 7 Minutes)
 - **Context:** Use `labs/day-17/working/kustomize-shipping/overlays/prod/`.
 - **Requirements:**
   1. Run `kubectl kustomize` on the `prod` overlay and save the rendered YAML to `/tmp/shipping-prod.yaml`.
-  2. Confirm `/tmp/shipping-prod.yaml` has `namespace: order-system`, `replicas: 3`, and `serviceAccountName: shipping-sa`.
+  2. Confirm `/tmp/shipping-prod.yaml` includes the generated `shipping-config-*` ConfigMap, `namespace: order-system`, `replicas: 3`, and `serviceAccountName: shipping-sa`.
   3. Apply the Kustomize overlay to your cluster using `kubectl apply -k` and verify the `shipping` Deployment is running `3` Pods.
 
 ---
@@ -313,10 +363,14 @@ helm template ecommerce ./labs/day-17/working/helm-ecommerce \
 grep -E "namespace:|replicas:|serviceAccountName:" /tmp/ecommerce-rendered.yaml
 # Expected: namespace: order-system, replicas: 3, serviceAccountName: ecommerce-sa
 
-# 3. Install and verify
+# 3. Install rev 1, upgrade to rev 2, check history, and roll back
+helm install ecommerce ./labs/day-17/working/helm-ecommerce \
+  -n order-system --create-namespace
 helm upgrade --install ecommerce ./labs/day-17/working/helm-ecommerce \
-  -n order-system --create-namespace --set replicaCount=3
-helm list -n order-system
+  -n order-system --set replicaCount=3
+helm list -A
+helm history ecommerce -n order-system
+helm rollback ecommerce 1 -n order-system
 ```
 </div>
 
@@ -325,14 +379,18 @@ helm list -n order-system
 
 ```bash
 # 1. Render Kustomize overlay
-kubectl kustomize ./labs/day-17/working/kustomize-shipping/overlays/prod > /tmp/shipping-prod.yaml
+kubectl kustomize \
+  ./labs/day-17/working/kustomize-shipping/overlays/prod \
+  > /tmp/shipping-prod.yaml
 
 # 2. Audit rendered output
-grep -E "namespace:|replicas:|serviceAccountName:" /tmp/shipping-prod.yaml
-# Expected: namespace: order-system, replicas: 3, serviceAccountName: shipping-sa
+grep -E "kind:|name:|namespace:|replicas:|serviceAccountName:" \
+  /tmp/shipping-prod.yaml
+# Expected: ConfigMap shipping-config-*, Deployment shipping,
+#           namespace: order-system, replicas: 3, shipping-sa
 
 # 3. Apply and verify
 kubectl apply -k ./labs/day-17/working/kustomize-shipping/overlays/prod
-kubectl get deploy shipping -n order-system
+kubectl get deploy,cm -n order-system
 ```
 </div>

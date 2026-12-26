@@ -12,7 +12,7 @@ kubectl exec -n order-system deploy/ecommerce -- id
 ```
 
 ## 2. AI-Audit Challenge (`ai-audit-broken/`)
-Test `ai-audit-broken/shipping-hardened-ai.yaml` with server-side dry-run to watch Admission Control reject it:
+Test `ai-audit-broken/shipping-hardened-ai.yaml` with server-side dry-run to see Pod Security Admission **warnings** (`warn: restricted`) on the Deployment (note that `enforce: restricted` blocks Pods when the ReplicaSet tries to create them):
 
 ```bash
 kubectl apply --dry-run=server -f ai-audit-broken/shipping-hardened-ai.yaml

@@ -24,7 +24,7 @@
 
   <!-- Legend pills under bar -->
   <circle cx="34"  cy="112" r="4.5" fill="#B91C1C"/><text x="44"  y="116" font-size="9.5" fill="#B91C1C" font-weight="700">Debug Nodes, Pods, DNS, NetPol</text>
-  <circle cx="222" cy="112" r="4.5" fill="#111827"/><text x="232" y="116" font-size="9.5" fill="#111827">RBAC, kubeadm, etcd, Helm/CRDs</text>
+  <circle cx="222" cy="112" r="4.5" fill="#111827"/><text x="232" y="116" font-size="9.5" fill="#111827">RBAC/CSR, kubeadm, etcd, Helm/CRDs</text>
   <circle cx="425" cy="112" r="4.5" fill="#1D4ED8"/><text x="435" y="116" font-size="9.5" fill="#1D4ED8" font-weight="700">Services, Gateway API, CoreDNS</text>
   <circle cx="605" cy="112" r="4.5" fill="#4B5563"/><text x="615" y="116" font-size="9.5" fill="#4B5563">PV/PVC/SC</text>
 
@@ -50,7 +50,7 @@
     <rect x="22" y="280" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="34" cy="296" r="4" fill="#111827"/>
     <text x="45" y="293" font-weight="700">Day 3: Pods, Multi-Container &amp; Lifecycle</text>
-    <text x="45" y="306" font-size="9" fill="#4B5563">Init Containers, Sidecars, preStop, SIGTERM</text>
+    <text x="45" y="306" font-size="9" fill="#4B5563">Init, Native Sidecars, preStop, SIGTERM</text>
 
     <rect x="22" y="316" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="34" cy="332" r="4" fill="#111827"/>
@@ -81,7 +81,7 @@
     <rect x="376" y="208" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="388" cy="224" r="4" fill="#111827"/>
     <text x="399" y="221" font-weight="700">Day 8: Storage Chains (PV, PVC, StorageClass)</text>
-    <text x="399" y="234" font-size="9" fill="#4B5563">RWO/RWX, Retain vs Delete, WaitForFirstConsumer</text>
+    <text x="399" y="234" font-size="9" fill="#4B5563">RWO/RWX, Retain/Delete, Dynamic SC, PVC Expand</text>
 
     <rect x="376" y="244" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="388" cy="260" r="4" fill="#111827"/>
@@ -91,7 +91,7 @@
     <rect x="376" y="280" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="388" cy="296" r="4" fill="#111827"/>
     <text x="399" y="293" font-weight="700">Day 10: Pod Scheduling &amp; HPA</text>
-    <text x="399" y="306" font-size="9" fill="#4B5563">nodeSelector, Affinity, Taints/Tolerations, Static Pods</text>
+    <text x="399" y="306" font-size="9" fill="#4B5563">nodeSelector, Affinity, Taints, HPA &amp; VPA</text>
 
     <rect x="376" y="316" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="388" cy="332" r="4" fill="#1D4ED8"/>
@@ -122,7 +122,7 @@
     <rect x="22" y="516" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="34" cy="532" r="4" fill="#B91C1C"/>
     <text x="45" y="529" font-weight="700">Day 15: RBAC Identity Chain</text>
-    <text x="45" y="542" font-size="9" fill="#4B5563">ServiceAccounts, Roles, Bindings, kubectl auth can-i</text>
+    <text x="45" y="542" font-size="9" fill="#4B5563">ServiceAccounts, Roles, Bindings, CSRs, auth can-i</text>
 
     <rect x="22" y="552" width="322" height="32" rx="4" fill="#FFFFFF" stroke="#9CA3AF"/>
     <circle cx="34" cy="568" r="4" fill="#B91C1C"/>

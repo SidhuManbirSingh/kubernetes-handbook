@@ -51,7 +51,7 @@ Think of Day 30 like **stepping into the cockpit before takeoff**:
   - Verify: `k auth can-i list pods --as=system:serviceaccount:order-system:order-bot -n order-system`
 - **`etcd` Backup & Restore:**
   - Backup: `ETCDCTL_API=3 etcdctl snapshot save /tmp/snap.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key`
-  - Restore: `ETCDCTL_API=3 etcdutl snapshot restore /tmp/snap.db --data-dir=/var/lib/etcd-restored` -> update `hostPath.path` in `/etc/kubernetes/manifests/etcd.yaml`.
+  - Restore: `etcdutl snapshot restore /tmp/snap.db --data-dir=/var/lib/etcd-restored` -> update `hostPath.path` in `/etc/kubernetes/manifests/etcd.yaml`.
 - **`kubeadm` Upgrade (Control Plane):**
   1. `kubectl drain <node> --ignore-daemonsets`
   2. `apt-mark unhold kubeadm && apt-get update && apt-get install -y kubeadm=1.31.x-* && apt-mark hold kubeadm`
@@ -96,7 +96,45 @@ Think of Day 30 like **stepping into the cockpit before takeoff**:
 
 ---
 
-### 2. Pre-Exam Mental & Logistics Checklist
+### 2. Official CNCF CKA Curriculum Coverage Matrix (100% Verified)
+
+Before exam day, verify at a glance that every single domain and sub-competency on the official 2025/2026 CNCF CKA curriculum is covered in this 30-day handbook:
+
+| CNCF CKA Domain (Weight) | Official CNCF CKA Sub-Competency | Covered In Handbook |
+|---|---|---|
+| **Cluster Architecture, Installation & Configuration (25%)** | Manage Role-Based Access Control (RBAC) & CSRs | Days 15, 21, 27, 28, 29, 30 |
+| **Cluster Architecture (25%)** | Prepare underlying infrastructure for installing a cluster | Days 1, 19 |
+| **Cluster Architecture (25%)** | Create and manage Kubernetes clusters using `kubeadm` | Days 19, 21, 27 |
+| **Cluster Architecture (25%)** | Manage cluster lifecycle (upgrades, TLS certs, cordon & drain) | Days 19, 21, 24, 27, 30 |
+| **Cluster Architecture (25%)** | Implement and configure a highly-available control plane | Days 1, 19, 20 |
+| **Cluster Architecture (25%)** | Use Helm and Kustomize to install cluster components | Days 17, 21, 27, 29 |
+| **Cluster Architecture (25%)** | Understand extension interfaces (CNI, CSI, CRI) | Days 1, 8, 11, 19, 23, 24 |
+| **Cluster Architecture (25%)** | Understand CRDs, install and configure Operators | Days 18, 21, 29 |
+| **Cluster Architecture (25%)** | Perform `etcd` backup and restore | Days 20, 21, 27, 29, 30 |
+| **Workloads & Scheduling (15%)** | Deployments, rolling updates, and rollbacks | Days 4, 7, 27 |
+| **Workloads & Scheduling (15%)** | Use ConfigMaps and Secrets to configure applications | Days 6, 7, 22, 27 |
+| **Workloads & Scheduling (15%)** | Configure workload autoscaling (HPA `autoscaling/v2`, VPA) | Days 10, 25, 27, 29, 30 |
+| **Workloads & Scheduling (15%)** | Self-healing primitives (Pods, StatefulSets, DaemonSets, Jobs, Probes, PDB) | Days 3, 4, 5, 7, 9, 27, 30 |
+| **Workloads & Scheduling (15%)** | Pod admission & scheduling (requests/limits, affinity, taints, Quota, PSS) | Days 9, 10, 16, 27, 29 |
+| **Services & Networking (20%)** | Understand connectivity between Pods & CNI | Days 11, 13, 14, 23 |
+| **Services & Networking (20%)** | Define and enforce `NetworkPolicies` (Ingress/Egress + DNS `:53`) | Days 13, 14, 23, 27, 28, 29, 30 |
+| **Services & Networking (20%)** | ClusterIP, NodePort, LoadBalancer, Headless Services & `EndpointSlices` | Days 11, 14, 23, 27, 29 |
+| **Services & Networking (20%)** | Use Gateway API (`GatewayClass`, `Gateway`, `HTTPRoute`, canary splits) | Days 12, 14, 23, 27, 29, 30 |
+| **Services & Networking (20%)** | Use Ingress controllers and `Ingress` resources (TLS / cert-manager) | Days 12, 14, 23 |
+| **Services & Networking (20%)** | Understand and use CoreDNS | Days 11, 14, 23, 29 |
+| **Storage (10%)** | Implement `StorageClasses` & dynamic provisioning (`WaitForFirstConsumer`) | Days 8, 14, 27, 29, 30 |
+| **Storage (10%)** | Configure volume types, access modes (`RWO`/`ROX`/`RWX`) & reclaim policies | Days 8, 14, 27 |
+| **Storage (10%)** | Manage PVs, PVCs, binding, PVC expansion/resizing & `volumeClaimTemplates` | Days 5, 8, 14, 27, 29 |
+| **Troubleshooting (30%)** | Troubleshoot clusters & nodes (`NotReady`, `kubelet`, `containerd`, certs) | Days 24, 27, 29, 30 |
+| **Troubleshooting (30%)** | Troubleshoot control plane components (static pods, `etcd`, `crictl`) | Days 23, 24, 27, 29 |
+| **Troubleshooting (30%)** | Monitor cluster & app resource usage (`metrics-server`, `kubectl top`, Events) | Days 25, 29 |
+| **Troubleshooting (30%)** | Manage container output streams (`kubectl logs`, sidecars, `kubectl debug`) | Days 3, 22, 25, 27, 29 |
+| **Troubleshooting (30%)** | Troubleshoot Services, CNI, CoreDNS, NetworkPolicies, Gateway & Ingress | Days 14, 23, 27, 28, 29 |
+| **Troubleshooting (30%)** | Troubleshoot workloads (`Pending`, `ImagePullBackOff`, `OOMKilled`, probes) | Days 22, 27, 28, 29 |
+
+---
+
+### 3. Pre-Exam Mental & Logistics Checklist
 
 - **24 Hours Before:**
   - Verify your government ID matches your Linux Foundation profile name exactly.
@@ -113,7 +151,7 @@ Think of Day 30 like **stepping into the cockpit before takeoff**:
 
 ---
 
-### 3. Kubernetes Job-Interview Cheatsheet (Top 10 Questions + Online Order System Pitch)
+### 4. Kubernetes Job-Interview Cheatsheet (Top 10 Questions + Online Order System Pitch)
 
 When an interviewer asks *"Tell me about a Kubernetes system you built or operated"*, walk through our **Online Order System (`order-system`)** in 60 seconds:
 
@@ -313,7 +351,7 @@ spec:
 ```text
 [Namespace: order-system] [LINK D]
    |
-   +--[LINK A]--> RBAC: ServiceAccount(ecommerce-sa) <-- RoleBinding <-- Role(ecommerce-config-reader)
+   +--[LINK A]--> RBAC: SA(ecommerce-sa) <-- RoleBinding <-- Role(ecommerce-config-reader)
    |                 +--> mounted in Deployment(ecommerce)
    |
    +--[LINK B]--> Storage: StorageClass(fast-ssd) <-- PVC(inventory-db-pvc)

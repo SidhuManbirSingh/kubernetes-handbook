@@ -1,6 +1,6 @@
 # Day 6: ConfigMaps, Secrets & Preventing Credential Leaks
 
-**CKA Exam Domain:** Workloads & Scheduling (15%) & Security (15%)  
+**CKA Exam Domain:** Workloads & Scheduling (15%) & Cluster Architecture, Installation & Configuration (25%)  
 **Online Order System Focus:** Hardening `ecommerce-config`, `shipping-config`, and `cc-api-creds` so `cybercheck` ("Verify Credit Card") never leaks secrets in `order-system`.
 
 ---
@@ -49,17 +49,40 @@ Kubernetes gives you three patterns to pass `ecommerce-config` or `cc-api-creds`
 2. **All Keys via `envFrom`:** Best for non-sensitive ConfigMaps like `ecommerce-config` (`DB_HOST`, `LOG_LEVEL`) where you want all keys loaded at once.
 3. **Files via `volumes` + `volumeMounts`:** Best for TLS certificates, config files (`nginx.conf`), or high-value Secrets (`cc-api-creds`). Every key becomes a filename inside `mountPath` (for example, `/etc/creds/API_KEY`).
 
-**Bonus production benefit of Volume Mounts:** When you update a ConfigMap or Secret that is mounted as a **volume**, `kubelet` automatically refreshes the file inside the running container within ~60 seconds! By contrast, **environment variables never update** until the Pod is restarted. (Note: `subPath` mounts also do *not* auto-update.)
+**Bonus production benefit of Volume Mounts:** When you update a ConfigMap or Secret that is mounted as a **volume**, `kubelet` automatically refreshes the file inside the running container within ~60 seconds! By contrast, **environment variables never update** until the Pod is restarted.
 
-### 2. Why Base64 Is NOT Security
+**Single-File Mounts with `subPath` (and Its CKA Gotcha):** Normally, mounting a ConfigMap or Secret at `/etc/nginx/conf.d` hides every existing file inside that directory. Adding `subPath` mounts just **one key** as a single file while leaving sibling files untouched—however, **volumes mounted with `subPath` do NOT auto-update** when the ConfigMap or Secret changes:
+
+```yaml
+volumeMounts:
+  - name: ecommerce-cfg-vol
+    mountPath: /etc/app/settings.conf  # Mounts 1 file without wiping /etc/app
+    subPath: settings.conf             # Key inside ConfigMap; no live reload!
+```
+
+### 2. Why Base64 Is NOT Security (Base64 vs. `etcd` `EncryptionConfiguration`)
 If you run `kubectl get secret cc-api-creds -n order-system -o yaml`, Kubernetes shows:
 ```text
 data:
   API_KEY: Y2NfbGl2ZV9kZW1vXzk5ODE=
 ```
-Anyone with read access to Secrets can run `echo Y2NfbGl2ZV9kZW1vXzk5ODE= | base64 -d` and read `cc_live_demo_9981` in one second. Real Secret security requires **four layers**:
+Anyone with read access to Secrets—or raw access to `etcd` snapshots—can run `echo Y2NfbGl2ZV9kZW1vXzk5ODE= | base64 -d` and read `cc_live_demo_9981` in one second. Real Secret security requires **four layers**:
 1. **Never commit plaintext Secrets to Git:** Use `stringData` only in local/ephemeral labs, or use External Secrets Operator / Sealed Secrets in real repos.
-2. **Enable Encryption at Rest in `etcd`:** Configured on `kube-apiserver` via `--encryption-provider-config` (covered in Week 3).
+2. **Enable Encryption at Rest in `etcd` (`EncryptionConfiguration`):** Pass `--encryption-provider-config=/etc/kubernetes/enc/enc.yaml` to `kube-apiserver` (Static Pod manifest) so Secrets are encrypted with AES-CBC or KMS before hitting `etcd`. Notice the provider order matters—Kubernetes encrypts new writes with the **first** provider (`aescbc`) and keeps `identity: {}` last only to read older unencrypted Secrets:
+
+```yaml
+apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+  - resources: ["secrets"]
+    providers:
+      - aescbc:
+          keys:
+            - name: key1
+              secret: <base64-encoded-32-byte-random-key>
+      - identity: {}          # Fallback read-only for legacy plain secrets
+```
+
 3. **Restrict Secret `get`/`list` with RBAC:** Only `cybercheck-sa` or specific admins should read `cc-api-creds`.
 4. **Harden the Pod with `securityContext`:** Prevent attackers from escalating privileges inside the container.
 

@@ -1,7 +1,7 @@
-# Day 15: RBAC Security Chain — ServiceAccounts, Roles & Least-Privilege Identity
+# Day 15: RBAC Security Chain — ServiceAccounts, Roles, Kubeconfig & CSRs
 
 **CKA Exam Domain:** Cluster Architecture, Installation & Configuration (25%) / Workloads & Scheduling  
-**Online Order System Focus:** Giving `ecommerce-sa`, `cybercheck-sa`, and `shipping-sa` separate identities inside `order-system` so only `cybercheck` can read the `cc-api-creds` Secret.
+**Online Order System Focus:** Giving `ecommerce-sa`, `cybercheck-sa`, and `shipping-sa` separate identities inside `order-system` so only `cybercheck` can read `cc-api-creds`, and onboarding human engineers with `CertificateSigningRequest` (CSR) certificates and `kubeconfig` contexts.
 
 ---
 
@@ -25,6 +25,10 @@ Before we trace a single permission check, let us define every RBAC term you wil
 | **apiGroup** | The folder name in the Kubernetes API where a resource lives. Core resources (`pods`, `services`, `secrets`) use `""` (empty string); Deployments live in `"apps"`. |
 | **resourceNames** | An optional allowlist inside a Role rule that restricts access to **one exact object name** (for example, only the Secret named `cc-api-creds`). |
 | **Least Privilege** | Giving each app only the exact permissions it needs to do its job—and nothing extra. |
+| **Kubeconfig (`~/.kube/config`)** | The YAML file `kubectl` reads to know **which cluster** to connect to, **which user** identity to present, and which **context** is currently active. |
+| **Context** | A named shortcut inside `kubeconfig` that pairs one **Cluster**, one **User**, and an optional default **Namespace** (for example, `alice@order-prod`). |
+| **Certificate Signing Request (`CSR`)** | A `certificates.k8s.io/v1` Kubernetes object used to ask the cluster's Certificate Authority (CA) to sign a new client TLS certificate for a human user or tool. |
+| **`kubectl certificate approve`** | The cluster-admin command that signs an incoming `CertificateSigningRequest` so the user can download their `.crt` file and authenticate to `kube-apiserver`. |
 | **kubectl auth can-i** | A built-in test command that asks `kube-apiserver`: *"Would this user or ServiceAccount be allowed to perform this action?"* |
 
 ---
@@ -41,6 +45,7 @@ To understand how RBAC works without any confusion, picture **an office building
 2. **A Role is a list of doors a job title can open inside one floor.** Imagine a Role on Floor `order-system` called `cybercheck-secret-reader`. Its rulebook says: *"May unlock (`get`) ONLY the vault drawer named `cc-api-creds`."* Notice it does not grant access to `inventory-db` passwords or `shipping` configs.
 3. **A RoleBinding is the HR form linking the badge to the job title.** Having a badge (`ServiceAccount`) does nothing by itself. Having a job description (`Role`) does nothing by itself. Only when HR signs the `RoleBinding` does the `cybercheck-sa` badge actually unlock the `cc-api-creds` vault drawer.
 4. **A ClusterRole + ClusterRoleBinding is a master key for the whole building.** You only hand out master keys to cluster-wide tools like monitoring agents or Node inspectors—never to a payment-processing Pod.
+5. **A CSR + Kubeconfig Context is onboarding a new human engineer.** Kubernetes does not store human users in a database (`kind: User` does not exist in `etcd`). Instead, when engineer `alice` joins the team, she submits a signed badge request (**`CertificateSigningRequest`**), the admin approves it (`kubectl certificate approve`), and `alice` puts her cluster address, signed badge, and `order-system` floor into her wallet (**`kubeconfig` context**).
 
 In our **Online Order System**, if an attacker finds a bug in `ecommerce` or `shipping`, separate ServiceAccounts and least-privilege Roles ensure they still cannot read `cc-api-creds` (our credit card processor API key).
 
@@ -97,6 +102,88 @@ kubectl auth can-i list secrets -n order-system \
 
 Notice the exact username format Kubernetes uses internally for any ServiceAccount:
 `system:serviceaccount:<namespace>:<serviceaccount-name>`.
+
+### 5. Managing Kubeconfig Files, Users & Contexts (`kubectl config`)
+Every `kubectl` command starts by reading a **kubeconfig** file (by default `~/.kube/config`, or whatever you pass via `--kubeconfig=/path/to/file` or the `KUBECONFIG` environment variable). A kubeconfig file has four top-level blocks:
+
+- **`clusters:`** Server API URLs (`https://10.0.0.10:6443`) and cluster CA certificates.
+- **`users:`** Client credentials—typically a TLS client certificate + private key (`client-certificate` / `client-key`) or a bearer token.
+- **`contexts:`** Named triplets linking one `cluster`, one `user`, and an optional default `namespace`.
+- **`current-context:`** Which context `kubectl` uses right now.
+
+On the CKA exam, you constantly switch clusters and inspect or build contexts using `kubectl config`:
+
+```bash
+# View merged kubeconfig (redact secrets by default)
+kubectl config view
+
+# List all available contexts (current context is marked with '*')
+kubectl config get-contexts
+
+# Print only the active context name
+kubectl config current-context
+
+# Register a human user with their signed TLS certificate and private key
+kubectl config set-credentials alice \
+  --client-certificate=/etc/certs/alice.crt \
+  --client-key=/etc/certs/alice.key --embed-certs=true
+
+# Create a context pairing cluster, user, and default namespace
+kubectl config set-context alice-order \
+  --cluster=kubernetes --user=alice --namespace=order-system
+
+# Switch kubectl to that context
+kubectl config use-context alice-order
+```
+
+### 6. Human User Certificates via `CertificateSigningRequest` (CSR)
+Because Kubernetes has no `kubectl create user` command, human users authenticate with **X.509 client certificates** signed by the cluster's CA. The certificate's Subject Common Name (`CN`) becomes the Kubernetes **Username**, and the Organization (`O`) becomes the user's **Group**.
+
+Here is the exact 5-step CKA workflow to onboard developer `alice` (in group `order-devs`) with read-only access to Pods in `order-system`:
+
+1. **Generate a private key and OpenSSL CSR** (CN = username, O = group):
+   ```bash
+   openssl genrsa -out alice.key 2048
+   openssl req -new -key alice.key -out alice.csr \
+     -subj "/CN=alice/O=order-devs"
+   ```
+2. **Base64-encode the CSR on one single line** and submit a `CertificateSigningRequest` (`certificates.k8s.io/v1`):
+   ```bash
+   REQ_B64=$(cat alice.csr | base64 | tr -d '\n')
+   cat <<EOF | kubectl apply -f -
+   apiVersion: certificates.k8s.io/v1
+   kind: CertificateSigningRequest
+   metadata:
+     name: alice-csr
+   spec:
+     request: ${REQ_B64}
+     signerName: kubernetes.io/kube-apiserver-client
+     expirationSeconds: 86400
+     usages:
+       - client auth
+   EOF
+   ```
+   *(Notice the three required fields for a `kubectl` user certificate: `signerName: kubernetes.io/kube-apiserver-client`, `usages: ["client auth"]`, and single-line base64 `request`!)*
+3. **Inspect and approve the CSR** as cluster admin:
+   ```bash
+   kubectl get csr
+   kubectl certificate approve alice-csr
+   ```
+   *(To reject a suspicious request, run `kubectl certificate deny <name>`.)*
+4. **Extract the signed certificate** from `.status.certificate`:
+   ```bash
+   kubectl get csr alice-csr -o jsonpath='{.status.certificate}' \
+     | base64 -d > alice.crt
+   ```
+5. **Bind RBAC permissions to `User: alice` and verify** (a signed cert proves *who* `alice` is, not *what* she can do!):
+   ```bash
+   kubectl create role order-pod-reader -n order-system \
+     --verb=get,list,watch --resource=pods
+   kubectl create rolebinding alice-pod-reader -n order-system \
+     --role=order-pod-reader --user=alice
+   kubectl auth can-i get pods -n order-system --as=alice
+   # Expected: yes
+   ```
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"How do you give a Pod access to read one specific Secret without exposing other Secrets in the same namespace?"</em>, answer: Create a dedicated <code>ServiceAccount</code>, create a namespaced <code>Role</code> with <code>apiGroups: [""]</code>, <code>resources: ["secrets"]</code>, <code>verbs: ["get"]</code>, and <code>resourceNames: ["cc-api-creds"]</code> (never <code>list</code>), link them with a <code>RoleBinding</code>, and verify with <code>kubectl auth can-i --as=system:serviceaccount:...</code>.
@@ -189,7 +276,7 @@ spec:
         - name: cybercheck-api
           image: nginx:1.27-alpine
           ports:
-            - containerPort: 8080
+            - containerPort: 80
           env:
             - name: CC_API_KEY
               valueFrom:
@@ -283,6 +370,10 @@ RBAC questions are guaranteed on the CKA exam, and imperative commands save seve
 | Inspect exact rules inside a Role | `kubectl describe role cybercheck-secret-reader -n order-system` |
 | Inspect subjects & roleRef of a Binding | `kubectl describe rolebinding cybercheck-secret-binding -n order-system` |
 | Check which SA a running Pod is using | `kubectl get pod <pod> -n order-system -o jsonpath='{.spec.serviceAccountName}'` |
+| List all kubeconfig contexts | `kubectl config get-contexts` |
+| Switch active kubeconfig context | `kubectl config use-context <context-name>` |
+| List and approve a pending user CSR | `kubectl get csr` and `kubectl certificate approve <csr-name>` |
+| Decode a signed CSR certificate | `kubectl get csr <name> -o jsonpath='{.status.certificate}' \| base64 -d > user.crt` |
 
 ### Fast Imperative CLI Shortcuts
 
@@ -295,7 +386,8 @@ k create sa cybercheck-sa -n order-system
 
 # 2. Generate a Role with exact verb, resource, and resource-name
 k create role cybercheck-secret-reader -n order-system \
-  --verb=get --resource=secrets --resource-name=cc-api-creds $do > 01-role.yaml
+  --verb=get --resource=secrets --resource-name=cc-api-creds \
+  $do > 01-role.yaml
 
 # 3. Generate a RoleBinding linking the ServiceAccount to the Role
 k create rolebinding cybercheck-secret-binding -n order-system \
@@ -304,14 +396,23 @@ k create rolebinding cybercheck-secret-binding -n order-system \
 
 # 4. Generate a ClusterRole and ClusterRoleBinding imperatively
 k create clusterrole node-viewer --verb=get,list,watch --resource=nodes
-k create clusterrolebinding node-viewer-binding --clusterrole=node-viewer --serviceaccount=order-system:shipping-sa
+k create clusterrolebinding node-viewer-binding \
+  --clusterrole=node-viewer \
+  --serviceaccount=order-system:shipping-sa
+
+# 5. Wire a user cert into kubeconfig and switch context
+k config set-credentials alice \
+  --client-certificate=alice.crt --client-key=alice.key
+k config set-context alice-order \
+  --cluster=kubernetes --user=alice --namespace=order-system
+k config use-context alice-order
 ```
 
 ---
 
-## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
+## Section G: End-of-Day CKA Practice Exam Questions (3 Tasks)
 
-Complete both tasks in a practice cluster before checking the solutions.
+Complete all three tasks in a practice cluster before checking the solutions.
 
 ### Task 1: Least-Privilege ServiceAccount & Role Chain (Target: 6 Minutes)
 - **Namespace:** `order-system` (create if missing).
@@ -331,6 +432,15 @@ Complete both tasks in a practice cluster before checking the solutions.
   4. Bind `order-pod-inspector` to `shipping-sa` **only inside `order-system`** (do NOT use a `ClusterRoleBinding`).
   5. Verify `shipping-sa` can `list pods` in `order-system` but **cannot** `list pods` in `default`.
 
+### Task 3: User CSR Approval, RBAC & Kubeconfig Context (Target: 8 Minutes)
+- **Namespace:** `order-system`.
+- **Requirements:**
+  1. Generate a private key `/tmp/alice.key` and CSR `/tmp/alice.csr` with subject `/CN=alice/O=order-devs`.
+  2. Create a `CertificateSigningRequest` (`certificates.k8s.io/v1`) named `alice-csr` with `signerName: kubernetes.io/kube-apiserver-client` and `usages: ["client auth"]`, then approve it.
+  3. Decode the approved certificate to `/tmp/alice.crt`.
+  4. Grant user `alice` `get` and `list` permissions on `pods` in `order-system` via Role `alice-pod-reader` and RoleBinding `alice-pod-reader-binding`.
+  5. Add credentials for `alice` and a context named `alice-order` (with namespace `order-system`) to kubeconfig without permanently leaving your admin context, and verify with `kubectl auth can-i get pods -n order-system --as=alice`.
+
 ---
 
 ### Solution & Verification
@@ -340,15 +450,20 @@ Complete both tasks in a practice cluster before checking the solutions.
 
 ```bash
 kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl create secret generic cc-api-creds -n order-system --from-literal=api-key=test-secret-123
+kubectl create secret generic cc-api-creds -n order-system \
+  --from-literal=api-key=test-secret-123
 kubectl create sa cybercheck-sa -n order-system
-kubectl create role cc-reader -n order-system --verb=get --resource=secrets --resource-name=cc-api-creds
-kubectl create rolebinding cc-reader-binding -n order-system --role=cc-reader --serviceaccount=order-system:cybercheck-sa
+kubectl create role cc-reader -n order-system \
+  --verb=get --resource=secrets --resource-name=cc-api-creds
+kubectl create rolebinding cc-reader-binding -n order-system \
+  --role=cc-reader --serviceaccount=order-system:cybercheck-sa
 
 # Verification
-kubectl auth can-i get secret/cc-api-creds -n order-system --as=system:serviceaccount:order-system:cybercheck-sa
+kubectl auth can-i get secret/cc-api-creds -n order-system \
+  --as=system:serviceaccount:order-system:cybercheck-sa
 # Expected: yes
-kubectl auth can-i list secrets -n order-system --as=system:serviceaccount:order-system:cybercheck-sa
+kubectl auth can-i list secrets -n order-system \
+  --as=system:serviceaccount:order-system:cybercheck-sa
 # Expected: no
 ```
 </div>
@@ -359,19 +474,71 @@ kubectl auth can-i list secrets -n order-system --as=system:serviceaccount:order
 ```bash
 kubectl create sa shipping-sa -n order-system
 kubectl run shipping-probe -n order-system --image=nginx:1.27-alpine \
-  --dry-run=client -o yaml --overrides='{"spec":{"serviceAccountName":"shipping-sa"}}' | kubectl apply -f -
+  --dry-run=client -o yaml \
+  --overrides='{"spec":{"serviceAccountName":"shipping-sa"}}' \
+  | kubectl apply -f -
 
 kubectl create clusterrole order-pod-inspector --verb=get,list --resource=pods
-# Use RoleBinding (NOT ClusterRoleBinding) to scope a ClusterRole to one namespace!
+# Use RoleBinding (NOT ClusterRoleBinding) to scope a ClusterRole to 1 NS!
 kubectl create rolebinding shipping-pod-read -n order-system \
   --clusterrole=order-pod-inspector --serviceaccount=order-system:shipping-sa
 
 # Verification
-kubectl get pod shipping-probe -n order-system -o jsonpath='{.spec.serviceAccountName}{"\n"}'
+kubectl get pod shipping-probe -n order-system \
+  -o jsonpath='{.spec.serviceAccountName}{"\n"}'
 # Expected: shipping-sa
-kubectl auth can-i list pods -n order-system --as=system:serviceaccount:order-system:shipping-sa
+kubectl auth can-i list pods -n order-system \
+  --as=system:serviceaccount:order-system:shipping-sa
 # Expected: yes
-kubectl auth can-i list pods -n default --as=system:serviceaccount:order-system:shipping-sa
+kubectl auth can-i list pods -n default \
+  --as=system:serviceaccount:order-system:shipping-sa
 # Expected: no
+```
+</div>
+
+<div class="callout-solution">
+<strong>Task 3 Solution & Verification:</strong>
+
+```bash
+# 1. Generate key & OpenSSL CSR
+openssl genrsa -out /tmp/alice.key 2048
+openssl req -new -key /tmp/alice.key -out /tmp/alice.csr \
+  -subj "/CN=alice/O=order-devs"
+
+# 2. Submit and approve Kubernetes CSR
+REQ_B64=$(base64 < /tmp/alice.csr | tr -d '\n')
+cat <<EOF | kubectl apply -f -
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata:
+  name: alice-csr
+spec:
+  request: ${REQ_B64}
+  signerName: kubernetes.io/kube-apiserver-client
+  expirationSeconds: 86400
+  usages:
+    - client auth
+EOF
+kubectl certificate approve alice-csr
+
+# 3. Extract signed cert
+kubectl get csr alice-csr -o jsonpath='{.status.certificate}' \
+  | base64 -d > /tmp/alice.crt
+
+# 4. Bind least-privilege Role to user alice
+kubectl create role alice-pod-reader -n order-system \
+  --verb=get,list --resource=pods
+kubectl create rolebinding alice-pod-reader-binding -n order-system \
+  --role=alice-pod-reader --user=alice
+
+# 5. Add kubeconfig credentials & context, then verify
+CLUSTER=$(kubectl config view -o jsonpath='{.clusters[0].name}')
+kubectl config set-credentials alice \
+  --client-certificate=/tmp/alice.crt --client-key=/tmp/alice.key
+kubectl config set-context alice-order \
+  --cluster="${CLUSTER}" --user=alice --namespace=order-system
+kubectl config get-contexts
+kubectl auth can-i get pods -n order-system --as=alice
+# Expected: yes
 ```
 </div>

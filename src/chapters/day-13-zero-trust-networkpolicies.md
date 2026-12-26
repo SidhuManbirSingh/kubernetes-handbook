@@ -104,6 +104,19 @@ However, **initial connections** are checked on **both ends**:
 
 If either side is missing its rule, the connection will hang and time out.
 
+### 6. CNI Plugin Architecture & Policy Enforcement (`/etc/cni/net.d/`)
+Kubernetes itself does **not** assign Pod IP addresses or drop blocked packets. Instead, it delegates Pod networking to a **CNI (Container Network Interface)** plugin:
+1. When a Pod is scheduled onto a Worker Node, `kubelet` tells the container runtime (`containerd`) to set up the Pod's network sandbox.
+2. The container runtime reads the active JSON configuration file inside **`/etc/cni/net.d/`** (for example, `10-calico.conflist` or `05-cilium.conflist`—alphabetically first wins) and invokes the matching plugin binaries inside **`/opt/cni/bin/`**.
+3. The CNI allocates an IP from the node's Pod CIDR, wires a virtual Ethernet pair (`veth`) into the Pod's network namespace, and programs routes across nodes.
+
+**Why CNI Choice Matters for `NetworkPolicy`:**
+- **Calico** watches `NetworkPolicy` objects and enforces them via Linux `iptables` or eBPF rules on each node.
+- **Cilium** enforces `NetworkPolicy` directly inside the Linux kernel via **eBPF** (and supports L7 extensions via `CiliumNetworkPolicy`).
+- **Flannel** provides simple flat overlay networking only—it **does not enforce `NetworkPolicy` objects at all**! Applying `default-deny-all` on a Flannel-only cluster succeeds in the API Server, yet all traffic stays wide open.
+
+On the CKA exam, if a `NetworkPolicy` appears to have zero effect or Pods fail to get IPs (`NetworkPluginNotReady`), inspect `/etc/cni/net.d/` on the node and verify that Calico/Cilium DaemonSet Pods are `Running` in `kube-system`.
+
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We applied a strict Egress NetworkPolicy to a microservice and suddenly it cannot resolve internal Service names—what happened?"</em>, answer: Applying any Egress <code>NetworkPolicy</code> isolates all outgoing traffic, including DNS lookups. You must explicitly allow <code>UDP</code> and <code>TCP</code> port <code>53</code> egress to the <code>kube-system</code> namespace (specifically Pods matching <code>k8s-app: kube-dns</code>).
 </div>
@@ -266,17 +279,21 @@ Trace how every Egress rule on the caller pairs with an Ingress rule on the rece
    ==> Isolates ALL Pods in order-system (Ingress + Egress blocked)
 
 Chain 1 (DNS):
-  [01-cybercheck-egress] & [02-shipping-egress] --(UDP/TCP :53)--> [kube-system: k8s-app=kube-dns]
+  [01-cybercheck-egress] & [02-shipping-egress]
+     --(UDP/TCP :53)--> [kube-system: k8s-app=kube-dns]
 
 Chain 2 (cybercheck -> customer-db & External API):
-  [Pod: app=cybercheck] --(TCP :5432)--> [03-db-ingress: customer-db-ingress] --> [Pod: app=customer-db]
-                        --(TCP :443)---> [ipBlock 0.0.0.0/0 except RFC1918] --> [Credit Card API]
+  [Pod: app=cybercheck]
+     --(TCP :5432)--> [customer-db-ingress] --> [Pod: app=customer-db]
+     --(TCP :443)---> [0.0.0.0/0 except RFC1918] --> [Credit Card API]
 
 Chain 3 (shipping -> customer-db):
-  [Pod: app=shipping]   --(TCP :5432)--> [03-db-ingress: customer-db-ingress] --> [Pod: app=customer-db]
+  [Pod: app=shipping]
+     --(TCP :5432)--> [customer-db-ingress] --> [Pod: app=customer-db]
 
 Chain 4 (shipping -> inventory-db):
-  [Pod: app=shipping]   --(TCP :5432)--> [03-db-ingress: inventory-db-ingress] -> [Pod: app=inventory-db]
+  [Pod: app=shipping]
+     --(TCP :5432)--> [inventory-db-ingress] -> [Pod: app=inventory-db]
 ```
 
 ---
@@ -379,6 +396,7 @@ NetworkPolicies have no `kubectl create netpol` imperative command, so fast insp
 | Check Pod labels to verify `podSelector` matches | `kubectl get pods -n order-system --show-labels` |
 | Check namespace labels (e.g. `kube-system`) | `kubectl get ns --show-labels` |
 | Verify a policy-enforcing CNI is running | `kubectl get pods -n kube-system \| grep -E "calico\|cilium\|weave"` |
+| Inspect active CNI config on a Worker Node (SSH) | `ls -la /etc/cni/net.d/ && cat /etc/cni/net.d/*` |
 | Test DNS resolution from inside `cybercheck` | `kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db` |
 | Test TCP port connectivity (2s timeout) | `kubectl exec -n order-system deploy/cybercheck -- nc -zv -w 2 customer-db 5432` |
 | Verify blocked traffic actually times out | `kubectl exec -n order-system deploy/shipping -- nc -zv -w 2 1.1.1.1 443` |

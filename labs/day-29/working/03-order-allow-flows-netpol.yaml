@@ -33,3 +33,23 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-customer-db-ingress
+  namespace: order-system             # [LINK D] Required under default-deny!
+spec:
+  podSelector:
+    matchLabels:
+      app: customer-db                # [LINK C] Allows Ingress to customer-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ecommerce          # Only ecommerce can connect on 5432
+      ports:
+        - protocol: TCP
+          port: 5432

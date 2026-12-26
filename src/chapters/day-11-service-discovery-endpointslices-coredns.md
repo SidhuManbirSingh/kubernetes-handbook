@@ -15,9 +15,10 @@ Before we trace a single DNS lookup or packet across `order-system`, let us defi
 | **ClusterIP** | The default Service type. It gives your app an internal-only virtual IP reachable from inside the cluster (such as `cybercheck-svc:80`). |
 | **NodePort** | Exposes a Service on a static port (`30000–32767`) on **every** Worker Node's IP address so external traffic can enter the cluster. |
 | **LoadBalancer** | Asks the cloud provider (AWS, GCP, Azure) to provision an external load balancer that forwards internet traffic to your Service's `NodePort`. |
+| **ExternalName** | A Service that maps a Kubernetes DNS name to an external hostname via a DNS `CNAME` record (such as `creditcard-api` -> `api.payments.example.com`) with no ClusterIP or proxying. |
 | **Headless Service** | A Service with `clusterIP: None`. Instead of load-balancing behind one virtual IP, DNS returns the **direct Pod IP addresses** (used by `customer-db-headless`). |
 | **EndpointSlice** | The live address book Kubernetes maintains for every Service, listing the exact `PodIP:targetPort` pairs of all **Ready** matching Pods. |
-| **kube-proxy** | The network agent on every Worker Node that watches Services and `EndpointSlices`, writing `iptables` or `IPVS` rules to forward traffic. |
+| **kube-proxy** | The network agent on every Worker Node that watches Services and `EndpointSlices`, writing `iptables`, `IPVS`, or `nftables` rules to forward traffic. |
 | **CoreDNS** | The cluster's internal DNS server (running in `kube-system`) that translates names like `shipping-svc` into the Service's virtual IP. |
 | **FQDN** | "Fully Qualified Domain Name." Every Service gets `<svc>.<namespace>.svc.cluster.local` (for example, `shipping-svc.order-system.svc.cluster.local`). |
 | **Readiness Gate / Probe** | A health check on a Pod. If a Pod fails its Readiness Probe, Kubernetes removes its IP from the `EndpointSlice` until it recovers. |
@@ -44,33 +45,58 @@ Think of Kubernetes Service Discovery like a **large corporate office building**
 
 Let us trace what happens when `ecommerce` calls `cybercheck-svc:80` and `customer-db-0.customer-db-headless:5432` inside `order-system`.
 
-### 1. The Four Service Types Compared
+### 1. The Five Service Patterns Compared
 
 | Service Type | Reachable From | Virtual IP? | Typical Use in `order-system` |
 |---|---|---|---|
 | **`ClusterIP`** | Inside cluster only | Yes | `cybercheck-svc` (`:80 -> 8081`), `shipping-svc` (`:80 -> 8082`) |
 | **`NodePort`** | Inside cluster + `<NodeIP>:<30000-32767>` | Yes | Lab/on-prem external access to `ecommerce-svc` (`:30080`) |
 | **`LoadBalancer`** | Internet via cloud LB + `NodePort` + `ClusterIP` | Yes | Production external entry point |
+| **`ExternalName`** | Inside cluster (DNS `CNAME` alias) | **No** | Alias `creditcard-api` to `api.payments.example.com` |
 | **`Headless` (`clusterIP: None`)** | Inside cluster (direct Pod IPs) | **No** | `customer-db-headless` (`:5432`), `inventory-db-headless` (`:5432`) |
 
-### 2. How `EndpointSlices` and `kube-proxy` Route Traffic
+Note on **`ExternalName`**: it has no `selector` and creates no `EndpointSlice`. When `cybercheck` resolves `creditcard-api.order-system.svc.cluster.local`, `CoreDNS` simply returns a `CNAME` pointing to `spec.externalName`. This lets you swap an external SaaS hostname without redeploying application code.
+
+### 2. How `EndpointSlices` and `kube-proxy` Modes Route Traffic
 When you create `cybercheck-svc` with `selector: app: cybercheck`, Kubernetes does **not** route to the `Deployment` object. Instead, the EndpointSlice controller watches all Pods in `order-system` with label `app: cybercheck`:
 1. Only Pods that are **Running** and passing their **Readiness Probe** are marked `Ready: true` in the `EndpointSlice`.
-2. Every Worker Node's `kube-proxy` watches that `EndpointSlice` and updates Linux `iptables` (or `IPVS`) rules.
+2. Every Worker Node's `kube-proxy` watches that `EndpointSlice` and programs Linux kernel packet-forwarding rules using one of three proxy modes:
+   - **`iptables` (classic default):** Writes sequential Netfilter rules. Simple and ubiquitous, but slows down at massive scale (thousands of Services) because packets walk a linear chain (`O(n)`).
+   - **`IPVS` (IP Virtual Server):** Uses kernel hash tables (`O(1)` lookup) and supports advanced load-balancing algorithms (least-connection, weighted round-robin).
+   - **`nftables` (modern Linux successor):** Replaces legacy `iptables` with a faster, atomic kernel packet-filtering framework (`O(1)` map lookups and cleaner incremental updates without rewriting entire rule tables).
 3. When `ecommerce` sends a packet to `cybercheck-svc`'s `ClusterIP` (`10.96.45.10:80`), the kernel intercepts the packet on the node and rewrites the destination (DNAT) to one of the Ready Pod IPs (`10.244.2.19:8081`).
 
 Why `EndpointSlices` instead of the older `Endpoints` object? In large clusters with thousands of Pods behind one Service, a single `Endpoints` object became huge and slow to sync. `EndpointSlices` split endpoints into smaller chunks (up to 100 endpoints per slice) and support dual-stack IPv4/IPv6.
 
-### 3. How `CoreDNS` Resolves Names Across Namespaces
-Inside every Pod in `order-system`, `kubelet` writes `/etc/resolv.conf` pointing to the `kube-dns` (`CoreDNS`) Service IP (`10.96.0.10`), along with a `search` list:
+### 3. How `CoreDNS` Works (`Corefile`, Service FQDNs & Pod DNS)
+`CoreDNS` runs as a Deployment in `kube-system` behind the `kube-dns` Service (`10.96.0.10`), configured by the **`coredns` ConfigMap** (`Corefile`):
+
+```text
+.:53 {
+    errors
+    health
+    kubernetes cluster.local in-addr.arpa ip6.arpa {
+       pods insecure
+       fallthrough in-addr.arpa ip6.arpa
+    }
+    forward . /etc/resolv.conf   # Sends external domains upstream
+    cache 30                     # Caches answers for 30s
+    loop                         # Detects forwarding loops
+    reload                       # Auto-reloads ConfigMap edits
+}
+```
+
+Inside every Pod in `order-system`, `kubelet` writes `/etc/resolv.conf` pointing to `10.96.0.10`, along with a `search` list:
 ```text
 nameserver 10.96.0.10
 search order-system.svc.cluster.local svc.cluster.local cluster.local
 options ndots:5
 ```
-Because of that `search` list:
-- **Same namespace (`order-system` -> `order-system`):** `ecommerce` can simply call `http://cybercheck-svc:80` or `http://shipping-svc:80`. CoreDNS expands `cybercheck-svc` to `cybercheck-svc.order-system.svc.cluster.local`.
-- **Cross-namespace (for example, `monitoring` -> `order-system`):** A Pod in `monitoring` calling `cybercheck-svc` alone will fail, because its search path checks `monitoring.svc.cluster.local`! It **must** use `cybercheck-svc.order-system` or the full FQDN `cybercheck-svc.order-system.svc.cluster.local`.
+Because of that `search` list and the `CoreDNS` `kubernetes` plugin, two standard DNS record formats exist across the cluster:
+- **Service FQDN (`<svc>.<ns>.svc.cluster.local`):**
+  - **Same namespace (`order-system` -> `order-system`):** `ecommerce` can simply call `http://cybercheck-svc:80` or `http://shipping-svc:80`. CoreDNS expands `cybercheck-svc` to `cybercheck-svc.order-system.svc.cluster.local`.
+  - **Cross-namespace (`monitoring` -> `order-system`):** A Pod in `monitoring` calling `cybercheck-svc` alone will fail, because its search path checks `monitoring.svc.cluster.local`! It **must** use `cybercheck-svc.order-system` or the full FQDN `cybercheck-svc.order-system.svc.cluster.local`.
+- **Pod DNS (`<pod-ip-dashed>.<ns>.pod.cluster.local`):** Every Pod also gets an automatic A record by replacing dots in its IP with dashes. For example, a Pod at `10.244.2.19` in `order-system` resolves at `10-244-2-19.order-system.pod.cluster.local`.
 
 ### 4. Headless Services (`clusterIP: None`) and StatefulSet DNS
 When `customer-db-headless` sets `clusterIP: None`, `kube-proxy` does not create a virtual IP. Instead, `CoreDNS` returns **A records** directly for each matching Pod:
@@ -265,23 +291,24 @@ Trace how Services, Ports, Headless DNS, and CoreDNS link together across all fi
 
 ```text
 Chain 1 (Service Selector -> Pod Labels -> EndpointSlice):
-  cybercheck-svc (app: cybercheck)  ==[LINK B]==>  cybercheck Pods  --> EndpointSlice (:8081)
-  shipping-svc   (app: shipping)    ==[LINK B2]==> shipping Pods    --> EndpointSlice (:8082)
-  ecommerce-svc  (app: ecommerce)   ==[LINK B3]==> ecommerce Pods   --> EndpointSlice (:8080)
+  cybercheck-svc (app: cybercheck) ==[B]==>  cybercheck Pods -> EndpointSlice (:8081)
+  shipping-svc   (app: shipping)   ==[B2]==> shipping Pods   -> EndpointSlice (:8082)
+  ecommerce-svc  (app: ecommerce)  ==[B3]==> ecommerce Pods  -> EndpointSlice (:8080)
 
 Chain 2 (Service Port -> targetPort -> containerPort):
-  ecommerce-svc  :80  --targetPort--> 8080  ==[LINK C3]==> containerPort: 8080 (NodePort 30080)
-  cybercheck-svc :80  --targetPort--> 8081  ==[LINK C]===> containerPort: 8081
-  shipping-svc   :80  --targetPort--> 8082  ==[LINK C2]==> containerPort: 8082
+  ecommerce-svc  :80 -> targetPort: 8080 ==[C3]=> containerPort: 8080 (NodePort 30080)
+  cybercheck-svc :80 -> targetPort: 8081 ==[C]==> containerPort: 8081
+  shipping-svc   :80 -> targetPort: 8082 ==[C2]=> containerPort: 8082
 
 Chain 3 (Headless Service -> StatefulSet Stable Pod DNS):
-  [customer-db-headless: clusterIP: None] <==[LINK D]== [StatefulSet.serviceName]
-    CoreDNS A record: customer-db-0.customer-db-headless.order-system.svc.cluster.local
+  [customer-db-headless: clusterIP: None] <==[D]== [StatefulSet.serviceName]
+    CoreDNS A record:
+      customer-db-0.customer-db-headless.order-system.svc.cluster.local
 
 Chain 4 (CoreDNS Namespace Scope):
   [00-namespace.yaml: order-system]
     Inside order-system:  "cybercheck-svc:80" resolves via search domain
-    Outside order-system: "cybercheck-svc.order-system.svc.cluster.local:80" required
+    Outside order-system: "cybercheck-svc.order-system.svc.cluster.local:80"
 ```
 
 ---
@@ -366,8 +393,10 @@ Service & Networking questions make up 20% of the CKA exam. Keep these fast insp
 | Test HTTP connectivity to a Service from inside cluster | `kubectl run curl-test --image=curlimages/curl --rm -it --restart=Never -n order-system -- curl -sI http://cybercheck-svc` |
 | Inspect `CoreDNS` Pods and ConfigMap (`Corefile`) | `kubectl get pods -n kube-system -l k8s-app=kube-dns` |
 | View `CoreDNS` Corefile configuration | `kubectl get cm coredns -n kube-system -o yaml` |
+| Check `kube-proxy` mode (`iptables`/`ipvs`/`nftables`) | `kubectl get cm kube-proxy -n kube-system -o yaml \| grep mode` |
 | Create a `ClusterIP` Service imperatively | `kubectl expose deploy cybercheck -n order-system --name=cybercheck-svc --port=80 --target-port=8081` |
 | Create a `NodePort` Service imperatively | `kubectl create svc nodeport ecommerce-svc -n order-system --tcp=80:8080 --node-port=30080` |
+| Create an `ExternalName` Service imperatively | `kubectl create svc externalname creditcard-api -n order-system --external-name=api.payments.example.com` |
 
 ---
 
@@ -402,12 +431,17 @@ Solve both tasks inside `order-system` on your practice cluster before checking 
 kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
 
 # 1. Create shipping Deployment and ClusterIP Service shipping-svc
-kubectl create deploy shipping -n order-system --image=nginx:1.27-alpine --replicas=2 --port=8082
-kubectl expose deploy shipping -n order-system --name=shipping-svc --port=80 --target-port=8082
+kubectl create deploy shipping -n order-system \
+  --image=nginx:1.27-alpine --replicas=2 --port=8082
+kubectl expose deploy shipping -n order-system \
+  --name=shipping-svc --port=80 --target-port=8082
 
-# 2. Create ecommerce Deployment and NodePort Service ecommerce-svc (nodePort 30080)
-kubectl create deploy ecommerce -n order-system --image=nginx:1.27-alpine --replicas=2 --port=8080
-kubectl expose deploy ecommerce -n order-system --name=ecommerce-svc --type=NodePort --port=80 --target-port=8080 --dry-run=client -o yaml | \
+# 2. Create ecommerce Deployment and NodePort Service ecommerce-svc (30080)
+kubectl create deploy ecommerce -n order-system \
+  --image=nginx:1.27-alpine --replicas=2 --port=8080
+kubectl expose deploy ecommerce -n order-system \
+  --name=ecommerce-svc --type=NodePort --port=80 --target-port=8080 \
+  --dry-run=client -o yaml | \
   sed 's/targetPort: 8080/targetPort: 8080\n      nodePort: 30080/' | \
   kubectl apply -f -
 

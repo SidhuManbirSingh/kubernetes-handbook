@@ -3,6 +3,11 @@ kind: Kustomization
 namespace: order-system                # [LINK C] Forces namespace on all items
 resources:
   - ../../base                         # [LINK B] Pulls base/deployment.yaml
+configMapGenerator:
+  - name: shipping-config              # [LINK C] Generates hashed ConfigMap
+    literals:
+      - SHIPPING_REGION=us-east-1
+      - LOG_LEVEL=info
 images:
   - name: nginxinc/nginx-unprivileged
     newTag: "1.27-alpine"              # [LINK C] Pins exact prod image tag

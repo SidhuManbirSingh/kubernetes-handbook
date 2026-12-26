@@ -1,13 +1,13 @@
 # Kubernetes in the AI Era — Interactive 30-Day CKA Handbook
 
 **Live Interactive Web Handbook:** https://sidhumanbirsingh.github.io/kubernetes-handbook/  
-**Direct Full 30-Day Master PDF (376 pages):** https://sidhumanbirsingh.github.io/kubernetes-handbook/Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf
+**Direct Full 30-Day Master PDF (400 pages):** https://sidhumanbirsingh.github.io/kubernetes-handbook/Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf
 
 > *"Master what's inside. Crack the CKA. Get hired."*
 
 A complete, plain-English, 30-day textbook and lab repository for learning Kubernetes in the AI-coding era—focused **70%** on reading multi-file YAML, tracing the 4 File-Connection Chains, auditing AI-generated manifests, and debugging live clusters, and **30%** on fast `kubectl` imperative commands for the CKA exam.
 
-## What's Inside (376 Pages &bull; 77,261 Words &bull; 157 YAML Labs)
+## What's Inside (400 Pages &bull; 85,287 Words &bull; 157 YAML Labs &bull; 100% CNCF CKA Audited)
 
 - **Part I — 8-Chart Black & White Print-Friendly Visual Learning Atlas:**
   1. 30-Day CKA Roadmap & Exam Weights

@@ -1,7 +1,7 @@
 # Day 14: Week 2 Networking & Storage Troubleshooting Lab
 
-**CKA Exam Domain:** Troubleshooting (30%) + Services & Networking (20%) + Storage (10%)  
-**Online Order System Focus:** End-to-end Week 2 triage across `order-system`—tracing broken `StorageClass` (`fast-ssd`) and PVCs (`pg-data`, `inv-data`), `EndpointSlice` mismatches (`ecommerce-svc` `:80` -> `8080`), Gateway API (`order-gw-class` -> `order-gateway` -> `order-httproute`), and Zero-Trust `NetworkPolicy` blocks (`cybercheck`, `shipping`, CoreDNS `:53`).
+**CKA Exam Domain:** Troubleshooting (30%) + Services & Networking (20%) + Workloads & Scheduling (15%) + Storage (10%)  
+**Online Order System Focus:** End-to-end Week 2 triage across `order-system`—tracing broken `StorageClass` (`fast-ssd`) and PVCs (`pg-data`, `inv-data`), scheduling/resource blocks (taints, `nodeAffinity`, `ResourceQuota`, `OOMKilled`, `HPA`), `EndpointSlice` mismatches (`ecommerce-svc` `:80` -> `8080`), Gateway API (`order-gw-class` -> `order-gateway` -> `order-httproute`), and Zero-Trust `NetworkPolicy` blocks (`cybercheck`, `shipping`, CoreDNS `:53`).
 
 ---
 
@@ -11,8 +11,9 @@ Before we jump into our Week 2 troubleshooting lab, let us review every diagnost
 
 | Keyword | Plain-English Meaning |
 |---|---|
-| **Troubleshooting Methodology** | A repeatable, step-by-step checklist (Storage -> Pods -> Services -> DNS/NetworkPolicy -> Gateway/Ingress) so you never guess randomly under exam pressure. |
+| **Troubleshooting Methodology** | A repeatable, step-by-step checklist (Storage & Scheduling -> Pods & Resources -> Services -> DNS/NetworkPolicy -> Gateway/Ingress) so you never guess randomly under exam pressure. |
 | **Unbound PVC (`Pending`)** | A `PersistentVolumeClaim` (`pg-data` or `inv-data`) that has not been matched to a real `PersistentVolume` disk yet, freezing any database Pod that mounts it. |
+| **Scheduling / Quota Block** | A Pod stuck `Pending` (or never created by its ReplicaSet) due to untolerated node taints, `nodeAffinity` mismatches, `Insufficient cpu`, or a missing `LimitRange` under a `ResourceQuota`. |
 | **`StorageClass` (`fast-ssd`)** | The disk blueprint that tells Kubernetes which CSI storage driver to call when creating new volumes for `customer-db` and `inventory-db`. |
 | **`WaitForFirstConsumer`** | A `StorageClass` binding mode that waits to create or bind a disk until a Pod using that PVC is scheduled onto a specific Worker Node. |
 | **`EndpointSlice`** | The live address list attached to a `Service`. If it is empty (`<none>`), the `Service` selector does not match any `Ready` Pods. |
@@ -42,16 +43,21 @@ In this lab, you will practice diagnosing all four layers calmly and systematica
 
 When a user reports *"orders.example.com is down!"*, beginners immediately start deleting Pods and hoping Kubernetes magically fixes it. Senior engineers—and fast CKA test-takers—follow a **4-Layer Bottom-Up Triage Playbook**.
 
-### Layer 1: Check Pods & Storage (`fast-ssd`, `pg-data`, `inv-data`)
+### Layer 1: Check Storage, Scheduling & Resources (`fast-ssd`, Taints, Quotas, `OOMKilled`)
 Always start at the foundation:
 ```bash
-kubectl get pods,pvc -n order-system
+kubectl get pods,pvc,hpa -n order-system -o wide
 ```
-If `customer-db` or `inventory-db` is stuck in **`Pending`**, run `kubectl describe pod <pod> -n order-system` and look at the **Events** table at the bottom:
+If a Deployment shows `0/2` replicas and **no Pods exist at all**, inspect the `ReplicaSet` (`kubectl describe rs -n order-system`) for `ResourceQuota` rejections (`must specify requests.cpu,requests.memory`).
+
+If `customer-db`, `inventory-db`, or `ecommerce` is stuck in **`Pending`** or **`CrashLoopBackOff`**, run `kubectl describe pod <pod> -n order-system` and check `Last State` and `Events`:
 - **`pod has unbound immediate PersistentVolumeClaims`:** Check `kubectl get pvc -n order-system` and `kubectl describe pvc pg-data -n order-system`.
   - Does `spec.storageClassName` match an existing `StorageClass` (`fast-ssd`)? A single typo like `fast-nvme` leaves the PVC `Pending` forever.
-  - Does `spec.accessModes` match what the CSI driver supports (for example, `ReadWriteOnce` vs `ReadWriteMany` on block storage)?
+  - Does `spec.accessModes` match what the CSI driver supports (`ReadWriteOnce` vs `ReadWriteMany` on block storage)?
   - If `StorageClass` uses `volumeBindingMode: WaitForFirstConsumer`, remember that a `Pending` PVC is normal *until* a Pod actually mounts it and gets scheduled.
+- **`0/3 nodes are available: untolerated taint / node(s) didn't match affinity / Insufficient cpu`:** Compare `kubectl get nodes --show-labels` and `kubectl describe node` Taints against the Pod's `tolerations`, `nodeSelector`, `nodeAffinity`, and `resources.requests`.
+- **`OOMKilled` (`Exit Code: 137`):** The container hit its `limits.memory` ceiling. Check `kubectl top pod -n order-system` and raise `limits.memory` (or fix the leak).
+- **`HPA` stuck on `<unknown>/70%`:** Verify the target Deployment defines `resources.requests.cpu` and `Metrics Server` is running.
 
 ### Layer 2: Check Services & EndpointSlices (`ecommerce-svc`, `customer-db`, `inventory-db`)
 Once all Pods are `Running` and `1/1 Ready`, verify that every `Service` has found its backend Pods:
@@ -236,8 +242,9 @@ Trace all four Week 2 chains across Storage, Gateway API, Services, and NetworkP
 
 ```text
 Chain 1 (Storage):
-  [StorageClass: fast-ssd] <--- [PVC: pg-data]  <--- [Pod: customer-db  (/var/lib/postgresql/data)]
-                           <--- [PVC: inv-data] <--- [Pod: inventory-db (/var/lib/postgresql/data)]
+  [StorageClass: fast-ssd]
+     <--- [PVC: pg-data]  <--- [Pod: customer-db  (/var/lib/postgresql/data)]
+     <--- [PVC: inv-data] <--- [Pod: inventory-db (/var/lib/postgresql/data)]
 
 Chain 2 (North-South):
   [External Customer :443] --> [Gateway: order-gateway + order-tls-cert]
@@ -338,7 +345,11 @@ Keep this unified Week 2 Networking & Storage troubleshooting matrix handy for f
 
 | Symptom | First Command to Run | Most Likely Root Cause |
 |---|---|---|
-| DB Pod stuck `Pending` | `kubectl describe pvc pg-data -n order-system` | Wrong `storageClassName` (`fast-ssd`) or `accessModes` mismatch |
+| DB Pod stuck `Pending` (storage) | `kubectl describe pvc pg-data -n order-system` | Wrong `storageClassName` (`fast-ssd`) or `accessModes` mismatch |
+| Pod stuck `Pending` (scheduling) | `kubectl describe pod <pod> -n order-system` | Untolerated node taint, `nodeAffinity` label mismatch, or `Insufficient cpu` |
+| Deployment `0/N`, zero Pods | `kubectl describe rs -n order-system` | `ResourceQuota` active with missing `requests`/`limits` and no `LimitRange` |
+| Container `OOMKilled` (Exit 137) | `kubectl describe pod <pod> -n order-system` | Container exceeded `limits.memory`; raise limit or fix memory leak |
+| `HPA` shows `<unknown>/70%` | `kubectl describe hpa ecommerce-hpa -n order-system` | Target Deployment missing `resources.requests.cpu` (or no Metrics Server) |
 | Service returns `Connection refused` | `kubectl describe svc ecommerce-svc -n order-system` | `targetPort` (`80`) does not match `containerPort` (`8080`) |
 | Service has `<none>` Endpoints | `kubectl get endpointslices -n order-system` | `Service.spec.selector` does not match Pod `labels` |
 | Pod DNS lookup hangs | `kubectl exec -n order-system <pod> -- nslookup customer-db` | `NetworkPolicy` Egress missing `UDP/TCP :53` to `kube-dns` |
@@ -352,18 +363,20 @@ Keep this unified Week 2 Networking & Storage troubleshooting matrix handy for f
 
 Solve both troubleshooting tasks in `order-system` before checking the solutions.
 
-### Task 1: Fix Broken Storage & Service Port Wiring (Target: 8 Minutes)
-- **Context:** In `order-system`, `inventory-db` is stuck `Pending` because its PVC `inv-data` references `storageClassName: standard-hdd` instead of `fast-ssd`, and `ecommerce-svc` is forwarding traffic to `targetPort: 80` instead of `8080`.
+### Task 1: Fix Broken Storage, Scheduling Label & Service Port Wiring (Target: 9 Minutes)
+- **Context:** In `order-system`, `inventory-db` is stuck `Pending` because its PVC `inv-data` references `storageClassName: standard-hdd` instead of `fast-ssd`, `customer-db` is stuck `Pending` waiting for a node labeled `disk=ssd`, and `ecommerce-svc` forwards traffic to `targetPort: 80` instead of `8080`.
 - **Requirements:**
   1. Recreate `inv-data` PVC in `order-system` using `storageClassName: fast-ssd` (`ReadWriteOnce`, `5Gi`)—remember `spec.storageClassName` is immutable on an existing PVC!
-  2. Patch `ecommerce-svc` in `order-system` so `targetPort` is `8080`.
-  3. Verify `inv-data` is `Bound` (or `WaitForFirstConsumer` ready for its Pod) and `ecommerce-svc` shows `TargetPort: 8080/TCP`.
+  2. Label a schedulable node in your cluster with `disk=ssd` so `customer-db`'s `nodeAffinity` (`disk In [ssd]`) can schedule.
+  3. Patch `ecommerce-svc` in `order-system` so `targetPort` is `8080`.
+  4. Verify `inv-data` uses `fast-ssd`, your node shows `disk=ssd`, and `ecommerce-svc` shows `TargetPort: 8080/TCP`.
 
-### Task 2: Diagnose & Fix a Blocked `cybercheck` Zero-Trust Arrow (Target: 9 Minutes)
-- **Context:** `cybercheck` (`app: cybercheck`) in `order-system` cannot resolve `customer-db` or reach the external Credit Card Company API (`:443`) because `cybercheck-egress` is missing CoreDNS (`:53`) and `customer-db-ingress` only allows `app: shipping`.
+### Task 2: Fix `order-httproute` Backend Port & Blocked `cybercheck` Zero-Trust Arrow (Target: 9 Minutes)
+- **Context:** External HTTPS requests to `orders.example.com` fail with `503` because `order-httproute` points `backendRefs[0].port` to `8080` instead of `ecommerce-svc` port `80`. At the same time, `cybercheck` (`app: cybercheck`) in `order-system` cannot resolve `customer-db` or reach the external Credit Card Company API (`:443`) because `cybercheck-egress` is missing CoreDNS (`:53`) and `customer-db-ingress` only allows `app: shipping`.
 - **Requirements:**
-  1. Update `cybercheck-egress` in `order-system` to allow `UDP` and `TCP` port `53` to `kube-system` Pods matching `k8s-app: kube-dns`, plus `TCP :5432` to `app: customer-db` and `TCP :443` to `0.0.0.0/0` (excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
-  2. Update `customer-db-ingress` in `order-system` so **both** `app: cybercheck` and `app: shipping` can reach `TCP :5432`.
+  1. Update `order-httproute` in `order-system` so `backendRefs[0]` routes `orders.example.com` (`/`, `PathPrefix`) to `ecommerce-svc` on port `80` (attaching to `order-gateway`, `sectionName: https`).
+  2. Update `cybercheck-egress` in `order-system` to allow `UDP` and `TCP` port `53` to `kube-system` Pods matching `k8s-app: kube-dns`, plus `TCP :5432` to `app: customer-db` and `TCP :443` to `0.0.0.0/0` (excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
+  3. Update `customer-db-ingress` in `order-system` so **both** `app: cybercheck` and `app: shipping` can reach `TCP :5432`.
 
 ---
 
@@ -374,7 +387,7 @@ Solve both troubleshooting tasks in `order-system` before checking the solutions
 
 ```bash
 # 1. Replace inv-data PVC (storageClassName is immutable, so delete & recreate)
-kubectl delete pvc inv-data -n order-system
+kubectl delete pvc inv-data -n order-system --ignore-not-found
 kubectl apply -f - <<EOF
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -390,12 +403,17 @@ spec:
       storage: 5Gi
 EOF
 
-# 2. Patch ecommerce-svc targetPort from 80 to 8080
+# 2. Label a node with disk=ssd so customer-db nodeAffinity can match
+NODE_NAME=$(kubectl get nodes --no-headers | awk 'NR==1{print $1}')
+kubectl label node "$NODE_NAME" disk=ssd --overwrite
+
+# 3. Patch ecommerce-svc targetPort from 80 to 8080
 kubectl patch svc ecommerce-svc -n order-system --type='json' \
   -p='[{"op": "replace", "path": "/spec/ports/0/targetPort", "value": 8080}]'
 
-# 3. Verify
+# 4. Verify storage, node label, and Service wiring
 kubectl get pvc inv-data -n order-system
+kubectl get nodes -l disk=ssd
 kubectl describe svc ecommerce-svc -n order-system
 ```
 </div>
@@ -404,8 +422,28 @@ kubectl describe svc ecommerce-svc -n order-system
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Apply fixed cybercheck-egress and customer-db-ingress
+# 1. Fix order-httproute backendRefs port (8080 -> 80) + Zero-Trust NetPols
 kubectl apply -f - <<EOF
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: order-httproute
+  namespace: order-system
+spec:
+  parentRefs:
+    - name: order-gateway
+      sectionName: https
+  hostnames:
+    - "orders.example.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: ecommerce-svc
+          port: 80
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -472,7 +510,8 @@ spec:
           port: 5432
 EOF
 
-# 2. Verify policies
+# 2. Verify HTTPRoute and NetworkPolicies
+kubectl describe httproute order-httproute -n order-system
 kubectl describe netpol cybercheck-egress customer-db-ingress -n order-system
 ```
 </div>

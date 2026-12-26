@@ -62,7 +62,14 @@ This combination (`maxSurge: 1`, `maxUnavailable: 0`) guarantees **zero-downtime
 All three probes support the same three check mechanisms:
 - **`httpGet`:** Sends an HTTP `GET` request to `path` and `port`. Any `200–399` status code passes.
 - **`tcpSocket`:** Opens a TCP connection to `port`. Passes if the port accepts the connection.
-- **`exec`:** Runs a command inside the container. Passes if exit code is `0`.
+- **`exec`:** Runs a command inside the container. Passes if exit code is `0`. For example, checking a local health file or database utility:
+
+```yaml
+readinessProbe:
+  exec:
+    command: ["sh", "-c", "test -f /tmp/healthy"]
+  periodSeconds: 5
+```
 
 Knowing **which probe to use when** is a classic CKA and interview topic:
 
@@ -85,7 +92,7 @@ Every probe has five timing knobs:
 ### 4. Pausing, Inspecting, and Rolling Back
 If you have multiple edits to make (like changing both an image and a ConfigMap), you can run `kubectl rollout pause deploy/shipping -n order-system`, make your edits, and run `kubectl rollout resume deploy/shipping -n order-system` so Kubernetes triggers only **one** rollout instead of two.
 
-If a rollout goes bad, `kubectl rollout undo deploy/shipping -n order-system` immediately scales the previous ReplicaSet back up—and you can jump to a specific revision with `--to-revision=2` as long as `revisionHistoryLimit` (default `10`) kept it.
+If a rollout goes bad, `kubectl rollout undo deploy/shipping -n order-system` immediately scales the previous ReplicaSet back up—and you can jump to a specific revision with `--to-revision=2` as long as `revisionHistoryLimit` (default `10`) kept it. To populate the `CHANGE-CAUSE` column shown in `kubectl rollout history` (without the deprecated `--record` flag), annotate the Deployment after updating: `kubectl annotate deploy/shipping -n order-system kubernetes.io/change-cause="Upgrade shipping to v2"`.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"What is the difference between a <code>readinessProbe</code> and a <code>livenessProbe</code>?"</em>, answer: <em>"A failing <code>readinessProbe</code> removes the Pod IP from Service <code>EndpointSlices</code> without restarting the container, while a failing <code>livenessProbe</code> tells <code>kubelet</code> to kill and restart the container. We pair <code>maxUnavailable: 0</code> with a <code>readinessProbe</code> so bad releases halt before taking down healthy Pods."</em>

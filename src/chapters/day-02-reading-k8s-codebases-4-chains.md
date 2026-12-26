@@ -51,7 +51,7 @@ Let us walk through each of the **4 File Connection Chains** in detail and see e
 Every workload in `order-system` needs two kinds of identity: **who owns the Pods** and **who the Pods are allowed to act as**.
 
 - **Deployment -> Pod Ownership:** A Deployment uses `spec.selector.matchLabels` to find the Pods it manages. Those labels **must** be a subset of `spec.template.metadata.labels`. If they do not match, `kube-apiserver` rejects the Deployment immediately.
-- **Pod -> ServiceAccount:** Inside `spec.template.spec`, the field `serviceAccountName: ecommerce-sa` links the Pod to a `ServiceAccount` object in the **same namespace**. If `ecommerce-sa` does not exist yet, the Pod stays stuck in `Pending` or fails creation with an admission error from the `ServiceAccount` controller.
+- **Pod -> ServiceAccount:** Inside `spec.template.spec`, the field `serviceAccountName: ecommerce-sa` links the Pod to a `ServiceAccount` object in the **same namespace**. If `ecommerce-sa` does not exist yet, the API Server's `ServiceAccount` admission controller rejects Pod creation, leaving the ReplicaSet stuck at `0` Pods until the ServiceAccount exists.
 
 ### Chain 2: The Traffic Chain
 The Traffic Chain is the number-one source of silent outages in Kubernetes. It connects four separate fields across two files:
@@ -352,12 +352,15 @@ kubectl apply -f labs/day-02/ai-audit-broken/order-service-ai-pr.yaml
 kubectl describe rs -n order-system
 # Fix Deployment serviceAccountName -> ecommerce-sa
 kubectl patch deploy ecommerce -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/template/spec/serviceAccountName","value":"ecommerce-sa"}]'
+  -p='[{"op":"replace","path":"/spec/template/spec/serviceAccountName",
+        "value":"ecommerce-sa"}]'
 
 # 3. Diagnose Pod CreateContainerConfigError (missing ConfigMap ecommerce-cfg)
 kubectl get pods -n order-system
 kubectl patch deploy ecommerce -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/envFrom/0/configMapRef/name","value":"ecommerce-config"}]'
+  -p='[{"op":"replace",
+        "path":"/spec/template/spec/containers/0/envFrom/0/configMapRef/name",
+        "value":"ecommerce-config"}]'
 
 # 4. Fix Service targetPort 80 -> 8080
 kubectl patch svc ecommerce-svc -n order-system --type='json' \
@@ -376,7 +379,8 @@ kubectl exec -n order-system deploy/ecommerce -- env | grep DB_HOST
 ```bash
 # 1. Create shipping-sa and shipping-config imperatively
 kubectl create sa shipping-sa -n order-system
-kubectl create configmap shipping-config -n order-system --from-literal=CARRIER_MODE=express
+kubectl create configmap shipping-config -n order-system \
+  --from-literal=CARRIER_MODE=express
 
 # 2. Save tier=frontend Pod names without headers
 kubectl get pods -n order-system -l tier=frontend --no-headers \

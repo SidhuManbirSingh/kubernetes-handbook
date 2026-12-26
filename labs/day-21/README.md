@@ -3,14 +3,19 @@
 These manifests match **Day 21 (Sections D & E)** in the handbook.
 
 ## 1. Working Manifests (`working/`)
-Apply the `restricted` PSS namespace, `cybercheck-sa` least-privilege RBAC, hardened `cybercheck` Deployment, and `customer-db-pdb`:
+Apply the `restricted` PSS namespace, `cybercheck-sa` least-privilege RBAC, hardened `cybercheck` Deployment, and `customer-db-pdb`, then audit Day 17's Kustomize overlay against `restricted` PSS:
 
 ```bash
 kubectl apply -f working/
-kubectl create secret generic cc-api-creds -n order-system --from-literal=api-key=week3-secret --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic cc-api-creds -n order-system \
+  --from-literal=api-key=week3-secret --dry-run=client -o yaml | kubectl apply -f -
 kubectl rollout status deployment/cybercheck -n order-system
-kubectl auth can-i get secret/cc-api-creds -n order-system --as=system:serviceaccount:order-system:cybercheck-sa
-kubectl auth can-i list secrets -n order-system --as=system:serviceaccount:order-system:cybercheck-sa
+kubectl auth can-i get secret/cc-api-creds -n order-system \
+  --as=system:serviceaccount:order-system:cybercheck-sa
+kubectl auth can-i list secrets -n order-system \
+  --as=system:serviceaccount:order-system:cybercheck-sa
+kubectl kustomize ../day-17/working/kustomize-shipping/overlays/prod \
+  | grep -E "namespace:|runAsNonRoot:|RuntimeDefault|ALL"
 ```
 
 ## 2. AI-Audit Challenge (`ai-audit-broken/`)

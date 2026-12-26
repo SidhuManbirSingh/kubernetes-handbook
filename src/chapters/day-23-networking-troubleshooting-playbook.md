@@ -21,6 +21,8 @@ Before we trace broken packets across `order-system`, let us define every Kubern
 | **Connection Timed Out** | Packets vanished into a black hole with zero reply—the classic signature of a `NetworkPolicy` silently dropping traffic. |
 | **NetworkPolicy** | A Pod-level firewall. As soon as *any* `NetworkPolicy` selects a Pod for `Egress` or `Ingress`, everything not explicitly allowed is **denied**. |
 | **kube-proxy** | The network traffic cop on every Worker Node that programs `iptables` or `IPVS` rules to route `Service` IPs to `EndpointSlice` Pod IPs. |
+| **CNI Plugin (`/etc/cni/net.d/`)** | The Container Network Interface plugin (such as Calico, Cilium, or Flannel) that assigns every Pod an IP address and enforces `NetworkPolicies`. Missing CNI config leaves Nodes `NotReady` and Pods stuck in `ContainerCreating`. |
+| **Gateway / HTTPRoute / Ingress** | North-South HTTP routers that map external paths (like `/api/orders`) to internal `Services`. Misconfigured `parentRefs`, `ingressClassName`, or `backendRefs` ports cause `404`, `502`, or `503` errors. |
 | **ephemeral debug pod** | A temporary Pod (like `busybox` or `nicolaka/netshoot`) launched with `kubectl run` to test DNS (`nslookup`) and HTTP (`wget`/`curl`) from inside `order-system`. |
 
 ---
@@ -64,17 +66,31 @@ If `EndpointSlices` has Pod IPs, check that `Service.spec.ports[*].targetPort` m
 Test DNS from inside a Pod in `order-system`:
 
 ```bash
-kubectl run net-test -n order-system --rm -it --restart=Never --image=busybox:1.36 -- nslookup cybercheck.order-system.svc.cluster.local
+kubectl run net-test -n order-system --rm -it --restart=Never \
+  --image=busybox:1.36 -- \
+  nslookup cybercheck.order-system.svc.cluster.local
 ```
 
-If `nslookup` hangs and times out (`connection timed out; no servers could be reached`), check two things:
-1. **Are `coredns` Pods healthy?** Run `kubectl get pods -n kube-system -l k8s-app=kube-dns` and check `kubectl get svc kube-dns -n kube-system`.
-2. **Is a `NetworkPolicy` blocking UDP/TCP port `53`?** Whenever you create an `Egress` `NetworkPolicy` in `order-system` (for example, locking down `cybercheck` so it only talks to `customer-db:5432`), Kubernetes immediately **blocks DNS** unless you explicitly allow `UDP` and `TCP` port `53` to `kube-system` (`k8s-app: kube-dns`)!
+If `nslookup` hangs and times out (`connection timed out; no servers could be reached`), check these four CoreDNS causes:
+1. **Are `coredns` Pods running and scaled above `0`?** Run `kubectl get deploy,pods -n kube-system -l k8s-app=kube-dns` and verify `kubectl get svc,ep kube-dns -n kube-system` has ready endpoints. If `coredns` was scaled to `0`, run `kubectl scale deploy coredns -n kube-system --replicas=2`.
+2. **Broken `Corefile` ConfigMap or forwarding loop:** Run `kubectl logs -n kube-system -l k8s-app=kube-dns`. If `coredns` is in `CrashLoopBackOff` with `plugin/loop: Loop ... detected` or a syntax error, inspect `kubectl get cm coredns -n kube-system -o yaml` and fix the invalid directive or `forward . /etc/resolv.conf` loop.
+3. **Is a `NetworkPolicy` blocking UDP/TCP port `53`?** Whenever you create an `Egress` `NetworkPolicy` in `order-system` (for example, locking down `cybercheck` so it only talks to `customer-db:5432`), Kubernetes immediately **blocks DNS** unless you explicitly allow `UDP` and `TCP` port `53` to `kube-system` (`k8s-app: kube-dns`)!
+4. **Is `kube-proxy` healthy?** If Pod-to-Pod IPs work but **every** `ClusterIP` Service (including `10.96.0.10` `kube-dns`) times out, inspect the `kube-proxy` DaemonSet (`kubectl get ds,pods -n kube-system -l k8s-app=kube-proxy` and `kubectl logs -n kube-system -l k8s-app=kube-proxy`). A crashing `kube-proxy` stops programming `iptables`/`IPVS` Service routing rules on that Node.
 
 ### 4. Layer 4: Distinguish `Connection Refused` vs. `Connection Timed Out`
 When `curl` or `wget` fails between `ecommerce` and `cybercheck`:
 - **`Connection refused` (instant failure):** No firewall is blocking you! The packet reached the destination, and either `EndpointSlices` is empty, `targetPort` is wrong, or the app process crashed/bound to `127.0.0.1` instead of `0.0.0.0`.
 - **`Connection timed out` (hangs for 5–30 seconds):** A `NetworkPolicy` (either `Egress` on the source Pod or `Ingress` on the destination Pod) is silently dropping packets. Inspect `kubectl get networkpolicy -n order-system` and verify both sides' `podSelector`, `namespaceSelector`, and `ports`.
+
+### 5. Layer 5: Missing/Broken CNI Plugin & Broken `Gateway`/`HTTPRoute`/`Ingress`
+Two additional CKA networking failures sit below Pods (CNI) and above Services (North-South routing):
+- **Broken or missing CNI plugin:** If new Pods stay stuck in `ContainerCreating` with `network plugin is not ready: cni config uninitialized`, or Pods on different Nodes cannot ping each other:
+  1. Check CNI DaemonSet Pods (`kubectl get pods -A | grep -E "calico|cilium|flannel|weave"`).
+  2. SSH to the affected Node and verify CNI configuration files exist in `/etc/cni/net.d/` and binaries exist in `/opt/cni/bin/`.
+  3. Confirm the CNI Pod CIDR matches `kube-controller-manager`'s `--cluster-cidr`.
+- **Broken `Gateway`, `HTTPRoute`, or `Ingress` (`404` / `502` / `503`):**
+  - **`404 Not Found`:** Check `kubectl describe httproute <name> -n order-system` (or `kubectl describe ingress`). Look for mismatched `hostnames`, wrong `PathPrefix`, missing `ingressClassName`, or an unattached `parentRefs.sectionName` (`Accepted: False` in `HTTPRoute` status).
+  - **`502 Bad Gateway` / `503 Service Unavailable`:** Check `ResolvedRefs` on the `HTTPRoute` (`backendRefs` pointing to a wrong Service name or port, or cross-namespace backend missing a `ReferenceGrant`) and verify the backend Service has non-empty `EndpointSlices` and a matching `targetPort`.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We applied a zero-trust Egress NetworkPolicy to our payment service, and suddenly all outbound API calls fail with DNS resolution timeouts—why?"</em>, answer: Adding any <code>Egress</code> NetworkPolicy switches the Pod to default-deny for all outbound traffic, including CoreDNS queries. You must add an explicit <code>Egress</code> rule allowing <code>UDP</code> and <code>TCP</code> port <code>53</code> to Pods labeled <code>k8s-app: kube-dns</code> in the <code>kube-system</code> namespace.
@@ -272,7 +288,9 @@ When debugging broken Services, Ingress `502`s, or `NetworkPolicy` black holes o
 | Verify Pod labels vs. Service selector | `kubectl get pods -n order-system --show-labels` |
 | Test DNS resolution inside `order-system` | `kubectl run dns-test -n order-system --rm -it --restart=Never --image=busybox:1.36 -- nslookup kubernetes.default` |
 | Test HTTP connectivity & headers (spot `502` / timeout) | `kubectl run curl-test -n order-system --rm -it --restart=Never --image=curlimages/curl:8.7.1 -- curl -v --max-time 5 http://ecommerce.order-system` |
-| Check CoreDNS Pods and logs in `kube-system` | `kubectl logs -n kube-system -l k8s-app=kube-dns --tail=30` |
+| Check CoreDNS Pods, ConfigMap, and logs in `kube-system` | `kubectl logs -n kube-system -l k8s-app=kube-dns --tail=30` |
+| Inspect CNI config on a Node (when Pods hang in `ContainerCreating`) | `ls -la /etc/cni/net.d/ && kubectl get pods -n kube-system` |
+| Check `Gateway`, `HTTPRoute`, or `Ingress` status (`404`/`502`/`503`) | `kubectl describe gateway,httproute,ingress -n order-system` |
 | List all `NetworkPolicy` rules in `order-system` | `kubectl describe networkpolicy -n order-system` |
 
 ### Fast Imperative & Patch Shortcuts

@@ -48,12 +48,11 @@ Now add two critical real-world rules from our facility analogy:
 
 Let us trace the complete storage lifecycle for `customer-db` (D1) and `inventory-db` (D2) in the `order-system` namespace.
 
-### 1. Why Databases Never Use `emptyDir` or `hostPath`
-Before choosing a `PV` and `PVC`, know why simpler Kubernetes volume types fail for databases:
-- **`emptyDir`:** Created when a Pod lands on a Worker Node and deleted the instant the Pod is removed. Great for scratch caches, fatal for `customer-db`.
-- **`hostPath`:** Mounts a folder from one specific Worker Node's local disk. If that node dies or the Pod reschedules to another node, the Pod starts with an empty folder—and `hostPath` opens serious security risks.
-
-Production databases require network-attached or CSI-managed persistent disks backed by a `PV` and `PVC`.
+### 1. Volume Types: `emptyDir`, `hostPath`, and `persistentVolumeClaim`
+Before configuring a `PV` and `PVC`, know the three core Kubernetes volume types and why databases require persistent claims:
+- **`emptyDir`:** Created empty when a Pod lands on a Worker Node and deleted the instant the Pod is removed. Useful for temporary scratch space or sharing files between containers in the same Pod—fatal for `customer-db`.
+- **`hostPath`:** Mounts a file or directory directly from the Worker Node's local filesystem (such as `/var/log` on a node). If that node dies or the Pod reschedules elsewhere, the Pod starts with empty data, and `hostPath` creates serious security risks.
+- **`persistentVolumeClaim`:** Mounts a decoupled, network-attached or CSI-managed persistent disk backed by a `PV` and `PVC`. If `customer-db` reschedules to another node, Kubernetes detaches the disk from the old node and attaches it to the new node with all rows intact.
 
 ### 2. The 4-Link Storage Chain
 When `customer-db` starts, Kubernetes connects four objects in order:
@@ -62,7 +61,8 @@ When `customer-db` starts, Kubernetes connects four objects in order:
 StorageClass (fast-ssd)
    │  provisions disk via CSI when claimed
    ▼
-PersistentVolumeClaim (pg-data-customer-db-0)  ──[1:1 Bound]──▶  PersistentVolume (pvc-9a8f...)
+PersistentVolumeClaim (pg-data-customer-db-0)
+   └──[1:1 Bound]──▶ PersistentVolume (pvc-9a8f...)
    │
    ▼  referenced in Pod spec.volumes / volumeClaimTemplates
 Container volumeMounts (mountPath: /var/lib/postgresql/data)
@@ -94,7 +94,16 @@ A common trap: **a `PVC` will stay `Pending` forever** if you request `ReadWrite
 ### 5. Reclaim Policies: `Retain` vs. `Delete`
 Once a `PVC` is deleted, Kubernetes checks the `PV`'s `persistentVolumeReclaimPolicy`:
 - **`Delete`:** Automatically deletes both the `PV` object and the underlying cloud disk. This is the default for many cloud `StorageClass` definitions, and it is dangerous for databases.
-- **`Retain`:** Keeps the `PV` object and the physical disk intact. The `PV` transitions to status **`Released`**. A new `PVC` cannot immediately bind to a `Released` `PV` until an admin inspects the data and clears `spec.claimRef` on the `PV` (or restores from snapshot).
+- **`Retain`:** Keeps the `PV` object and the physical disk intact. The `PV` transitions to status **`Released`**. A new `PVC` cannot immediately bind to a `Released` `PV` because the `PV` still holds a `spec.claimRef` pointing to the deleted `PVC`.
+
+To **recover and reuse a `Released` `PV`** on the CKA exam or in production:
+1. Confirm the old `PVC` is deleted and inspect `kubectl get pv <pv-name>` (status shows `Released`).
+2. Remove `spec.claimRef` from the `PV` (using `kubectl edit pv <pv-name>` or `kubectl patch`):
+   ```bash
+   kubectl patch pv <pv-name> --type=json \
+     -p='[{"op":"remove","path":"/spec/claimRef"}]'
+   ```
+3. Verify `kubectl get pv <pv-name>` transitions from `Released` back to **`Available`**. A new matching `PVC` can now bind to it with all existing data preserved.
 
 For our **Online Order System**, `fast-ssd` sets **`reclaimPolicy: Retain`** so neither `customer-db` (`pg-data`) nor `inventory-db` (`inv-data`) can lose data from an accidental `kubectl delete pvc`.
 
@@ -108,7 +117,9 @@ Unlike a `Deployment` (where all replicas share the same Pod template and would 
 - `customer-db-0` gets `pg-data-customer-db-0`.
 - `inventory-db-0` gets `inv-data-inventory-db-0`.
 
-When traffic grows and `pg-data-customer-db-0` fills up, `allowVolumeExpansion: true` on `fast-ssd` lets you edit `spec.resources.requests.storage` from `20Gi` to `40Gi` directly on the `PVC` without deleting the database.
+When traffic grows and `pg-data-customer-db-0` fills up, `allowVolumeExpansion: true` on `fast-ssd` lets you grow `spec.resources.requests.storage` from `20Gi` to `40Gi` directly on the `PVC` without deleting the database. Two rules to remember for the CKA exam:
+- **You can only expand, never shrink** a `PVC` (lowering the size is rejected by the API Server).
+- Modern CSI drivers resize the cloud disk first and then expand the filesystem automatically online; if a driver reports condition `FileSystemResizePending`, restarting the Pod completes the filesystem resize on mount.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Why did a StatefulSet Pod get stuck in Pending with <code>0/3 nodes are available: 1 node(s) had volume node affinity conflict</code>?"</em>, explain that the <code>StorageClass</code> used <code>volumeBindingMode: Immediate</code>, creating the disk in a different Availability Zone from the available Worker Node. Switching the <code>StorageClass</code> to <code>volumeBindingMode: WaitForFirstConsumer</code> lets the scheduler choose the node first before provisioning the disk. Also mention that setting <code>reclaimPolicy: Retain</code> prevents accidental <code>kubectl delete pvc</code> commands from wiping production databases.
@@ -281,22 +292,22 @@ Trace how every link in the storage and identity chain locks together across the
 
 ```text
 Chain 1 (StorageClass -> PVC Template):
-  [01-storageclass-fast-ssd.yaml]              [02-customer-db / 03-inventory-db]
-    metadata.name: fast-ssd        <==[LINK A]==  volumeClaimTemplates.spec.storageClassName
+  [01-storageclass-fast-ssd.yaml]     [02-customer-db / 03-inventory-db]
+    metadata.name: fast-ssd   <==[A]== volumeClaimTemplates.spec.storageClassName
 
 Chain 2 (PVC Template -> Container Mount):
-  [volumeClaimTemplates]                       [containers[0].volumeMounts]
-    metadata.name: pg-data         <==[LINK C]==  name: pg-data  -> /var/lib/postgresql/data
-    metadata.name: inv-data        <==[LINK D]==  name: inv-data -> /var/lib/postgresql/data
+  [volumeClaimTemplates]              [containers[0].volumeMounts]
+    metadata.name: pg-data    <==[C]== name: pg-data  -> /var/lib/postgresql/data
+    metadata.name: inv-data   <==[D]== name: inv-data -> /var/lib/postgresql/data
 
 Chain 3 (StatefulSet -> Headless Service):
-  [StatefulSet.spec]                           [Headless Service]
-    serviceName: customer-db-headless  <==[LINK B]==   metadata.name: customer-db-headless
-    serviceName: inventory-db-headless <==[LINK B2]==  metadata.name: inventory-db-headless
+  [StatefulSet.spec]                  [Headless Service]
+    serviceName: customer-db-headless  <==[B]==  name: customer-db-headless
+    serviceName: inventory-db-headless <==[B2]== name: inventory-db-headless
 
 Chain 4 (Namespace Isolation):
-  [00-namespace.yaml]                          [All DB Services & StatefulSets]
-    metadata.name: order-system    <===========>  metadata.namespace: order-system
+  [00-namespace.yaml]                 [All DB Services & StatefulSets]
+    metadata.name: order-system <====> metadata.namespace: order-system
   (Note: StorageClass & PV have NO namespace — they are cluster-scoped!)
 ```
 
@@ -384,6 +395,7 @@ Storage tasks on the CKA exam are worth 10% and are usually fast points if you k
 | Check which PV a PVC bound to and its reclaim policy | `kubectl get pv <pv-name> -o yaml` |
 | Resize an existing PVC (when `allowVolumeExpansion: true`) | `kubectl patch pvc <pvc> -n order-system -p '{"spec":{"resources":{"requests":{"storage":"30Gi"}}}}'` |
 | Change a PV's reclaim policy from `Delete` to `Retain` | `kubectl patch pv <pv-name> -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'` |
+| Recover a `Released` PV back to `Available` | `kubectl patch pv <pv-name> --type=json -p='[{"op":"remove","path":"/spec/claimRef"}]'` |
 | Inspect mounted paths inside a running Pod | `kubectl describe pod <pod> -n order-system \| grep -A 5 Mounts` |
 
 ### CKA Exam Tips for Storage
@@ -422,7 +434,8 @@ Complete both tasks in the `order-system` namespace on your practice cluster bef
 ```bash
 kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
 
-# 1. Inspect your cluster's existing provisioner first (e.g., rancher.io/local-path or k8s.io/minikube-hostpath)
+# 1. Inspect your cluster's existing provisioner first
+# (e.g., rancher.io/local-path or k8s.io/minikube-hostpath)
 kubectl get sc
 
 # 2. Apply StorageClass fast-ssd (replace provisioner with your cluster's provisioner)
@@ -519,7 +532,8 @@ kubectl get pvc inv-backup-pvc -n order-system
 # Expected: STATUS = Bound, VOLUME = inv-backup-pv
 
 # 3. Expand pg-data PVC from 2Gi to 4Gi and record state
-kubectl patch pvc pg-data -n order-system -p '{"spec":{"resources":{"requests":{"storage":"4Gi"}}}}'
+kubectl patch pvc pg-data -n order-system \
+  -p '{"spec":{"resources":{"requests":{"storage":"4Gi"}}}}'
 kubectl get pv,pvc -n order-system > /tmp/day08-storage.txt
 cat /tmp/day08-storage.txt
 ```

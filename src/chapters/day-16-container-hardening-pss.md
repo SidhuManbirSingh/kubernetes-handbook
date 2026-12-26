@@ -65,9 +65,12 @@ metadata:
   name: order-system
   labels:
     pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
 ```
+
+*(You can optionally pin `enforce-version` to a specific minor release like `v1.31`; omitting it defaults to `latest`. Also note that `enforce` blocks **Pods** at admission time—if you apply a non-compliant `Deployment`, `warn` prints a warning immediately while `enforce` blocks the `ReplicaSet` when it tries to create the Pods.)*
 
 **Pro Tip for Existing Clusters:** If you are migrating a legacy namespace that already has running Pods, start with `enforce: baseline` and `warn: restricted` + `audit: restricted`. That way, `kubectl` prints helpful warnings for non-compliant Pods without breaking existing deployments, and once fixed, you flip `enforce` to `restricted`.
 
@@ -285,7 +288,7 @@ When a Deployment creates a ReplicaSet, `kubectl apply` can succeed even when Po
 | Check container `securityContext` | `kubectl get pod <pod> -n order-system -o jsonpath='{.spec.containers[0].securityContext}'` |
 | Verify the actual UID running inside a Pod | `kubectl exec -n order-system <pod> -- id` |
 | Test if root filesystem is read-only | `kubectl exec -n order-system <pod> -- touch /test-write` (should fail!) |
-| Dry-run PSS compliance against a Namespace | `kubectl apply --dry-run=server -f deploy.yaml` |
+| Dry-run PSS compliance (rejects Pods; warns on Deployments) | `kubectl apply --dry-run=server -f deploy.yaml` |
 
 ### Fast Imperative & Label Shortcuts
 
@@ -294,13 +297,17 @@ alias k=kubectl
 export do="--dry-run=client -o yaml"
 
 # 1. Enforce restricted Pod Security Standard on a namespace in 1 command
-k label ns order-system pod-security.kubernetes.io/enforce=restricted --overwrite
-k label ns order-system pod-security.kubernetes.io/warn=restricted --overwrite
+k label ns order-system \
+  pod-security.kubernetes.io/enforce=restricted --overwrite
+k label ns order-system \
+  pod-security.kubernetes.io/warn=restricted --overwrite
 
 # 2. Generate a Deployment skeleton fast, then add securityContext
-k create deploy shipping -n order-system --image=nginxinc/nginx-unprivileged:1.27-alpine --port=8080 $do > shipping.yaml
+k create deploy shipping -n order-system \
+  --image=nginxinc/nginx-unprivileged:1.27-alpine \
+  --port=8080 $do > shipping.yaml
 
-# 3. Test whether Admission Control accepts your YAML BEFORE applying
+# 3. Preview Admission Control warnings/errors BEFORE applying
 k apply --dry-run=server -f shipping.yaml
 ```
 
@@ -340,9 +347,11 @@ kubectl label ns order-system \
   pod-security.kubernetes.io/warn=restricted --overwrite
 
 # Attempt insecure Pod and capture the Admission Control rejection
-kubectl run bad-root-pod -n order-system --image=nginx:1.27-alpine 2> /tmp/psa-error.txt || true
+kubectl run bad-root-pod -n order-system \
+  --image=nginx:1.27-alpine 2> /tmp/psa-error.txt || true
 cat /tmp/psa-error.txt
-# Expected: Error from server (Forbidden): pods "bad-root-pod" is forbidden: violates PodSecurity "restricted:latest"...
+# Expected: Error from server (Forbidden): pods "bad-root-pod" is forbidden:
+# violates PodSecurity "restricted:latest"...
 ```
 </div>
 

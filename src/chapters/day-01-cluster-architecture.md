@@ -146,7 +146,7 @@ Once `etcd` saves the Deployment, two Control Plane brains react almost immediat
 ### Step 6–7: `kubelet` + CRI, CNI, and CSI on the Worker Node
 Every Worker Node runs **`kubelet`**, which watches `kube-apiserver` for Pods assigned to its own node name. When `worker-1`'s `kubelet` sees our `ecommerce` Pod, it coordinates three standard plug-ins:
 
-- **CRI (`containerd`):** Pulls the container image (e.g., `nginx:1.27-alpine`) and starts the isolated Linux process using cgroups and namespaces. You can inspect this layer directly on a node with `crictl ps`.
+- **CRI (`containerd`):** Pulls the container image (e.g., `nginx:1.27-alpine`) and starts the isolated Linux process using cgroups and namespaces. **Crucial CKA rule:** `containerd` and `kubelet` must use the **same Linux cgroup driver**. On modern `systemd`-based Linux nodes (`kubeadm`), you must set `SystemdCgroup = true` under `[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]` in `/etc/containerd/config.toml` (and restart `containerd`) so it matches `kubelet`'s `cgroupDriver: systemd`; otherwise `kubelet` becomes unstable or fails to start Pods. You can inspect this layer directly on a node with `crictl ps`.
 - **CNI (e.g., Calico or Cilium):** Creates the Pod's virtual network interface and assigns a unique cluster IP (such as `10.244.1.5`).
 - **CSI:** Attaches and mounts any requested storage volumes (used heavily by `customer-db` and `inventory-db` starting on Day 5 and Day 8).
 
@@ -274,7 +274,7 @@ spec:
         - name: ecommerce-api
           image: nginx:1.27-alpine
           ports:
-            - containerPort: 8080
+            - containerPort: 80
 ---
 apiVersion: v1
 kind: Service
@@ -287,7 +287,7 @@ spec:
     app: ecommerce-web
   ports:
     - port: 80
-      targetPort: 80
+      targetPort: 8080
 ```
 
 ### Audit Answer Key (3 Production Bugs Caught)
@@ -298,8 +298,8 @@ spec:
    - **How to catch it fast:** Run `kubectl get endpointslices -n order-system` (or `kubectl describe svc ecommerce-svc -n order-system` and check the `Endpoints:` line). If it says `<none>`, your labels do not match.
 
 2. **Bug 2 — Traffic Chain Broken (`targetPort` vs `containerPort` mismatch):**
-   - **Where:** The container declares `containerPort: 8080`, but the Service sends traffic to `targetPort: 80`.
-   - **Why it breaks production:** Even after fixing Bug 1, `kube-proxy` forwards packets to port `80` on the Pod, where nothing (or the wrong process) is listening on `8080`.
+   - **Where:** The `nginx:1.27-alpine` container listens on `containerPort: 80`, but the Service sends traffic to `targetPort: 8080`.
+   - **Why it breaks production:** Even after fixing Bug 1, `kube-proxy` forwards packets to port `8080` on the Pod, where `nginx` is not listening, causing `Connection refused`.
    - **How to catch it fast:** Compare `TargetPort` in `kubectl describe svc ecommerce-svc -n order-system` against `Port` in `kubectl describe pod <pod> -n order-system`.
 
 3. **Bug 3 — Missing Resource Requests/Limits & No Non-Root Hardening:**
@@ -338,10 +338,12 @@ export do="--dry-run=client -o yaml"
 k create ns order-system
 
 # 2. Generate a Deployment YAML without typing boilerplate
-k create deploy ecommerce --image=nginx:1.27-alpine --replicas=3 --port=80 -n order-system $do > 01-deploy.yaml
+k create deploy ecommerce --image=nginx:1.27-alpine \
+  --replicas=3 --port=80 -n order-system $do > 01-deploy.yaml
 
 # 3. Generate a matching ClusterIP Service YAML
-k expose deploy ecommerce --name=ecommerce-svc --port=80 --target-port=80 -n order-system $do > 02-svc.yaml
+k expose deploy ecommerce --name=ecommerce-svc \
+  --port=80 --target-port=80 -n order-system $do > 02-svc.yaml
 ```
 
 ---
@@ -374,15 +376,19 @@ Try solving both tasks on a local cluster (`kind`, `minikube`, `k3s`, or killer.
 
 ```bash
 # 1. Record node names and container runtime versions
-kubectl get nodes -o custom-columns=NAME:.metadata.name,RUNTIME:.status.nodeInfo.containerRuntimeVersion --no-headers > /tmp/node-runtime.txt
+kubectl get nodes --no-headers \
+  -o custom-columns=NAME:.metadata.name,RUNTIME:.status.nodeInfo.containerRuntimeVersion \
+  > /tmp/node-runtime.txt
 cat /tmp/node-runtime.txt
 
 # 2. Find the etcd Pod in kube-system
-kubectl get pods -n kube-system -l component=etcd -o jsonpath='{.items[0].metadata.name}' > /tmp/state-pod.txt
+kubectl get pods -n kube-system -l component=etcd \
+  -o jsonpath='{.items[0].metadata.name}' > /tmp/state-pod.txt
 cat /tmp/state-pod.txt
 
 # 3. Verify Static Pod owner (ownerReferences kind: Node)
-kubectl describe pod -n kube-system $(cat /tmp/state-pod.txt) | grep -E "Controlled By|kubernetes.io/config.source"
+kubectl describe pod -n kube-system "$(cat /tmp/state-pod.txt)" \
+  | grep -E "Controlled By|kubernetes.io/config.source"
 # In kubeadm clusters, static Pod manifests live in /etc/kubernetes/manifests/
 ```
 </div>
@@ -393,17 +399,20 @@ kubectl describe pod -n kube-system $(cat /tmp/state-pod.txt) | grep -E "Control
 ```bash
 # 1. Create namespace and Deployment imperatively
 kubectl create ns order-system
-kubectl create deploy ecommerce -n order-system --image=nginx:1.27-alpine --replicas=3 --port=80
+kubectl create deploy ecommerce -n order-system \
+  --image=nginx:1.27-alpine --replicas=3 --port=80
 
 # 2. Expose Deployment as ecommerce-svc
-kubectl expose deploy ecommerce -n order-system --name=ecommerce-svc --port=80 --target-port=80
+kubectl expose deploy ecommerce -n order-system \
+  --name=ecommerce-svc --port=80 --target-port=80
 
 # 3. Verify 3 Ready endpoints exist
 kubectl get pods -n order-system -l app=ecommerce
 kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-svc
 
 # 4. Trigger and observe the Reconciliation Loop self-healing
-POD_TO_KILL=$(kubectl get pods -n order-system -l app=ecommerce -o jsonpath='{.items[0].metadata.name}')
+POD_TO_KILL=$(kubectl get pods -n order-system -l app=ecommerce \
+  -o jsonpath='{.items[0].metadata.name}')
 kubectl delete pod "$POD_TO_KILL" -n order-system
 kubectl get pods -n order-system -l app=ecommerce
 # Expected: A brand-new ecommerce-* Pod is created immediately, keeping 3/3 Running.

@@ -66,10 +66,10 @@
   <line x1="136" y1="268" x2="156" y2="268" stroke="#111827" stroke-width="1.8" marker-end="url(#arr-k)"/>
 
   <rect x="160" y="232" width="122" height="72" rx="6" fill="#FFFFFF" stroke="#111827"/>
-  <text x="221" y="250" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">2. Init Containers</text>
-  <text x="221" y="266" text-anchor="middle" font-size="8.5" fill="#4B5563">Run sequentially to</text>
-  <text x="221" y="279" text-anchor="middle" font-size="8.5" fill="#4B5563">exit 0 BEFORE main</text>
-  <text x="221" y="292" text-anchor="middle" font-size="8.5" fill="#4B5563">app starts (wait-for-db)</text>
+  <text x="221" y="248" text-anchor="middle" font-size="9.2" font-weight="800" fill="#111827">2. Init &amp; Native Sidecar</text>
+  <text x="221" y="263" text-anchor="middle" font-size="8.2" fill="#4B5563">Init runs to exit 0 first</text>
+  <text x="221" y="278" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1D4ED8">Native Sidecar (1.29+):</text>
+  <text x="221" y="292" text-anchor="middle" font-size="8" fill="#4B5563">init + restartPolicy: Always</text>
 
   <line x1="282" y1="268" x2="302" y2="268" stroke="#111827" stroke-width="1.8" marker-end="url(#arr-k)"/>
 
@@ -157,10 +157,10 @@
   <text x="378" y="611" font-size="8.6" fill="#4B5563">Node repels Pods unless Pod has matching toleration.</text>
   <text x="378" y="624" font-size="8.6" fill="#4B5563">Effects: NoSchedule | PreferNoSchedule | NoExecute</text>
 
-  <text x="378" y="646" font-size="9.5" font-weight="800" fill="#111827">4. ResourceQuota, LimitRange, HPA &amp; PDB</text>
+  <text x="378" y="646" font-size="9.5" font-weight="800" fill="#111827">4. Quota, LimitRange, HPA / VPA &amp; PDB</text>
   <text x="378" y="660" font-size="8.6" fill="#4B5563">&bull; ResourceQuota: caps total CPU/RAM/Pods in namespace</text>
   <text x="378" y="674" font-size="8.6" fill="#4B5563">&bull; LimitRange: sets default requests/limits per container</text>
-  <text x="378" y="688" font-size="8.6" fill="#4B5563">&bull; HPA: auto-scales replicas on CPU/Memory metrics</text>
+  <text x="378" y="688" font-size="8.6" fill="#4B5563">&bull; HPA (replicas) &amp; VPA (auto CPU/RAM right-sizing)</text>
   <text x="378" y="702" font-size="8.6" fill="#4B5563">&bull; PDB: protects minAvailable during kubectl drain</text>
 
   <!-- SECTION 4: ROLLING UPDATE STRATEGY -->
