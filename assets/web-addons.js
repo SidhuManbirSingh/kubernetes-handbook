@@ -26,7 +26,32 @@
   };
 
   // =========================================================================
-  // 1. Unified Toolbar, Backdrop, Sidebar Header & Scribble Drawer
+  // 0. Web-UI-Only "Day" -> "Chapter" Display Renamer (PDF remains untouched)
+  // =========================================================================
+  const dayToChapter = (str) =>
+    String(str)
+      .replace(/\b30-Day CKA Progress Tracker\b/g, '30-Chapter CKA Progress Tracker')
+      .replace(/\b30-Day Progress Tracker\b/g, '30-Chapter Progress Tracker')
+      .replace(/\b30-Day Tracker\b/g, '30-Chapter Tracker')
+      .replace(/\b30-Day Handbook\b/g, '30-Chapter Handbook')
+      .replace(/\bDay\s+(\d+)\b/g, 'Chapter $1');
+
+  document.querySelectorAll('.chapter-block > h1, .toc-page .toc-label, .chapter-jump-bar > span, .atlas-related-links > a').forEach((el) => {
+    if (el.children.length === 0) {
+      el.textContent = dayToChapter(el.textContent);
+    } else if (el.tagName === 'H1') {
+      el.innerHTML = dayToChapter(el.innerHTML);
+    }
+  });
+  document.querySelectorAll('#chapter-00-glossary-tracker table td a strong').forEach((el) => {
+    el.textContent = dayToChapter(el.textContent);
+  });
+  document.querySelectorAll('#chapter-00-glossary-tracker h2').forEach((el) => {
+    el.textContent = dayToChapter(el.textContent);
+  });
+
+  // =========================================================================
+  // 1. Unified Toolbar, Backdrop & Drawers (Tracker + Scribble Pad)
   // =========================================================================
   const backdrop = document.createElement('div');
   backdrop.className = 'ui-backdrop';
@@ -40,6 +65,9 @@
       &#9776; <span class="btn-label-full">Contents</span><span class="btn-label-short">Pages</span>
     </button>
     <div class="toolbar-right-group">
+      <button type="button" class="study-btn" id="btn-toggle-tracker" title="Open Progress Tracker" aria-label="Open Progress Tracker">
+        &#9745; <span class="btn-label-full">Tracker</span><span class="btn-label-short">Track</span>
+      </button>
       <button type="button" class="study-btn" id="btn-toggle-theme" title="Switch Light / Dark mode" aria-label="Toggle color theme">
         <span id="theme-icon">&#127769;</span> <span class="btn-label-full" id="theme-label">Dark</span>
       </button>
@@ -94,40 +122,279 @@
     }
   }
 
-  // Enhance sidebar with sticky mobile header, close button & live filter input
-  const sidebar = document.querySelector('.screen-sidebar');
-  if (sidebar) {
-    const inner = document.createElement('div');
-    inner.className = 'sidebar-inner-scroll';
-    while (sidebar.firstChild) {
-      inner.appendChild(sidebar.firstChild);
+  // =========================================================================
+  // 1c. Rebuild Sidebar: NO Search, NO "Download Full 30-Day PDF"
+  //     Clean Part I (Chapters 0-30) + Part II (Visual Appendix Charts 1-8)
+  //     Collapsed accordion by default (one chapter expanded at a time)
+  // =========================================================================
+  const allChapterBlocks = Array.from(document.querySelectorAll('.chapter-block'));
+  const allAtlasPages = Array.from(document.querySelectorAll('.atlas-page'));
+  const coverPageEl = document.getElementById('cover');
+  const tocPageEl = document.getElementById('toc');
+  const allViews = [coverPageEl, tocPageEl, ...allChapterBlocks, ...allAtlasPages].filter(Boolean);
+
+  const chapterMeta = allChapterBlocks.map((block) => {
+    const h1 = block.querySelector('h1');
+    const rawTitle = h1 ? h1.textContent.trim() : block.id;
+    const title = dayToChapter(rawTitle);
+    const subItems = [];
+    if (block.id.startsWith('chapter-00')) {
+      block.querySelectorAll('h2').forEach((h2) => {
+        if (h2.id) subItems.push({ id: h2.id, label: dayToChapter(h2.textContent.trim()) });
+      });
+    } else {
+      block.querySelectorAll('h2, h3').forEach((h) => {
+        const txt = h.textContent.trim();
+        if (h.tagName === 'H2' && /^Section [A-G]\b/.test(txt) && h.id) {
+          subItems.push({ id: h.id, label: txt });
+        } else if (h.tagName === 'H3' && txt === 'Solution & Verification' && h.id) {
+          subItems.push({ id: h.id, label: 'Solutions & Verification' });
+        }
+      });
     }
+    return { id: block.id, title, subItems, el: block };
+  });
+
+  const atlasMeta = allAtlasPages.map((page) => {
+    const h2 = page.querySelector('.atlas-title');
+    return { id: page.id, title: h2 ? h2.textContent.trim() : page.id, el: page };
+  });
+
+  const sidebar = document.querySelector('.screen-sidebar');
+  let accordionItems = [];
+
+  if (sidebar) {
+    sidebar.innerHTML = '';
 
     const mobileHeader = document.createElement('div');
     mobileHeader.className = 'mobile-sidebar-header';
     mobileHeader.innerHTML = `
-      <strong>Handbook Contents</strong>
+      <strong>Contents</strong>
       <button type="button" class="sidebar-close-btn" id="btn-close-toc" aria-label="Close Contents">&#10005; Close</button>
     `;
 
-    const filterWrap = document.createElement('div');
-    filterWrap.className = 'toc-filter-wrap';
-    filterWrap.innerHTML = `<input type="search" class="toc-filter-input" id="toc-filter-input" placeholder="Search days, charts, topics..." aria-label="Filter table of contents" />`;
+    const inner = document.createElement('div');
+    inner.className = 'sidebar-inner-scroll';
 
-    inner.insertBefore(filterWrap, inner.firstChild);
+    const topBtnRow = document.createElement('div');
+    topBtnRow.className = 'sidebar-top-actions';
+    topBtnRow.innerHTML = `
+      <a class="sidebar-mini-link" href="#cover">Home</a>
+      <a class="sidebar-mini-link" href="#toc">Index</a>
+      <button type="button" class="sidebar-mini-link" onclick="window.print()">Print</button>
+    `;
+    inner.appendChild(topBtnRow);
+
+    const heading = document.createElement('h3');
+    heading.textContent = 'Contents';
+    inner.appendChild(heading);
+
+    // Part I: Chapters (Ch. 0-30)
+    const p1Label = document.createElement('div');
+    p1Label.className = 'sidebar-part-label';
+    p1Label.textContent = 'Part I: Chapters (Ch. 0–30)';
+    inner.appendChild(p1Label);
+
+    const p1List = document.createElement('ul');
+    p1List.className = 'sidebar-acc-list';
+
+    chapterMeta.forEach((ch) => {
+      const li = document.createElement('li');
+      li.className = 'acc-item';
+      li.dataset.viewId = ch.id;
+
+      const row = document.createElement('div');
+      row.className = 'acc-row';
+
+      const link = document.createElement('a');
+      link.className = 'acc-link';
+      link.href = `#${ch.id}`;
+      link.textContent = ch.title;
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'acc-chevron';
+      toggle.setAttribute('aria-label', `Toggle sections for ${ch.title}`);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.innerHTML = '&#9656;';
+
+      row.appendChild(link);
+      if (ch.subItems.length > 0) row.appendChild(toggle);
+      li.appendChild(row);
+
+      if (ch.subItems.length > 0) {
+        const subUl = document.createElement('ul');
+        subUl.className = 'acc-sublist';
+        ch.subItems.forEach((s) => {
+          const sli = document.createElement('li');
+          const sa = document.createElement('a');
+          sa.href = `#${s.id}`;
+          sa.textContent = s.label;
+          sli.appendChild(sa);
+          subUl.appendChild(sli);
+        });
+        li.appendChild(subUl);
+
+        toggle.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const willOpen = !li.classList.contains('is-open');
+          setAccordionOpen(willOpen ? ch.id : null);
+        });
+      }
+
+      p1List.appendChild(li);
+      accordionItems.push(li);
+    });
+    inner.appendChild(p1List);
+
+    // Part II: Visual Appendix (Charts 1-8)
+    const p2Label = document.createElement('div');
+    p2Label.className = 'sidebar-part-label sidebar-part-two';
+    p2Label.textContent = 'Part II: Visual Appendix (Charts 1–8)';
+    inner.appendChild(p2Label);
+
+    const p2List = document.createElement('ul');
+    p2List.className = 'sidebar-acc-list';
+    atlasMeta.forEach((chart) => {
+      const li = document.createElement('li');
+      li.className = 'acc-item acc-chart-item';
+      li.dataset.viewId = chart.id;
+      const a = document.createElement('a');
+      a.className = 'acc-link';
+      a.href = `#${chart.id}`;
+      a.textContent = chart.title;
+      li.appendChild(a);
+      p2List.appendChild(li);
+      accordionItems.push(li);
+    });
+    inner.appendChild(p2List);
+
     sidebar.appendChild(mobileHeader);
     sidebar.appendChild(inner);
+  }
 
-    const filterInput = document.getElementById('toc-filter-input');
-    const sidebarItems = Array.from(inner.querySelectorAll('li'));
-    filterInput.addEventListener('input', () => {
-      const q = filterInput.value.trim().toLowerCase();
-      sidebarItems.forEach((li) => {
-        const match = !q || li.textContent.toLowerCase().includes(q);
-        li.style.display = match ? '' : 'none';
-      });
+  function setAccordionOpen(viewId) {
+    accordionItems.forEach((li) => {
+      const isMatch = li.dataset.viewId === viewId && li.querySelector('.acc-sublist');
+      li.classList.toggle('is-open', Boolean(isMatch));
+      const chev = li.querySelector('.acc-chevron');
+      if (chev) chev.setAttribute('aria-expanded', String(Boolean(isMatch)));
     });
   }
+
+  // =========================================================================
+  // 1d. Progress Tracker Drawer (Top Toolbar Button — Synced with Chapter 0)
+  // =========================================================================
+  let trackerState = {};
+  try {
+    trackerState = JSON.parse(safeGet(STORAGE_TRACKER, '{}')) || {};
+  } catch {
+    trackerState = {};
+  }
+
+  const chapterOnlyMeta = chapterMeta.filter((c) => !c.id.startsWith('chapter-00'));
+  const trackerDrawer = document.createElement('aside');
+  trackerDrawer.className = 'tracker-drawer';
+  trackerDrawer.id = 'tracker-drawer';
+  trackerDrawer.setAttribute('aria-label', 'Chapter Progress Tracker');
+  trackerDrawer.innerHTML = `
+    <div class="drawer-header">
+      <button type="button" class="drawer-back-btn" id="btn-back-tracker" aria-label="Back to Page">&larr; Back</button>
+      <strong class="tracker-drawer-title">Progress Tracker</strong>
+      <button type="button" class="drawer-close" id="btn-close-tracker" aria-label="Close Tracker">&times;</button>
+    </div>
+    <div class="tracker-summary">
+      <div class="tracker-summary-top">
+        <span id="tracker-count-label">0 / 30 completed</span>
+        <span id="tracker-pct-label">0%</span>
+      </div>
+      <div class="tracker-progress-track">
+        <div class="tracker-progress-fill" id="tracker-progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="tracker-list" id="tracker-list"></div>
+    <div class="tracker-footer">
+      <span class="tracker-hint">Saved automatically in your browser</span>
+      <button type="button" class="mini-btn" id="btn-reset-tracker">Reset</button>
+    </div>
+  `;
+  document.body.appendChild(trackerDrawer);
+
+  const trackerCheckboxMap = new Map(); // key -> array of <input> elements
+
+  const refreshTrackerSummary = () => {
+    let done = 0;
+    const total = chapterOnlyMeta.length || 30;
+    for (let i = 1; i <= total; i++) {
+      if (trackerState[`day-${i}`]) done++;
+    }
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    const countEl = document.getElementById('tracker-count-label');
+    const pctEl = document.getElementById('tracker-pct-label');
+    const fillEl = document.getElementById('tracker-progress-fill');
+    if (countEl) countEl.textContent = `${done} / ${total} completed`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+  };
+
+  const setTrackerChecked = (key, checked) => {
+    trackerState[key] = checked;
+    safeSet(STORAGE_TRACKER, JSON.stringify(trackerState));
+    const inputs = trackerCheckboxMap.get(key) || [];
+    inputs.forEach((inp) => {
+      inp.checked = checked;
+      const row = inp.closest('tr, .tracker-row');
+      if (row) row.classList.toggle('tracker-done', checked);
+    });
+    refreshTrackerSummary();
+  };
+
+  const registerTrackerCheckbox = (key, input) => {
+    if (!trackerCheckboxMap.has(key)) trackerCheckboxMap.set(key, []);
+    trackerCheckboxMap.get(key).push(input);
+    input.checked = Boolean(trackerState[key]);
+    const row = input.closest('tr, .tracker-row');
+    if (row && input.checked) row.classList.add('tracker-done');
+    input.addEventListener('change', () => setTrackerChecked(key, input.checked));
+  };
+
+  const trackerListEl = document.getElementById('tracker-list');
+  chapterOnlyMeta.forEach((ch, idx) => {
+    const key = `day-${idx + 1}`;
+    const row = document.createElement('div');
+    row.className = 'tracker-row';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'tracker-checkbox';
+    cb.id = `drawer-cb-${key}`;
+
+    const a = document.createElement('a');
+    a.href = `#${ch.id}`;
+    a.className = 'tracker-row-link';
+    a.textContent = ch.title;
+    a.addEventListener('click', () => setTrackerOpen(false));
+
+    row.appendChild(cb);
+    row.appendChild(a);
+    trackerListEl.appendChild(row);
+    registerTrackerCheckbox(key, cb);
+  });
+
+  document.getElementById('btn-reset-tracker').addEventListener('click', () => {
+    trackerState = {};
+    safeSet(STORAGE_TRACKER, '{}');
+    trackerCheckboxMap.forEach((inputs) => {
+      inputs.forEach((inp) => {
+        inp.checked = false;
+        const row = inp.closest('tr, .tracker-row');
+        if (row) row.classList.remove('tracker-done');
+      });
+    });
+    refreshTrackerSummary();
+  });
+  refreshTrackerSummary();
 
   // Scribble & Quick Notes Drawer (z-index: 165 — always on top!)
   const drawer = document.createElement('aside');
@@ -205,6 +472,9 @@
   // =========================================================================
   const btnMobileToc = document.getElementById('btn-mobile-toc');
   const btnCloseToc = document.getElementById('btn-close-toc');
+  const btnToggleTracker = document.getElementById('btn-toggle-tracker');
+  const btnBackTracker = document.getElementById('btn-back-tracker');
+  const btnCloseTracker = document.getElementById('btn-close-tracker');
   const btnToggleDrawer = document.getElementById('btn-toggle-drawer');
   const btnBackDrawer = document.getElementById('btn-back-drawer');
   const btnCloseDrawer = document.getElementById('btn-close-drawer');
@@ -213,25 +483,39 @@
     const mobile = window.innerWidth < 1180;
     const anyOpen =
       document.body.classList.contains('mobile-toc-open') ||
-      document.body.classList.contains('drawer-open');
+      document.body.classList.contains('drawer-open') ||
+      document.body.classList.contains('tracker-open');
     document.body.classList.toggle('overlay-locked', mobile && anyOpen);
   };
 
   const setTocOpen = (open) => {
-    if (open) setDrawerOpen(false);
+    if (open) {
+      setDrawerOpen(false);
+      setTrackerOpen(false);
+    }
     document.body.classList.toggle('mobile-toc-open', open);
     syncScrollLock();
     if (open && sidebar) {
-      const activeLink = sidebar.querySelector('a.toc-active');
-      if (activeLink) {
-        activeLink.scrollIntoView({ block: 'center', behavior: 'instant' });
-      }
+      const activeLink = sidebar.querySelector('.acc-link.toc-active');
+      if (activeLink) activeLink.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
+  };
+
+  const setTrackerOpen = (open) => {
+    if (open) {
+      document.body.classList.remove('mobile-toc-open');
+      setDrawerOpen(false);
+      setAnnotateMode(false);
+    }
+    document.body.classList.toggle('tracker-open', open);
+    if (btnToggleTracker) btnToggleTracker.classList.toggle('active', open);
+    syncScrollLock();
   };
 
   const setDrawerOpen = (open) => {
     if (open) {
       document.body.classList.remove('mobile-toc-open');
+      setTrackerOpen(false);
       setAnnotateMode(false);
     }
     document.body.classList.toggle('drawer-open', open);
@@ -246,6 +530,13 @@
     setTocOpen(!document.body.classList.contains('mobile-toc-open'));
   });
   if (btnCloseToc) btnCloseToc.addEventListener('click', () => setTocOpen(false));
+  if (btnToggleTracker) {
+    btnToggleTracker.addEventListener('click', () => {
+      setTrackerOpen(!document.body.classList.contains('tracker-open'));
+    });
+  }
+  if (btnBackTracker) btnBackTracker.addEventListener('click', () => setTrackerOpen(false));
+  if (btnCloseTracker) btnCloseTracker.addEventListener('click', () => setTrackerOpen(false));
   btnToggleDrawer.addEventListener('click', () => {
     setDrawerOpen(!document.body.classList.contains('drawer-open'));
   });
@@ -253,22 +544,18 @@
   btnCloseDrawer.addEventListener('click', () => setDrawerOpen(false));
   backdrop.addEventListener('click', () => {
     setTocOpen(false);
+    setTrackerOpen(false);
     setDrawerOpen(false);
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       setTocOpen(false);
+      setTrackerOpen(false);
       setDrawerOpen(false);
       setAnnotateMode(false);
     }
   });
-
-  if (sidebar) {
-    sidebar.querySelectorAll('a').forEach((a) => {
-      a.addEventListener('click', () => setTocOpen(false));
-    });
-  }
 
   drawer.querySelectorAll('.drawer-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -672,13 +959,6 @@
     wrap.appendChild(table);
   });
 
-  let trackerState = {};
-  try {
-    trackerState = JSON.parse(safeGet(STORAGE_TRACKER, '{}')) || {};
-  } catch {
-    trackerState = {};
-  }
-
   let dayCounter = 0;
   document.querySelectorAll('table td').forEach((td) => {
     if (td.textContent.trim() === '\u2610') {
@@ -687,17 +967,10 @@
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.className = 'tracker-checkbox';
-      cb.checked = Boolean(trackerState[key]);
-      const tr = td.closest('tr');
-      if (tr && cb.checked) tr.classList.add('tracker-done');
-      cb.addEventListener('change', () => {
-        trackerState[key] = cb.checked;
-        safeSet(STORAGE_TRACKER, JSON.stringify(trackerState));
-        if (tr) tr.classList.toggle('tracker-done', cb.checked);
-      });
       td.textContent = '';
       td.style.textAlign = 'center';
       td.appendChild(cb);
+      registerTrackerCheckbox(key, cb);
     }
   });
 
@@ -770,26 +1043,92 @@
   }, { passive: true });
 
   // =========================================================================
-  // 8. Active Sidebar TOC Highlighting on Scroll
+  // 8. Focused Single-Chapter Reader (Scoped Scrollbar + Accordion Sync)
   // =========================================================================
-  if (sidebar) {
-    const links = Array.from(sidebar.querySelectorAll('a[href^="#"]'));
-    const targets = links
-      .map((a) => ({ a, el: document.getElementById(a.getAttribute('href').slice(1)) }))
-      .filter((item) => item.el);
+  document.body.classList.add('focused-reader');
 
-    if ('IntersectionObserver' in window && targets.length > 0) {
-      const obs = new IntersectionObserver(
-        (entries) => {
-          const visible = entries.find((e) => e.isIntersecting);
-          if (!visible) return;
-          links.forEach((l) => l.classList.remove('toc-active'));
-          const match = targets.find((t) => t.el === visible.target);
-          if (match) match.a.classList.add('toc-active');
-        },
-        { rootMargin: '-12% 0px -72% 0px', threshold: 0 }
-      );
-      targets.forEach((t) => obs.observe(t.el));
+  let currentView = null;
+
+  const findOwnerView = (el) => {
+    if (!el) return null;
+    if (el.matches('.chapter-block, .atlas-page, .cover-page, .toc-page')) return el;
+    return el.closest('.chapter-block, .atlas-page, .cover-page, .toc-page');
+  };
+
+  const highlightSidebarView = (viewId) => {
+    accordionItems.forEach((li) => {
+      const a = li.querySelector('.acc-link');
+      if (a) a.classList.toggle('toc-active', li.dataset.viewId === viewId);
+    });
+  };
+
+  const showView = (targetEl, pushHash = true, scrollTargetEl = null) => {
+    const owner = findOwnerView(targetEl) || coverPageEl || allViews[0];
+    if (!owner) return;
+
+    allViews.forEach((v) => v.classList.toggle('is-active-view', v === owner));
+    currentView = owner;
+
+    highlightSidebarView(owner.id);
+    if (owner.classList.contains('chapter-block')) {
+      setAccordionOpen(owner.id);
+    } else {
+      setAccordionOpen(null);
     }
-  }
+
+    if (pushHash) {
+      const newHash = `#${(scrollTargetEl || targetEl || owner).id}`;
+      if (window.location.hash !== newHash) {
+        history.pushState(null, '', newHash);
+      }
+    }
+
+    if (scrollTargetEl && scrollTargetEl !== owner) {
+      requestAnimationFrame(() => {
+        scrollTargetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    setTocOpen(false);
+  };
+
+  // Delegated click handler for all internal anchor links
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const rawId = a.getAttribute('href').slice(1);
+    if (!rawId) return;
+    const target = document.getElementById(rawId);
+    if (!target) return;
+    const owner = findOwnerView(target);
+    if (!owner) return;
+
+    e.preventDefault();
+    if (owner === currentView && target !== owner) {
+      history.pushState(null, '', `#${rawId}`);
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTocOpen(false);
+    } else {
+      showView(owner, true, target);
+    }
+  });
+
+  const syncFromHash = () => {
+    const raw = (window.location.hash || '').slice(1);
+    if (!raw) {
+      showView(coverPageEl || allViews[0], false, null);
+      return;
+    }
+    const target = document.getElementById(raw);
+    if (target) {
+      showView(target, false, target);
+    } else {
+      showView(coverPageEl || allViews[0], false, null);
+    }
+  };
+
+  window.addEventListener('hashchange', syncFromHash);
+  syncFromHash();
 })();

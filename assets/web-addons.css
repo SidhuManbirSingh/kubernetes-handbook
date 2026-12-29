@@ -1394,4 +1394,468 @@ body.annotate-mode .scroll-top-fab {
     --svg-callout-bd: #B45309;
     --svg-callout-ink: #111827;
   }
+  .tracker-drawer {
+    display: none !important;
+  }
+  body.focused-reader .cover-page,
+  body.focused-reader .toc-page,
+  body.focused-reader .chapter-block,
+  body.focused-reader .atlas-page {
+    display: block !important;
+  }
+}
+
+/* ==========================================================================
+   Focused Single-Chapter Reader, Full-Width Desktop, Accordion Sidebar & Tracker
+   ========================================================================== */
+@media screen {
+  /* Hide inactive chapters/charts so scrollbar tracks ONLY the active chapter */
+  body.focused-reader .cover-page,
+  body.focused-reader .toc-page,
+  body.focused-reader .chapter-block,
+  body.focused-reader .atlas-page {
+    display: none !important;
+  }
+
+  body.focused-reader .cover-page.is-active-view,
+  body.focused-reader .toc-page.is-active-view,
+  body.focused-reader .chapter-block.is-active-view,
+  body.focused-reader .atlas-page.is-active-view {
+    display: block !important;
+  }
+
+  body.focused-reader .cover-page.is-active-view {
+    display: flex !important;
+  }
+
+  body.focused-reader .atlas-page.is-active-view {
+    display: flex !important;
+  }
+
+  /* Fix desktop negative space: fill full width to the right of sidebar */
+  @media (min-width: 1180px) {
+    .screen-sidebar {
+      width: 300px !important;
+      padding: 14px 12px 28px 12px !important;
+    }
+
+    .book-shell {
+      margin-left: 300px !important;
+      margin-right: 0 !important;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      max-width: none !important;
+      width: auto !important;
+      min-height: 100vh !important;
+      border-radius: 0 !important;
+      border-top: none !important;
+      border-bottom: none !important;
+      border-right: none !important;
+      padding: 76px clamp(28px, 4vw, 64px) 72px clamp(28px, 4vw, 64px) !important;
+    }
+
+    .book-shell .chapter-block,
+    .book-shell .toc-page,
+    .book-shell .cover-page,
+    .book-shell .atlas-page {
+      max-width: 1320px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .book-shell .atlas-svg-wrap svg {
+      max-height: none !important;
+    }
+
+    body.drawer-open .book-shell,
+    body.tracker-open .book-shell {
+      margin-right: 400px !important;
+      transition: margin-right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.drawer-open .study-toolbar,
+    body.tracker-open .study-toolbar {
+      right: 416px !important;
+      transition: right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  /* Clean Sidebar Top Actions (Home / Index / Print) */
+  .sidebar-top-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .sidebar-mini-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #0F172A !important;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-decoration: none !important;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .sidebar-mini-link:hover {
+    background: #EFF6FF !important;
+    color: #1D4ED8 !important;
+    border-color: #93C5FD;
+  }
+
+  /* Part I / Part II Labels */
+  .sidebar-part-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #1D4ED8;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin: 8px 0 6px 0;
+  }
+
+  .sidebar-part-two {
+    margin-top: 14px;
+  }
+
+  /* Accordion List */
+  .sidebar-acc-list {
+    list-style: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .acc-item {
+    margin: 2px 0 !important;
+  }
+
+  .acc-row {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .acc-link {
+    flex: 1;
+    min-width: 0;
+    display: block;
+    padding: 6px 8px !important;
+    border-radius: 6px;
+    font-size: 12.2px;
+    line-height: 1.32;
+    color: #334155;
+    text-decoration: none !important;
+    border-left: 3px solid transparent;
+  }
+
+  .acc-link:hover {
+    background: #F1F5F9;
+    color: #1D4ED8;
+  }
+
+  .acc-link.toc-active {
+    background: #EFF6FF;
+    color: #1D4ED8;
+    font-weight: 700;
+    border-left-color: #1D4ED8;
+  }
+
+  .acc-chevron {
+    width: 26px;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #64748B;
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.16s ease, background 0.15s ease;
+  }
+
+  .acc-chevron:hover {
+    background: #F1F5F9;
+    color: #0F172A;
+  }
+
+  .acc-item.is-open > .acc-row .acc-chevron {
+    transform: rotate(90deg);
+    color: #1D4ED8;
+  }
+
+  .acc-sublist {
+    display: none;
+    list-style: none !important;
+    padding: 2px 0 6px 14px !important;
+    margin: 2px 0 4px 10px !important;
+    border-left: 1.5px solid #E2E8F0;
+  }
+
+  .acc-item.is-open > .acc-sublist {
+    display: block;
+  }
+
+  .acc-sublist li {
+    margin: 2px 0 !important;
+  }
+
+  .acc-sublist a {
+    display: block;
+    padding: 3px 6px !important;
+    font-size: 11.4px !important;
+    line-height: 1.3;
+    color: #475569;
+    text-decoration: none !important;
+    border-radius: 4px;
+  }
+
+  .acc-sublist a:hover {
+    background: #F1F5F9;
+    color: #1D4ED8;
+  }
+
+  /* Progress Tracker Slide-Over Drawer (same clean pattern as Scribble Pad) */
+  .tracker-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 400px;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #FFFFFF;
+    border-left: 1px solid #CBD5E1;
+    box-shadow: -8px 0 32px rgba(15, 23, 42, 0.16);
+    z-index: 165;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    visibility: hidden;
+    pointer-events: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  }
+
+  body.tracker-open .tracker-drawer {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    animation: slideInFromRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  body.tracker-open .ui-backdrop {
+    display: block;
+    animation: fadeInBackdrop 0.18s ease forwards;
+  }
+
+  @media (min-width: 1180px) {
+    body.tracker-open .ui-backdrop {
+      display: none !important;
+    }
+  }
+
+  .tracker-drawer-title {
+    font-size: 14px;
+    color: #0F172A;
+  }
+
+  .tracker-summary {
+    padding: 12px 14px;
+    border-bottom: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    flex-shrink: 0;
+  }
+
+  .tracker-summary-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 7px;
+  }
+
+  .tracker-progress-track {
+    width: 100%;
+    height: 8px;
+    background: #E2E8F0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .tracker-progress-fill {
+    height: 100%;
+    background: #2563EB;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+
+  .tracker-list {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 12px;
+  }
+
+  .tracker-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 8px;
+    border-radius: 6px;
+    border-bottom: 1px solid #F1F5F9;
+  }
+
+  .tracker-row:hover {
+    background: #F8FAFC;
+  }
+
+  .tracker-row.tracker-done .tracker-row-link {
+    text-decoration: line-through;
+    color: #64748B;
+  }
+
+  .tracker-row-link {
+    flex: 1;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: #0F172A;
+    text-decoration: none;
+  }
+
+  .tracker-row-link:hover {
+    color: #1D4ED8;
+  }
+
+  .tracker-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-top: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    flex-shrink: 0;
+  }
+
+  .tracker-hint {
+    font-size: 11.5px;
+    color: #64748B;
+  }
+
+  /* Dark Mode Overrides for Accordion Sidebar & Tracker Drawer */
+  html[data-theme="dark"] .sidebar-mini-link {
+    background: #1E2430;
+    border-color: #334155;
+    color: #E2E8F0 !important;
+  }
+
+  html[data-theme="dark"] .sidebar-mini-link:hover {
+    background: #273042 !important;
+    color: #93C5FD !important;
+    border-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] .sidebar-part-label {
+    background: rgba(59, 130, 246, 0.14);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .acc-link {
+    color: #CBD5E1;
+  }
+
+  html[data-theme="dark"] .acc-link:hover {
+    background: #1E2430;
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .acc-link.toc-active {
+    background: rgba(59, 130, 246, 0.18);
+    color: #60A5FA;
+    border-left-color: #60A5FA;
+  }
+
+  html[data-theme="dark"] .acc-chevron {
+    color: #94A3B8;
+  }
+
+  html[data-theme="dark"] .acc-chevron:hover {
+    background: #1E2430;
+    color: #F8FAFC;
+  }
+
+  html[data-theme="dark"] .acc-item.is-open > .acc-row .acc-chevron {
+    color: #60A5FA;
+  }
+
+  html[data-theme="dark"] .acc-sublist {
+    border-left-color: #334155;
+  }
+
+  html[data-theme="dark"] .acc-sublist a {
+    color: #94A3B8;
+  }
+
+  html[data-theme="dark"] .acc-sublist a:hover {
+    background: #1E2430;
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .tracker-drawer {
+    background: #141820;
+    border-left-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .tracker-drawer-title,
+  html[data-theme="dark"] .tracker-summary-top,
+  html[data-theme="dark"] .tracker-row-link {
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .tracker-summary,
+  html[data-theme="dark"] .tracker-footer {
+    background: #181D27;
+    border-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .tracker-progress-track {
+    background: #262D3B;
+  }
+
+  html[data-theme="dark"] .tracker-row {
+    border-bottom-color: #1E2430;
+  }
+
+  html[data-theme="dark"] .tracker-row:hover {
+    background: #1C212B;
+  }
+
+  html[data-theme="dark"] .tracker-row.tracker-done .tracker-row-link {
+    color: #64748B;
+  }
+
+  @media (max-width: 640px) {
+    .tracker-drawer {
+      width: 100vw;
+      border-left: none;
+    }
+    .study-btn {
+      padding: 6px 8px;
+      font-size: 11.5px;
+    }
+  }
 }
