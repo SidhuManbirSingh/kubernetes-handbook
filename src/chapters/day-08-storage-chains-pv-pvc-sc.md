@@ -117,12 +117,17 @@ Unlike a `Deployment` (where all replicas share the same Pod template and would 
 - `customer-db-0` gets `pg-data-customer-db-0`.
 - `inventory-db-0` gets `inv-data-inventory-db-0`.
 
-When traffic grows and `pg-data-customer-db-0` fills up, `allowVolumeExpansion: true` on `fast-ssd` lets you grow `spec.resources.requests.storage` from `20Gi` to `40Gi` directly on the `PVC` without deleting the database. Two rules to remember for the CKA exam:
-- **You can only expand, never shrink** a `PVC` (lowering the size is rejected by the API Server).
-- Modern CSI drivers resize the cloud disk first and then expand the filesystem automatically online; if a driver reports condition `FileSystemResizePending`, restarting the Pod completes the filesystem resize on mount.
+When traffic grows and `pg-data-customer-db-0` fills up, `allowVolumeExpansion: true` on `fast-ssd` lets you grow `spec.resources.requests.storage` from `20Gi` to `40Gi` directly on the `PVC` without deleting the database.
+
+Two rules to remember for the CKA exam:
+- <mark class="attn-highlight">You can only expand, never shrink a PVC</mark> (lowering the size is rejected by the API Server).
+- Live expansion requires a CSI driver that supports resizing (such as `ebs.csi.aws.com` or `pd.csi.storage.gke.io`); local lab provisioners like `rancher.io/local-path` do **not** support live PVC expansion. If a CSI driver reports `FileSystemResizePending`, restarting the Pod completes the filesystem resize on mount.
+- **Postgres `PGDATA` subdirectory note:** When mounting a freshly formatted block volume (`ext4`), the filesystem root contains a `lost+found` directory. Postgres refuses to initialize directly in a non-empty root, so production StatefulSets set `PGDATA=/var/lib/postgresql/data/pgdata` (or `volumeMounts[].subPath: pgdata`).
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Why did a StatefulSet Pod get stuck in Pending with <code>0/3 nodes are available: 1 node(s) had volume node affinity conflict</code>?"</em>, explain that the <code>StorageClass</code> used <code>volumeBindingMode: Immediate</code>, creating the disk in a different Availability Zone from the available Worker Node. Switching the <code>StorageClass</code> to <code>volumeBindingMode: WaitForFirstConsumer</code> lets the scheduler choose the node first before provisioning the disk. Also mention that setting <code>reclaimPolicy: Retain</code> prevents accidental <code>kubectl delete pvc</code> commands from wiping production databases.
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Why did a StatefulSet Pod get stuck in Pending with <code>0/3 nodes are available: 1 node(s) had volume node affinity conflict</code>?"</em>, explain that the <code>StorageClass</code> used <mark class="attn-highlight">volumeBindingMode: WaitForFirstConsumer</mark> vs. <code>Immediate</code>: <code>Immediate</code> created the disk in a different Availability Zone from the available Worker Node.
+
+Switching the <code>StorageClass</code> to <code>WaitForFirstConsumer</code> lets the scheduler choose the node first before provisioning the disk. Also mention that setting <code>reclaimPolicy: Retain</code> prevents accidental <code>kubectl delete pvc</code> commands from wiping production databases.
 </div>
 
 ---
@@ -288,24 +293,26 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace how every link in the storage and identity chain locks together across the four files:
+Trace how every link locks together across the four files using our 4 File-Connection Chains:
 
 ```text
-Chain 1 (StorageClass -> PVC Template):
-  [01-storageclass-fast-ssd.yaml]     [02-customer-db / 03-inventory-db]
-    metadata.name: fast-ssd   <==[A]== volumeClaimTemplates.spec.storageClassName
-
-Chain 2 (PVC Template -> Container Mount):
-  [volumeClaimTemplates]              [containers[0].volumeMounts]
-    metadata.name: pg-data    <==[C]== name: pg-data  -> /var/lib/postgresql/data
-    metadata.name: inv-data   <==[D]== name: inv-data -> /var/lib/postgresql/data
-
-Chain 3 (StatefulSet -> Headless Service):
+[1] Traffic (StatefulSet -> Headless Service):
   [StatefulSet.spec]                  [Headless Service]
     serviceName: customer-db-headless  <==[B]==  name: customer-db-headless
     serviceName: inventory-db-headless <==[B2]== name: inventory-db-headless
 
-Chain 4 (Namespace Isolation):
+[2] Config/Secret (DB Environment):
+  [containers[0].env] -> POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+  (In production, inject credentials via Secret cc-api-creds / DB Secret)
+
+[3] Storage (StorageClass -> PVC Template -> Container Mount):
+  [01-storageclass-fast-ssd.yaml]     [02-customer-db / 03-inventory-db]
+    metadata.name: fast-ssd   <==[A]== volumeClaimTemplates.spec.storageClassName
+  [volumeClaimTemplates]              [containers[0].volumeMounts]
+    metadata.name: pg-data    <==[C]== name: pg-data  -> /var/lib/postgresql/data
+    metadata.name: inv-data   <==[D]== name: inv-data -> /var/lib/postgresql/data
+
+[4] Identity (Namespace Isolation):
   [00-namespace.yaml]                 [All DB Services & StatefulSets]
     metadata.name: order-system <====> metadata.namespace: order-system
   (Note: StorageClass & PV have NO namespace — they are cluster-scoped!)
@@ -422,7 +429,7 @@ Complete both tasks in the `order-system` namespace on your practice cluster bef
 - **Requirements:**
   1. Create a `PersistentVolume` named `inv-backup-pv` with `5Gi` capacity, `ReadWriteOnce` access mode, `persistentVolumeReclaimPolicy: Retain`, `storageClassName: manual`, and `hostPath.path: /mnt/inv-backup`.
   2. Create a `PersistentVolumeClaim` named `inv-backup-pvc` in `order-system` requesting `3Gi`, `ReadWriteOnce`, and `storageClassName: manual`. Confirm it binds to `inv-backup-pv`.
-  3. Expand the `pg-data` `PVC` from Task 1 from `2Gi` to `4Gi` (if your lab provisioner supports expansion) and save the output of `kubectl get pv,pvc -n order-system` to `/tmp/day08-storage.txt`.
+  3. Expand the `pg-data` `PVC` from Task 1 from `2Gi` to `4Gi` (note: `rancher.io/local-path` does not support live PVC expansion, so this requires a CSI driver like `ebs.csi.aws.com` or `pd.csi.storage.gke.io`) and save `kubectl get pv,pvc -n order-system` to `/tmp/day08-storage.txt`.
 
 ---
 
@@ -531,7 +538,8 @@ EOF
 kubectl get pvc inv-backup-pvc -n order-system
 # Expected: STATUS = Bound, VOLUME = inv-backup-pv
 
-# 3. Expand pg-data PVC from 2Gi to 4Gi and record state
+# 3. Expand pg-data PVC from 2Gi to 4Gi (requires CSI driver e.g. ebs.csi.aws.com;
+#    rancher.io/local-path does not support live expansion) and record state
 kubectl patch pvc pg-data -n order-system \
   -p '{"spec":{"resources":{"requests":{"storage":"4Gi"}}}}'
 kubectl get pv,pvc -n order-system > /tmp/day08-storage.txt

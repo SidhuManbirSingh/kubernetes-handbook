@@ -59,7 +59,7 @@ If `customer-db`, `inventory-db`, or `ecommerce` is stuck in **`Pending`** or **
 - **`OOMKilled` (`Exit Code: 137`):** The container hit its `limits.memory` ceiling. Check `kubectl top pod -n order-system` and raise `limits.memory` (or fix the leak).
 - **`HPA` stuck on `<unknown>/70%`:** Verify the target Deployment defines `resources.requests.cpu` and `Metrics Server` is running.
 
-### Layer 2: Check Services & EndpointSlices (`ecommerce-svc`, `customer-db`, `inventory-db`)
+### Layer 2: Check Services & EndpointSlices (`ecommerce-svc`, `customer-db-headless`, `inventory-db-headless`)
 Once all Pods are `Running` and `1/1 Ready`, verify that every `Service` has found its backend Pods:
 ```bash
 kubectl get svc,endpointslices -n order-system
@@ -68,17 +68,17 @@ kubectl get svc,endpointslices -n order-system
 - **Endpoints exist, but traffic gets `Connection refused`:** Compare the Service's `TargetPort` (`kubectl describe svc ecommerce-svc -n order-system`) against the Pod's actual listening port (`containerPort: 8080`). Remember our canonical rule: `ecommerce-svc` listens on **`80`** and forwards to **`targetPort: 8080`**.
 
 ### Layer 3: Check CoreDNS & Zero-Trust NetworkPolicies (`cybercheck`, `shipping`)
-If `Connection timed out` happens between Pods (for example, `shipping` timing out on `customer-db:5432` or `cybercheck` failing to reach `:443`), suspect a **NetworkPolicy** or **CoreDNS** block:
+If `Connection timed out` happens between Pods (for example, `shipping` timing out on `customer-db-headless:5432` or `cybercheck` failing to reach `:443`), suspect a **NetworkPolicy** or **CoreDNS** block:
 1. Test DNS first from inside the caller Pod:
    ```bash
-   kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db
+   kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db-headless
    ```
-   If DNS times out, check `kubectl get netpol -n order-system`. Remember: **any Egress NetworkPolicy isolates all outgoing traffic**, so you *must* allow `UDP` and `TCP` port `53` to `kube-system` (`k8s-app: kube-dns`).
+   If DNS times out, check `kubectl get netpol -n order-system`. Remember: <mark class="attn-highlight">any Egress NetworkPolicy isolates DNS unless UDP/TCP :53 is allowed</mark> to `kube-system` (`k8s-app: kube-dns`).
 2. Test TCP port reachability:
    ```bash
-   kubectl exec -n order-system deploy/shipping -- nc -zv -w 2 inventory-db 5432
+   kubectl exec -n order-system deploy/shipping -- nc -zv -w 2 inventory-db-headless 5432
    ```
-   If DNS works (`inventory-db` resolves to a ClusterIP) but `nc` times out, check **both** `shipping-egress` (caller) **and** `inventory-db-ingress` (receiver) for mismatched `podSelector` labels or wrong port numbers.
+   If DNS works (`inventory-db-headless` resolves to a Pod IP) but `nc` times out, check **both** `shipping-egress` (caller) **and** `inventory-db-ingress` (receiver) for mismatched `podSelector` labels or wrong port numbers.
 
 ### Layer 4: Check North-South Entry (`order-gateway`, `order-httproute`, `order-ingress`)
 Finally, inspect the front door for `orders.example.com`:
@@ -87,7 +87,11 @@ Finally, inspect the front door for `orders.example.com`:
 - On `order-httproute`, verify `Accepted: True`, `ResolvedRefs: True`, and that `backendRefs[0].port` is the **Service port (`80`)**, not `8080`.
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Walk me through how you debug a 504 Gateway Timeout on <code>https://orders.example.com</code> in Kubernetes"</em>, give the 4-layer answer: (1) Check Gateway/HTTPRoute <code>status.conditions</code> and TLS Secret <code>order-tls-cert</code>; (2) Verify <code>ecommerce-svc</code> <code>EndpointSlices</code> and <code>targetPort: 8080</code>; (3) Test CoreDNS (<code>:53</code>) and <code>NetworkPolicy</code> Egress/Ingress rules between <code>ecommerce</code>, <code>cybercheck</code>, <code>shipping</code>, and the databases; (4) Confirm <code>customer-db</code> and <code>inventory-db</code> Pods are <code>Ready</code> and their PVCs (<code>pg-data</code>, <code>inv-data</code>) are <code>Bound</code>.
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Walk me through how you debug a 504 Gateway Timeout on <code>https://orders.example.com</code> in Kubernetes"</em>, give the 4-layer answer:
+
+(1) Check Gateway/HTTPRoute <code>status.conditions</code> and TLS Secret <code>order-tls-cert</code>. (2) Verify <code>ecommerce-svc</code> <code>EndpointSlices</code> and <code>targetPort: 8080</code>.
+
+(3) Test CoreDNS (<code>:53</code>) and <code>NetworkPolicy</code> Egress/Ingress rules between <code>ecommerce</code>, <code>cybercheck</code>, <code>shipping</code>, and the databases. (4) Confirm <code>customer-db</code> and <code>inventory-db</code> Pods are <code>Ready</code> and their PVCs (<code>pg-data</code>, <code>inv-data</code>) are <code>Bound</code>.
 </div>
 
 ---
@@ -137,9 +141,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: customer-db           # [LINK 3] Called by cybercheck & shipping
+  name: customer-db-headless  # [LINK 3] Called by cybercheck & shipping
   namespace: order-system
 spec:
+  clusterIP: None             # Headless DNS returns Pod IPs directly
   selector:
     app: customer-db          # Matches customer-db Pod label
   ports:
@@ -150,9 +155,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: inventory-db          # [LINK 4] Called by shipping
+  name: inventory-db-headless # [LINK 4] Called by shipping
   namespace: order-system
 spec:
+  clusterIP: None             # Headless DNS returns Pod IPs directly
   selector:
     app: inventory-db         # Matches inventory-db Pod label
   ports:
@@ -238,28 +244,31 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace all four Week 2 chains across Storage, Gateway API, Services, and NetworkPolicies:
+Trace all four Week 2 chains across Storage, Gateway API, Services, and NetworkPolicies using our 4 File-Connection Chains:
 
 ```text
-Chain 1 (Storage):
+[1] Traffic (North-South Gateway & Zero-Trust Pod Flows):
+  [External Customer :443] --> [Gateway: order-gateway + order-tls-cert]
+                           --> [HTTPRoute: order-httproute]
+                           --> [Service: ecommerce-svc :80] --> [Pod: ecommerce :8080]
+  [Pod: app=cybercheck] --(UDP/TCP :53)--> [kube-system: kube-dns]
+                        --(TCP :5432)----> [customer-db-headless :5432]
+                        --(TCP :443)-----> [External Credit Card API]
+  [Pod: app=shipping]   --(UDP/TCP :53)--> [kube-system: kube-dns]
+                        --(TCP :5432)----> [customer-db-headless :5432]
+                        --(TCP :5432)----> [inventory-db-headless :5432]
+
+[2] Config/Secret (CoreDNS, TLS & External API Credentials):
+  CoreDNS (:53) resolves customer-db-headless & inventory-db-headless;
+  order-gateway uses Secret order-tls-cert; cybercheck uses Secret cc-api-creds.
+
+[3] Storage (StorageClass -> PVC -> StatefulSet):
   [StorageClass: fast-ssd]
      <--- [PVC: pg-data]  <--- [Pod: customer-db  (/var/lib/postgresql/data)]
      <--- [PVC: inv-data] <--- [Pod: inventory-db (/var/lib/postgresql/data)]
 
-Chain 2 (North-South):
-  [External Customer :443] --> [Gateway: order-gateway + order-tls-cert]
-                           --> [HTTPRoute: order-httproute]
-                           --> [Service: ecommerce-svc :80] --> [Pod: ecommerce :8080]
-
-Chain 3 (cybercheck Zero-Trust):
-  [Pod: app=cybercheck] --(UDP/TCP :53)--> [kube-system: kube-dns]
-                        --(TCP :5432)----> [Service/Pod: customer-db :5432]
-                        --(TCP :443)-----> [External Credit Card API]
-
-Chain 4 (shipping Zero-Trust):
-  [Pod: app=shipping]   --(UDP/TCP :53)--> [kube-system: kube-dns]
-                        --(TCP :5432)----> [Service/Pod: customer-db :5432]
-                        --(TCP :5432)----> [Service/Pod: inventory-db :5432]
+[4] Identity (Namespace & Label Selectors):
+  namespace: order-system + podSelector (ecommerce, cybercheck, shipping, DBs)
 ```
 
 ---
@@ -334,8 +343,8 @@ spec:
 
 3. **Bug 3 — `shipping-egress` Missing CoreDNS (`UDP/TCP :53`) Rule:**
    - **Where:** `shipping-egress` allows TCP `5432` to `customer-db` and `inventory-db`, but has no rule for `kube-dns` on port `53`.
-   - **Why it breaks production:** As soon as `shipping-egress` is applied, `shipping` can no longer resolve `customer-db` or `inventory-db` hostnames via CoreDNS, causing every order shipment lookup to fail.
-   - **How to catch it fast:** Run `kubectl exec -n order-system deploy/shipping -- nslookup inventory-db` and observe the DNS timeout.
+   - **Why it breaks production:** As soon as `shipping-egress` is applied, `shipping` can no longer resolve `customer-db-headless` or `inventory-db-headless` hostnames via CoreDNS, causing every order shipment lookup to fail.
+   - **How to catch it fast:** Run `kubectl exec -n order-system deploy/shipping -- nslookup inventory-db-headless` and observe the DNS timeout.
 
 ---
 
@@ -352,7 +361,7 @@ Keep this unified Week 2 Networking & Storage troubleshooting matrix handy for f
 | `HPA` shows `<unknown>/70%` | `kubectl describe hpa ecommerce-hpa -n order-system` | Target Deployment missing `resources.requests.cpu` (or no Metrics Server) |
 | Service returns `Connection refused` | `kubectl describe svc ecommerce-svc -n order-system` | `targetPort` (`80`) does not match `containerPort` (`8080`) |
 | Service has `<none>` Endpoints | `kubectl get endpointslices -n order-system` | `Service.spec.selector` does not match Pod `labels` |
-| Pod DNS lookup hangs | `kubectl exec -n order-system <pod> -- nslookup customer-db` | `NetworkPolicy` Egress missing `UDP/TCP :53` to `kube-dns` |
+| Pod DNS lookup hangs | `kubectl exec -n order-system <pod> -- nslookup customer-db-headless` | `NetworkPolicy` Egress missing `UDP/TCP :53` to `kube-dns` |
 | Pod TCP connection times out | `kubectl get netpol -n order-system` | Missing Egress on caller or missing Ingress on DB (`:5432`) |
 | Gateway not `Programmed` | `kubectl describe gateway order-gateway -n order-system` | Wrong `gatewayClassName` (`order-gw-class`) or missing `order-tls-cert` |
 | `HTTPRoute` returns 404 / 503 | `kubectl describe httproute order-httproute -n order-system` | Wrong `parentRefs`, hostname, or `backendRefs` port (`80` vs `8080`) |
@@ -366,16 +375,16 @@ Solve both troubleshooting tasks in `order-system` before checking the solutions
 ### Task 1: Fix Broken Storage, Scheduling Label & Service Port Wiring (Target: 9 Minutes)
 - **Context:** In `order-system`, `inventory-db` is stuck `Pending` because its PVC `inv-data` references `storageClassName: standard-hdd` instead of `fast-ssd`, `customer-db` is stuck `Pending` waiting for a node labeled `disk=ssd`, and `ecommerce-svc` forwards traffic to `targetPort: 80` instead of `8080`.
 - **Requirements:**
-  1. Recreate `inv-data` PVC in `order-system` using `storageClassName: fast-ssd` (`ReadWriteOnce`, `5Gi`)—remember `spec.storageClassName` is immutable on an existing PVC!
+  1. Recreate `inv-data` PVC in `order-system` using `storageClassName: fast-ssd` (`ReadWriteOnce`, `5Gi`)—remember <mark class="attn-highlight">spec.storageClassName is immutable on an existing PVC</mark>!
   2. Label a schedulable node in your cluster with `disk=ssd` so `customer-db`'s `nodeAffinity` (`disk In [ssd]`) can schedule.
   3. Patch `ecommerce-svc` in `order-system` so `targetPort` is `8080`.
   4. Verify `inv-data` uses `fast-ssd`, your node shows `disk=ssd`, and `ecommerce-svc` shows `TargetPort: 8080/TCP`.
 
 ### Task 2: Fix `order-httproute` Backend Port & Blocked `cybercheck` Zero-Trust Arrow (Target: 9 Minutes)
-- **Context:** External HTTPS requests to `orders.example.com` fail with `503` because `order-httproute` points `backendRefs[0].port` to `8080` instead of `ecommerce-svc` port `80`. At the same time, `cybercheck` (`app: cybercheck`) in `order-system` cannot resolve `customer-db` or reach the external Credit Card Company API (`:443`) because `cybercheck-egress` is missing CoreDNS (`:53`) and `customer-db-ingress` only allows `app: shipping`.
+- **Context:** External HTTPS requests to `orders.example.com` fail with `503` because `order-httproute` points `backendRefs[0].port` to `8080` instead of `ecommerce-svc` port `80`. At the same time, `cybercheck` (`app: cybercheck`) in `order-system` cannot resolve `customer-db-headless` or reach the external Credit Card Company API (`:443`) because `cybercheck-egress` is missing CoreDNS (`:53`) and `customer-db-ingress` only allows `app: shipping`.
 - **Requirements:**
   1. Update `order-httproute` in `order-system` so `backendRefs[0]` routes `orders.example.com` (`/`, `PathPrefix`) to `ecommerce-svc` on port `80` (attaching to `order-gateway`, `sectionName: https`).
-  2. Update `cybercheck-egress` in `order-system` to allow `UDP` and `TCP` port `53` to `kube-system` Pods matching `k8s-app: kube-dns`, plus `TCP :5432` to `app: customer-db` and `TCP :443` to `0.0.0.0/0` (excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
+  2. Update `cybercheck-egress` in `order-system` to allow `UDP` and `TCP` port `53` to `kube-system` Pods matching `k8s-app: kube-dns`, plus `TCP :5432` to `app: customer-db` and `TCP :443` to `0.0.0.0/0` (excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`).
   3. Update `customer-db-ingress` in `order-system` so **both** `app: cybercheck` and `app: shipping` can reach `TCP :5432`.
 
 ---
@@ -403,8 +412,10 @@ spec:
       storage: 5Gi
 EOF
 
-# 2. Label a node with disk=ssd so customer-db nodeAffinity can match
-NODE_NAME=$(kubectl get nodes --no-headers | awk 'NR==1{print $1}')
+# 2. Label a Worker Node (excluding control-plane) with disk=ssd
+NODE_NAME=$(kubectl get nodes \
+  --selector='!node-role.kubernetes.io/control-plane' \
+  --no-headers | awk 'NR==1{print $1}')
 kubectl label node "$NODE_NAME" disk=ssd --overwrite
 
 # 3. Patch ecommerce-svc targetPort from 80 to 8080
@@ -482,6 +493,7 @@ spec:
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+              - 169.254.0.0/16
       ports:
         - protocol: TCP
           port: 443

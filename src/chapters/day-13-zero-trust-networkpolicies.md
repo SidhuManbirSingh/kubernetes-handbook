@@ -54,6 +54,8 @@ Kubernetes `NetworkPolicy` objects do **not** have an `action: Deny` field. Inst
 
 Because policies are **additive (ORed together)**, you can safely apply a `default-deny-all` policy first, and then layer `cybercheck-egress`, `shipping-egress`, and `db-ingress` policies on top of it.
 
+**Production note for `ecommerce`:** Once `default-deny-all` is active in `order-system`, `ecommerce` also needs explicit `Ingress` (from the Gateway/Ingress controller on `:8080`) and `Egress` (to CoreDNS `:53`, `cybercheck-svc` `:8081`, and `shipping-svc` `:8082`) NetworkPolicies so storefront traffic is not dropped.
+
 ### 2. The `AND` vs. `OR` Trap Inside `from` and `to` Rules
 Look very carefully at YAML list dashes (`-`) inside `ingress.from` and `egress.to`. A single dash changes the entire meaning of your firewall rule!
 
@@ -81,19 +83,19 @@ from:
         app: cybercheck
 ```
 
-On the CKA exam, accidentally adding an extra `-` before `podSelector` opens your database to *every* Pod in the other namespace! Always check your indentation and dashes twice.
+On the CKA exam, <mark class="attn-highlight">a single YAML dash (-) turns AND into OR</mark> and opens your database to *every* Pod in the other namespace! Always check your indentation and dashes twice.
 
 ### 3. The #1 Production & CKA Trap: Forgetting CoreDNS Egress (`UDP/TCP :53`)
 Suppose you apply `default-deny-all` (blocking both `Ingress` and `Egress`) in `order-system`, and then you write an Egress policy for `cybercheck` allowing TCP `5432` to `customer-db` and TCP `443` to `0.0.0.0/0`.
 
-When `cybercheck` runs `connect("customer-db:5432")`, it **still fails with a timeout**! Why? Because before `cybercheck` can open a TCP connection to `customer-db`, it must ask **CoreDNS** (`kube-dns` in `kube-system`) to translate `"customer-db.order-system.svc.cluster.local"` into a ClusterIP.
+When `cybercheck` runs `connect("customer-db-headless:5432")`, it **still fails with a timeout**! Why? Because before `cybercheck` can open a TCP connection to `customer-db-headless`, it must ask **CoreDNS** (`kube-dns` in `kube-system`) to translate `"customer-db-headless.order-system.svc.cluster.local"` into a Pod IP.
 
-If your Egress policy does not allow **both `UDP` and `TCP` port `53`** to `kube-system` (`k8s-app: kube-dns`), DNS queries are silently dropped by the CNI. Note that Kubernetes automatically labels every namespace with `kubernetes.io/metadata.name: <namespace-name>`, which makes targeting `kube-system` clean and reliable.
+If your Egress policy does not allow **both `UDP` and `TCP` port `53`** to `kube-system` (`k8s-app: kube-dns`), <mark class="attn-highlight">any Egress policy isolates DNS unless UDP/TCP :53 is allowed</mark>. Note that Kubernetes automatically labels every namespace with `kubernetes.io/metadata.name: <namespace-name>`, which makes targeting `kube-system` clean and reliable.
 
 ### 4. Protecting External API Calls with `ipBlock` + `except`
 `cybercheck` must call an external Credit Card Company API on HTTPS port `443`. Since that API lives outside Kubernetes, you cannot select it with `podSelector`. Instead, you use `ipBlock`.
 
-However, writing `cidr: 0.0.0.0/0` alone is dangerous: `0.0.0.0/0` includes your cluster Pod network, Node IPs, and cloud metadata endpoints (`169.254.169.254`)! Best practice is to use `except:` to carve out private RFC 1918 networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) so `cybercheck` can only reach public internet `:443` endpoints.
+However, writing `cidr: 0.0.0.0/0` alone is dangerous: `0.0.0.0/0` includes your cluster Pod network, Node IPs, and cloud metadata endpoints (`169.254.169.254`)! Best practice is to use `except:` to carve out private RFC 1918 and link-local networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`) so `cybercheck` can only reach public internet `:443` endpoints.
 
 ### 5. Both Sides Must Agree (Stateful Connection, Dual-Policy Check)
 NetworkPolicies in Kubernetes are **stateful** (thanks to Linux `conntrack`): if `cybercheck` is allowed to send a request to `customer-db:5432`, the **reply packet** back to `cybercheck` is automatically allowed. You do not need an Ingress rule on `cybercheck` for the database response.
@@ -118,7 +120,9 @@ Kubernetes itself does **not** assign Pod IP addresses or drop blocked packets. 
 On the CKA exam, if a `NetworkPolicy` appears to have zero effect or Pods fail to get IPs (`NetworkPluginNotReady`), inspect `/etc/cni/net.d/` on the node and verify that Calico/Cilium DaemonSet Pods are `Running` in `kube-system`.
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We applied a strict Egress NetworkPolicy to a microservice and suddenly it cannot resolve internal Service names—what happened?"</em>, answer: Applying any Egress <code>NetworkPolicy</code> isolates all outgoing traffic, including DNS lookups. You must explicitly allow <code>UDP</code> and <code>TCP</code> port <code>53</code> egress to the <code>kube-system</code> namespace (specifically Pods matching <code>k8s-app: kube-dns</code>).
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We applied a strict Egress NetworkPolicy to a microservice and suddenly it cannot resolve internal Service names—what happened?"</em>, answer: Applying any Egress <code>NetworkPolicy</code> isolates all outgoing traffic, including DNS lookups.
+
+You must explicitly allow <code>UDP</code> and <code>TCP</code> port <code>53</code> egress to the <code>kube-system</code> namespace (specifically Pods matching <code>k8s-app: kube-dns</code>).
 </div>
 
 ---
@@ -177,10 +181,11 @@ spec:
     - to:                       # Rule 3: External Credit Card API (:443)
         - ipBlock:
             cidr: 0.0.0.0/0
-            except:             # Block internal/private networks!
+            except:             # Block internal/private & link-local CIDRs!
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+              - 169.254.0.0/16
       ports:
         - protocol: TCP
           port: 443
@@ -272,28 +277,31 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace how every Egress rule on the caller pairs with an Ingress rule on the receiver inside `order-system`:
+Trace how every Egress rule on the caller pairs with an Ingress rule on the receiver inside `order-system` using our 4 File-Connection Chains:
 
 ```text
-[00-default-deny-all.yaml] (podSelector: {})
-   ==> Isolates ALL Pods in order-system (Ingress + Egress blocked)
-
-Chain 1 (DNS):
+[1] Traffic (Default-Deny + Allowed Pod-to-Pod / DNS / External Flows):
+  [00-default-deny-all.yaml] (podSelector: {}) -> blocks all Ingress & Egress
   [01-cybercheck-egress] & [02-shipping-egress]
      --(UDP/TCP :53)--> [kube-system: k8s-app=kube-dns]
-
-Chain 2 (cybercheck -> customer-db & External API):
   [Pod: app=cybercheck]
      --(TCP :5432)--> [customer-db-ingress] --> [Pod: app=customer-db]
-     --(TCP :443)---> [0.0.0.0/0 except RFC1918] --> [Credit Card API]
-
-Chain 3 (shipping -> customer-db):
+     --(TCP :443)---> [0.0.0.0/0 except RFC1918 + 169.254.0.0/16] --> [CC API]
   [Pod: app=shipping]
-     --(TCP :5432)--> [customer-db-ingress] --> [Pod: app=customer-db]
+     --(TCP :5432)--> [customer-db-ingress]  --> [Pod: app=customer-db]
+     --(TCP :5432)--> [inventory-db-ingress] --> [Pod: app=inventory-db]
+  (Note: ecommerce also requires Ingress from Gateway & Egress to :53/:8081/:8082)
 
-Chain 4 (shipping -> inventory-db):
-  [Pod: app=shipping]
-     --(TCP :5432)--> [inventory-db-ingress] -> [Pod: app=inventory-db]
+[2] Config/Secret (CoreDNS & External API Credentials):
+  CoreDNS (:53) resolves customer-db-headless & inventory-db-headless;
+  cybercheck uses Secret cc-api-creds (API_KEY) over :443.
+
+[3] Storage (Protected DB Tier):
+  customer-db (pg-data) and inventory-db (inv-data) on fast-ssd (Day 8).
+
+[4] Identity (Label & Namespace Selectors):
+  podSelector (app: cybercheck, shipping, customer-db, inventory-db) +
+  namespaceSelector (kubernetes.io/metadata.name: kube-system)
 ```
 
 ---
@@ -368,8 +376,8 @@ spec:
 
 1. **Bug 1 — Missing CoreDNS Egress (`UDP/TCP :53`) in `cybercheck-egress`:**
    - **Where:** `cybercheck-egress.spec.egress` only allows `:5432` and `:443`.
-   - **Why it breaks production:** Because `default-deny-all` blocks all Egress, `cybercheck` cannot reach `kube-dns` on port `53`. Every DNS lookup for `customer-db` or the external Credit Card API hangs and fails with `Could not resolve host`.
-   - **How to catch it fast:** Run `kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db` and watch it time out.
+   - **Why it breaks production:** Because `default-deny-all` blocks all Egress, `cybercheck` cannot reach `kube-dns` on port `53`. Every DNS lookup for `customer-db-headless` or the external Credit Card API hangs and fails with `Could not resolve host`.
+   - **How to catch it fast:** Run `kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db-headless` and watch it time out.
 
 2. **Bug 2 — Wrong `podSelector` Label on `customer-db-ingress` (`app: postgres` vs `app: customer-db`):**
    - **Where:** `customer-db-ingress.spec.podSelector.matchLabels` says `app: postgres`, but our database Pods carry `app: customer-db`.
@@ -379,7 +387,7 @@ spec:
 3. **Bug 3 — Overly Permissive `ipBlock` Without `except` Exclusions:**
    - **Where:** `cybercheck-egress` sets `ipBlock.cidr: 0.0.0.0/0` with no `except:` list.
    - **Why it breaks production:** Allowing `0.0.0.0/0` on port `443` lets a compromised `cybercheck` Pod probe internal cluster Nodes, Kubernetes API endpoints, and private RFC 1918 services on `:443`, defeating Zero-Trust isolation.
-   - **How to catch it fast:** Audit every `ipBlock` rule for `except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]`.
+   - **How to catch it fast:** Audit every `ipBlock` rule for `except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]`.
 
 ---
 
@@ -397,8 +405,8 @@ NetworkPolicies have no `kubectl create netpol` imperative command, so fast insp
 | Check namespace labels (e.g. `kube-system`) | `kubectl get ns --show-labels` |
 | Verify a policy-enforcing CNI is running | `kubectl get pods -n kube-system \| grep -E "calico\|cilium\|weave"` |
 | Inspect active CNI config on a Worker Node (SSH) | `ls -la /etc/cni/net.d/ && cat /etc/cni/net.d/*` |
-| Test DNS resolution from inside `cybercheck` | `kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db` |
-| Test TCP port connectivity (2s timeout) | `kubectl exec -n order-system deploy/cybercheck -- nc -zv -w 2 customer-db 5432` |
+| Test DNS resolution from inside `cybercheck` | `kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db-headless` |
+| Test TCP port connectivity (2s timeout) | `kubectl exec -n order-system deploy/cybercheck -- nc -zv -w 2 customer-db-headless 5432` |
 | Verify blocked traffic actually times out | `kubectl exec -n order-system deploy/shipping -- nc -zv -w 2 1.1.1.1 443` |
 
 ### Fast Exam Template Tip
@@ -426,7 +434,7 @@ Solve both tasks inside `order-system` before looking at the solutions.
   1. Create a `NetworkPolicy` named `cybercheck-egress` in `order-system` targeting Pods with `app: cybercheck`.
   2. Allow Egress to `kube-system` Pods matching `k8s-app: kube-dns` on both `UDP` and `TCP` port `53`.
   3. Allow Egress to Pods in `order-system` matching `app: customer-db` on `TCP` port `5432`.
-  4. Allow Egress to external IP addresses (`0.0.0.0/0`, excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) on `TCP` port `443`.
+  4. Allow Egress to external IP addresses (`0.0.0.0/0`, excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`) on `TCP` port `443`.
 
 ---
 
@@ -517,6 +525,7 @@ spec:
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+              - 169.254.0.0/16
       ports:
         - protocol: TCP
           port: 443
@@ -524,6 +533,6 @@ EOF
 
 kubectl describe netpol cybercheck-egress -n order-system
 # Test DNS and DB connectivity from cybercheck (requires running Pods):
-# kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db
+# kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db-headless
 ```
 </div>

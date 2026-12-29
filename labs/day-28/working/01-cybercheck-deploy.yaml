@@ -19,7 +19,7 @@ spec:
         runAsUser: 1000
       containers:
         - name: cybercheck
-          image: nginx:1.27
+          image: nginxinc/nginx-unprivileged:1.27
           ports:
             - containerPort: 8443     # [LINK B] Matches Service targetPort
           env:

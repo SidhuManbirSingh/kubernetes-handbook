@@ -165,7 +165,7 @@
   border-radius: 999px;
   padding: 5px 8px;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
-  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
 }
 
 .toolbar-right-group {
@@ -331,7 +331,7 @@
   transform: translateX(100%);
   visibility: hidden;
   pointer-events: none;
-  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
 }
 
 body.drawer-open .scribble-drawer {
@@ -967,5 +967,431 @@ body.annotate-mode .scroll-top-fab {
     height: 42px;
     right: 12px;
     bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ==========================================================================
+   Dark Mode Theme (OLED-Friendly, High Contrast, Native Dark SVG Charts)
+   ========================================================================== */
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-page: #0B0D11;
+    --bg-soft: #181C24;
+    --bg-muted: #1E2430;
+    --text-main: #F1F5F9;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --border-light: #262D3B;
+    --border-mid: #333D4F;
+
+    /* Native Dark SVG Chart Variables */
+    --svg-bg: #14161B;
+    --svg-surface: #1C212B;
+    --svg-soft: #232938;
+    --svg-border: #334155;
+    --svg-ink: #F1F5F9;
+    --svg-muted: #94A3B8;
+    --svg-blue: #60A5FA;
+    --svg-red: #F87171;
+    --svg-callout-bg: #FACC15;
+    --svg-callout-bd: #FEF08A;
+    --svg-callout-ink: #111827;
+  }
+
+  html[data-theme="dark"] body {
+    background: #0B0D11;
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .book-shell {
+    background: #12151C;
+    box-shadow: 0 8px 36px rgba(0, 0, 0, 0.55);
+    border: 1px solid #1E2430;
+  }
+
+  html[data-theme="dark"] .screen-sidebar {
+    background: #141820;
+    border-right-color: #262D3B;
+    color: #E2E8F0;
+  }
+
+  html[data-theme="dark"] .screen-sidebar h3 {
+    color: #94A3B8;
+  }
+
+  html[data-theme="dark"] .screen-sidebar a {
+    color: #CBD5E1;
+  }
+
+  html[data-theme="dark"] .screen-sidebar a:hover {
+    background: #1E2430;
+    color: #60A5FA;
+  }
+
+  html[data-theme="dark"] .screen-sidebar a.toc-active {
+    background: rgba(59, 130, 246, 0.16);
+    color: #60A5FA;
+    border-left-color: #60A5FA;
+  }
+
+  html[data-theme="dark"] .toc-filter-wrap {
+    background: #141820;
+  }
+
+  html[data-theme="dark"] .toc-filter-input {
+    background: #0F1218;
+    border-color: #333D4F;
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .toc-filter-input:focus {
+    border-color: #60A5FA;
+    background: #141820;
+  }
+
+  html[data-theme="dark"] .sidebar-pdf-link {
+    background: rgba(59, 130, 246, 0.14);
+    color: #93C5FD !important;
+    border-color: #2563EB;
+  }
+
+  html[data-theme="dark"] .cover-page {
+    background: #161A23;
+    border-color: #262D3B;
+    border-left-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] .cover-title,
+  html[data-theme="dark"] .toc-title,
+  html[data-theme="dark"] .atlas-title,
+  html[data-theme="dark"] h1,
+  html[data-theme="dark"] h2,
+  html[data-theme="dark"] h3 {
+    color: #F8FAFC;
+  }
+
+  html[data-theme="dark"] .cover-subtitle,
+  html[data-theme="dark"] .cover-footer,
+  html[data-theme="dark"] .toc-intro {
+    color: #CBD5E1;
+  }
+
+  html[data-theme="dark"] .cover-kicker {
+    background: rgba(59, 130, 246, 0.2);
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .cover-pillar-card {
+    background: #1B202B;
+    border-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .cover-pillar-card strong {
+    color: #F8FAFC;
+  }
+
+  html[data-theme="dark"] .cover-pillar-card span {
+    color: #94A3B8;
+  }
+
+  html[data-theme="dark"] .chain-pill.traffic {
+    background: rgba(59, 130, 246, 0.14);
+    color: #93C5FD;
+    border-color: rgba(59, 130, 246, 0.45);
+  }
+
+  html[data-theme="dark"] .chain-pill.config {
+    background: rgba(148, 163, 184, 0.12);
+    color: #E2E8F0;
+    border-color: rgba(148, 163, 184, 0.35);
+  }
+
+  html[data-theme="dark"] .chain-pill.storage {
+    background: rgba(249, 115, 22, 0.14);
+    color: #FDBA74;
+    border-color: rgba(249, 115, 22, 0.45);
+  }
+
+  html[data-theme="dark"] .chain-pill.identity {
+    background: rgba(250, 204, 21, 0.12);
+    color: #FDE047;
+    border-color: rgba(250, 204, 21, 0.4);
+  }
+
+  html[data-theme="dark"] h1 {
+    border-bottom-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] h2 {
+    background: #181D27;
+    border-left-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] a {
+    color: #60A5FA;
+  }
+
+  html[data-theme="dark"] .toc-item.level-1 a,
+  html[data-theme="dark"] .toc-page-num {
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .toc-dots {
+    border-bottom-color: #334155;
+  }
+
+  html[data-theme="dark"] .chapter-jump-bar {
+    background: #181D27;
+    border-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .chapter-jump-bar span {
+    color: #CBD5E1;
+  }
+
+  html[data-theme="dark"] .chapter-jump-bar a {
+    background: #12151C;
+    border-color: #334155;
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .chapter-atlas-refs {
+    background: rgba(250, 204, 21, 0.08);
+    border-color: rgba(250, 204, 21, 0.35);
+    border-left-color: #FACC15;
+  }
+
+  html[data-theme="dark"] .chapter-atlas-refs span {
+    color: #FDE047;
+  }
+
+  html[data-theme="dark"] .chapter-atlas-refs a {
+    background: #161A23;
+    border-color: rgba(250, 204, 21, 0.4);
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .atlas-header {
+    border-bottom-color: #334155;
+  }
+
+  html[data-theme="dark"] .atlas-badge {
+    background: #2563EB;
+    color: #FFFFFF;
+  }
+
+  html[data-theme="dark"] .atlas-toc-link,
+  html[data-theme="dark"] .atlas-related-links a {
+    background: #181D27;
+    border-color: #334155;
+    color: #93C5FD;
+  }
+
+  html[data-theme="dark"] .atlas-related-links,
+  html[data-theme="dark"] .atlas-related-links span {
+    color: #CBD5E1;
+  }
+
+  html[data-theme="dark"] .atlas-key-hint {
+    background: rgba(250, 204, 21, 0.14) !important;
+    border-color: rgba(250, 204, 21, 0.45) !important;
+    color: #FDE047 !important;
+  }
+
+  html[data-theme="dark"] .atlas-takeaway {
+    background: #181D27;
+    border-color: #2D3545;
+    border-left-color: #3B82F6;
+    color: #E2E8F0;
+  }
+
+  html[data-theme="dark"] blockquote {
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.35);
+    border-left-color: #60A5FA;
+    color: #E2E8F0;
+  }
+
+  html[data-theme="dark"] .callout-audit {
+    background: rgba(234, 88, 12, 0.12);
+    border-color: rgba(251, 146, 60, 0.4);
+    border-left-color: #FB923C;
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .callout-solution {
+    background: rgba(59, 130, 246, 0.12);
+    border-color: rgba(96, 165, 250, 0.4);
+    border-left-color: #60A5FA;
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .callout-interview {
+    background: #181D27;
+    border-color: #334155;
+    border-left-color: #FACC15;
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] mark,
+  html[data-theme="dark"] .attn-highlight {
+    background: rgba(250, 204, 21, 0.24);
+    color: #FEF08A;
+    border-bottom: 1.5px solid #FACC15;
+  }
+
+  html[data-theme="dark"] th {
+    background: #1E293B;
+    border-color: #334155;
+    color: #F8FAFC;
+  }
+
+  html[data-theme="dark"] td {
+    border-color: #2D3545;
+    color: #E2E8F0;
+  }
+
+  html[data-theme="dark"] tbody tr:nth-child(even) {
+    background: #161B24;
+  }
+
+  html[data-theme="dark"] code {
+    background: #1E2430;
+    color: #E2E8F0;
+  }
+
+  html[data-theme="dark"] pre {
+    background: #0D1117;
+    border-color: #30363D;
+    border-left-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] pre code {
+    color: #E6EDF3;
+  }
+
+  /* GitHub Dark Syntax Highlighting */
+  html[data-theme="dark"] .hljs-comment,
+  html[data-theme="dark"] .hljs-quote { color: #8B949E; }
+  html[data-theme="dark"] .hljs-keyword,
+  html[data-theme="dark"] .hljs-selector-tag,
+  html[data-theme="dark"] .hljs-subst { color: #FF7B72; }
+  html[data-theme="dark"] .hljs-number,
+  html[data-theme="dark"] .hljs-literal,
+  html[data-theme="dark"] .hljs-variable,
+  html[data-theme="dark"] .hljs-template-variable,
+  html[data-theme="dark"] .hljs-tag .hljs-attr { color: #79C0FF; }
+  html[data-theme="dark"] .hljs-string,
+  html[data-theme="dark"] .hljs-doctag { color: #A5D6FF; }
+  html[data-theme="dark"] .hljs-title,
+  html[data-theme="dark"] .hljs-section,
+  html[data-theme="dark"] .hljs-selector-id { color: #D2A8FF; }
+  html[data-theme="dark"] .hljs-tag,
+  html[data-theme="dark"] .hljs-name,
+  html[data-theme="dark"] .hljs-attribute,
+  html[data-theme="dark"] .hljs-attr { color: #7EE787; }
+  html[data-theme="dark"] .hljs-built_in,
+  html[data-theme="dark"] .hljs-builtin-name { color: #FFA657; }
+
+  /* Toolbar, Drawers, Pagers & FAB in Dark Mode */
+  html[data-theme="dark"] .study-toolbar {
+    background: rgba(20, 24, 32, 0.92);
+    border-color: #334155;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  }
+
+  html[data-theme="dark"] .study-btn {
+    background: #1E2430;
+    color: #F1F5F9;
+    border-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .study-btn:hover {
+    background: #273042;
+    color: #93C5FD;
+    border-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] .study-btn.active {
+    background: #3B82F6;
+    color: #FFFFFF;
+    border-color: #3B82F6;
+  }
+
+  html[data-theme="dark"] .scribble-drawer {
+    background: #141820;
+    border-left-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .drawer-header,
+  html[data-theme="dark"] .sketch-controls,
+  html[data-theme="dark"] .notes-footer {
+    background: #181D27;
+    border-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .drawer-tab,
+  html[data-theme="dark"] .drawer-close,
+  html[data-theme="dark"] .mini-btn {
+    background: #1E2430;
+    color: #E2E8F0;
+    border-color: #334155;
+  }
+
+  html[data-theme="dark"] .drawer-tab.active,
+  html[data-theme="dark"] .mini-btn.active {
+    background: #2563EB;
+    color: #FFFFFF;
+    border-color: #2563EB;
+  }
+
+  html[data-theme="dark"] .notes-textarea {
+    background: #0F1218;
+    color: #F1F5F9;
+  }
+
+  html[data-theme="dark"] .chapter-pager {
+    border-top-color: #2D3545;
+  }
+
+  html[data-theme="dark"] .pager-btn {
+    background: #181D27;
+    border-color: #334155;
+    color: #E2E8F0;
+  }
+
+  html[data-theme="dark"] .pager-btn.primary {
+    background: #2563EB;
+    border-color: #2563EB;
+    color: #FFFFFF;
+  }
+
+  html[data-theme="dark"] .scroll-top-fab {
+    background: #2563EB;
+    color: #FFFFFF;
+    border: 1px solid #60A5FA;
+  }
+
+  html[data-theme="dark"] .copy-code-btn {
+    background: #1E2430;
+    color: #CBD5E1;
+    border-color: #334155;
+  }
+}
+
+@media print {
+  html[data-theme="dark"] {
+    --svg-bg: #FFFFFF;
+    --svg-surface: #FFFFFF;
+    --svg-soft: #F8FAFC;
+    --svg-border: #CBD5E1;
+    --svg-ink: #111827;
+    --svg-muted: #4B5563;
+    --svg-blue: #1D4ED8;
+    --svg-red: #B91C1C;
+    --svg-callout-bg: #FEF08A;
+    --svg-callout-bd: #B45309;
+    --svg-callout-ink: #111827;
   }
 }

@@ -50,6 +50,8 @@ A Deployment cannot give two database replicas separate disks—if you attach on
 2. **Ordered Creation & Termination:** By default (`podManagementPolicy: OrderedReady`), Kubernetes starts `customer-db-0` and waits until it is `Ready` before starting `customer-db-1`. When scaling down, it deletes in reverse order (`-1` before `-0`).
 3. **Sticky Storage (`volumeClaimTemplates`):** Each Pod gets its own PVC named `<template-name>-<pod-name>`, such as `pg-data-customer-db-0` and `inv-data-inventory-db-0`. If you delete Pod `customer-db-0`, Kubernetes recreates `customer-db-0` and re-attaches `pg-data-customer-db-0` so zero customer orders are lost.
 
+> **Production `PGDATA` Warning:** On real `ext4` PVCs, the root mount `/var/lib/postgresql/data` contains a `lost+found` directory, which causes PostgreSQL `initdb` to fail unless you set `PGDATA: /var/lib/postgresql/data/pgdata` (a subdirectory) in your Pod env.
+
 ### 2. DaemonSets: One Pod per Node
 A **DaemonSet** looks almost identical to a Deployment YAML, except it has **no `spec.replicas` field**. Instead, the DaemonSet Controller watches the node list:
 - Whenever a new Worker Node joins the cluster, it schedules one Pod onto that node.
@@ -63,7 +65,7 @@ A **Job** creates one or more Pods and tracks how many succeed (`exit 0`):
 - **`backoffLimit`:** How many retries Kubernetes attempts before marking the Job `Failed` (default `6`).
 - **`activeDeadlineSeconds`:** Maximum runtime in seconds before Kubernetes kills a hung Job.
 - **`ttlSecondsAfterFinished`:** Automatically deletes a finished Job (and its completed/failed Pods) N seconds after completion (for example, `3600` seconds = 1 hour) so old Pods do not bloat `etcd`.
-- **Crucial rule:** A Job's `template.spec.restartPolicy` **cannot** be `Always` (the Deployment default). It must be `OnFailure` (restart container in the same Pod) or `Never` (create a new Pod on failure).
+- **Crucial rule:** <mark class="attn-highlight">A Job's `template.spec.restartPolicy` cannot be `Always`</mark> (the Deployment default). It must be `OnFailure` (restart container in the same Pod) or `Never` (create a new Pod on failure).
 
 ```yaml
 apiVersion: batch/v1
@@ -106,7 +108,7 @@ Let us inspect the canonical manifests for `customer-db` (D1), `inventory-db` (D
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
-  name: fast-ssd              # [CHAIN 4] Referenced by volumeClaimTemplates
+  name: fast-ssd              # [CHAIN 3] Referenced by volumeClaimTemplates
 provisioner: kubernetes.io/no-provisioner  # Swap for ebs.csi / hostpath in lab
 volumeBindingMode: WaitForFirstConsumer
 ```
@@ -116,7 +118,7 @@ volumeBindingMode: WaitForFirstConsumer
 apiVersion: v1
 kind: Secret
 metadata:
-  name: customer-db-auth      # [CHAIN 3] Referenced by customer-db STS
+  name: customer-db-auth      # [CHAIN 2] Referenced by customer-db STS
   namespace: order-system
   labels:
     app: customer-db
@@ -132,14 +134,14 @@ stringData:
 apiVersion: v1
 kind: Service
 metadata:
-  name: customer-db-headless  # [CHAIN 2] Must match STS spec.serviceName!
+  name: customer-db-headless  # [CHAIN 1] Must match STS spec.serviceName!
   namespace: order-system
   labels:
     app: customer-db
 spec:
   clusterIP: None             # Headless! Returns direct Pod DNS records
   selector:
-    app: customer-db          # [CHAIN 2] Matches customer-db Pod labels
+    app: customer-db          # [CHAIN 1] Matches customer-db Pod labels
   ports:
     - name: postgres
       port: 5432
@@ -156,15 +158,15 @@ metadata:
   labels:
     app: customer-db
 spec:
-  serviceName: customer-db-headless  # [CHAIN 2] Links to Headless Service
+  serviceName: customer-db-headless  # [CHAIN 1] Links to Headless Service
   replicas: 1
   selector:
     matchLabels:
-      app: customer-db        # [CHAIN 1] Matches template.metadata.labels
+      app: customer-db        # [CHAIN 4] Matches template.metadata.labels
   template:
     metadata:
       labels:
-        app: customer-db      # [CHAIN 1 & 2]
+        app: customer-db      # [CHAIN 1 & 4]
     spec:
       containers:
         - name: postgres
@@ -174,9 +176,9 @@ spec:
               containerPort: 5432
           envFrom:
             - secretRef:
-                name: customer-db-auth  # [CHAIN 3] Injects DB credentials
+                name: customer-db-auth  # [CHAIN 2] Injects DB credentials
           volumeMounts:
-            - name: pg-data             # [CHAIN 4] Matches volumeClaimTemplates
+            - name: pg-data             # [CHAIN 3] Matches volumeClaimTemplates
               mountPath: /var/lib/postgresql/data
           resources:
             requests:
@@ -187,10 +189,10 @@ spec:
               memory: "512Mi"
   volumeClaimTemplates:
     - metadata:
-        name: pg-data                   # [CHAIN 4] Creates pg-data-customer-db-0
+        name: pg-data                   # [CHAIN 3] Creates pg-data-customer-db-0
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: fast-ssd      # [CHAIN 4] Matches 00-fast-ssd-sc.yaml
+        storageClassName: fast-ssd      # [CHAIN 3] Matches 00-fast-ssd-sc.yaml
         resources:
           requests:
             storage: 5Gi
@@ -201,7 +203,7 @@ spec:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: inventory-db-auth     # [CHAIN 3] Referenced by inventory-db STS
+  name: inventory-db-auth     # [CHAIN 2] Referenced by inventory-db STS
   namespace: order-system
   labels:
     app: inventory-db
@@ -217,14 +219,14 @@ stringData:
 apiVersion: v1
 kind: Service
 metadata:
-  name: inventory-db-headless # [CHAIN 2] Must match STS spec.serviceName!
+  name: inventory-db-headless # [CHAIN 1] Must match STS spec.serviceName!
   namespace: order-system
   labels:
     app: inventory-db
 spec:
   clusterIP: None             # Headless Service for stable Pod DNS
   selector:
-    app: inventory-db         # [CHAIN 2] Matches inventory-db Pod labels
+    app: inventory-db         # [CHAIN 1] Matches inventory-db Pod labels
   ports:
     - name: postgres
       port: 5432
@@ -241,15 +243,15 @@ metadata:
   labels:
     app: inventory-db
 spec:
-  serviceName: inventory-db-headless  # [CHAIN 2] Links to Headless Service
+  serviceName: inventory-db-headless  # [CHAIN 1] Links to Headless Service
   replicas: 1
   selector:
     matchLabels:
-      app: inventory-db       # [CHAIN 1]
+      app: inventory-db       # [CHAIN 4]
   template:
     metadata:
       labels:
-        app: inventory-db     # [CHAIN 1 & 2]
+        app: inventory-db     # [CHAIN 1 & 4]
     spec:
       containers:
         - name: postgres
@@ -259,9 +261,9 @@ spec:
               containerPort: 5432
           envFrom:
             - secretRef:
-                name: inventory-db-auth  # [CHAIN 3]
+                name: inventory-db-auth  # [CHAIN 2]
           volumeMounts:
-            - name: inv-data             # [CHAIN 4] Matches template below
+            - name: inv-data             # [CHAIN 3] Matches template below
               mountPath: /var/lib/postgresql/data
           resources:
             requests:
@@ -272,10 +274,10 @@ spec:
               memory: "512Mi"
   volumeClaimTemplates:
     - metadata:
-        name: inv-data                   # [CHAIN 4] Creates inv-data-inventory-db-0
+        name: inv-data                   # [CHAIN 3] Creates inv-data-inventory-db-0
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: fast-ssd       # [CHAIN 4] Matches 00-fast-ssd-sc.yaml
+        storageClassName: fast-ssd       # [CHAIN 3] Matches 00-fast-ssd-sc.yaml
         resources:
           requests:
             storage: 5Gi
@@ -319,14 +321,14 @@ spec:
 ```text
 [00-fast-ssd-sc.yaml: StorageClass fast-ssd]
        ^
-       | (Chain 4: storageClassName: fast-ssd)
+       | (Chain 3: storageClassName: fast-ssd)
 [03-customer-db-sts.yaml]                   [06-inventory-db-sts.yaml]
   serviceName: customer-db-headless           serviceName: inventory-db-headless
   volumeClaimTemplates: pg-data               volumeClaimTemplates: inv-data
     -> PVC: pg-data-customer-db-0               -> PVC: inv-data-inventory-db-0
-  envFrom: customer-db-auth (Chain 3)         envFrom: inventory-db-auth (Chain 3)
+  envFrom: customer-db-auth (Chain 2)         envFrom: inventory-db-auth (Chain 2)
        ^                                           ^
-       | (Chain 2: clusterIP: None, :5432)         | (Chain 2: clusterIP: None, :5432)
+       | (Chain 1: clusterIP: None, :5432)         | (Chain 1: clusterIP: None, :5432)
 [02-customer-db-headless.yaml]              [05-inventory-db-headless.yaml]
   DNS: customer-db-0.customer-db-headless     DNS: inventory-db-0.inventory-db-headless
 ```
@@ -406,8 +408,8 @@ spec:
 
 1. **Bug 1 — Headless Service Forgot `clusterIP: None`:**
    - **Where:** `Service/customer-db-headless` omits `clusterIP: None`.
-   - **Why it breaks production:** Without `clusterIP: None`, Kubernetes assigns a standard `ClusterIP` virtual IP instead of a Headless Service. Per-Pod DNS records like `customer-db-0.customer-db-headless` are **never created**!
-   - **How to catch it fast:** Run `kubectl get svc customer-db-headless -n order-system`—if `CLUSTER-IP` shows an IP address instead of `None`, it is not headless. (Note: `clusterIP` is immutable, so you must delete and recreate the Service.)
+   - **Why it breaks production:** <mark class="attn-highlight">Without `clusterIP: None`, per-Pod DNS records are never created—and `clusterIP` is immutable once set</mark>, so you must delete and recreate the Service!
+   - **How to catch it fast:** Run `kubectl get svc customer-db-headless -n order-system`—if `CLUSTER-IP` shows an IP address instead of `None`, it is not headless.
 
 2. **Bug 2 — StatefulSet `serviceName` Does Not Match Headless Service:**
    - **Where:** `StatefulSet.spec.serviceName` says `customer-db-svc`, while the Service is named `customer-db-headless`.

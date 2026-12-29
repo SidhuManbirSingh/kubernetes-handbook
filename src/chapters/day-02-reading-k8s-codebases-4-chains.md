@@ -34,12 +34,12 @@ New engineers often read these files from top to bottom like a Python script and
 
 Picture **assembling a flat-pack office desk and plugging in the computer**:
 
-1. **The Identity & Ownership Chain** is like matching the employee badge (`ServiceAccount`) and department sticker (`Labels`) to the right desk. If the badge says `ecommerce-sa` on the desk order, HR must have actually printed `ecommerce-sa`.
-2. **The Traffic Chain** is like the office phone directory (`Service`). The directory says "Dial extension 80 to reach Process Order (`app: ecommerce`) on desk jack `8080`." If the sticker on the desk says `app: ecommerce-web` or the phone is plugged into jack `80`, callers hear dead air.
-3. **The Config & Secret Chain** is like the wall outlet and instruction binder (`ConfigMap` and `Secret`). The computer expects a binder labeled `ecommerce-config` with a page called `DB_HOST`. If the binder is named `ecom-config`, the computer boots without knowing where its database lives.
-4. **The Storage Chain** is like the locked filing cabinet (`StorageClass` and `PVC`). A database asks for a `fast-ssd` cabinet named `pg-data`. If the cabinet type does not exist, the database waits forever in `Pending`.
+1. **[1] The Traffic Chain** is like the office phone directory (`Service`). The directory says "Dial extension 80 to reach Process Order (`app: ecommerce`) on desk jack `8080`." If the sticker on the desk says `app: ecommerce-web` or the phone is plugged into jack `80`, callers hear dead air.
+2. **[2] The Config & Secret Chain** is like the wall outlet and instruction binder (`ConfigMap` and `Secret`). The computer expects a binder labeled `ecommerce-config` with a page called `DB_HOST`. If the binder is named `ecom-config`, the computer boots without knowing where its database lives.
+3. **[3] The Storage Chain** is like the locked filing cabinet (`StorageClass` and `PVC`). A database asks for a `fast-ssd` cabinet named `pg-data`. If the cabinet type does not exist, the database waits forever in `Pending`.
+4. **[4] The Identity & Ownership Chain** is like matching the employee badge (`ServiceAccount`) and department sticker (`Labels`) to the right desk. If the badge says `ecommerce-sa` on the desk order, HR must have actually printed `ecommerce-sa`.
 
-Kubernetes rarely rejects a broken link between two files when you run `kubectl apply`. Both files look valid on their own, so the cluster accepts them silently—and your app fails at runtime. Learning to trace these **4 File Connection Chains** turns chaotic YAML folders into a clear blueprint.
+<mark class="attn-highlight">Kubernetes rarely rejects a broken link between two files when you run `kubectl apply`.</mark> Both files look valid on their own, so the cluster accepts them silently—and your app fails at runtime. Learning to trace these **4 File Connection Chains** turns chaotic YAML folders into a clear blueprint.
 
 ---
 
@@ -47,13 +47,7 @@ Kubernetes rarely rejects a broken link between two files when you run `kubectl 
 
 Let us walk through each of the **4 File Connection Chains** in detail and see exactly which YAML fields form each link. Every time you read a Kubernetes codebase or review AI-generated manifests, scan these four chains in order.
 
-### Chain 1: The Identity & Ownership Chain
-Every workload in `order-system` needs two kinds of identity: **who owns the Pods** and **who the Pods are allowed to act as**.
-
-- **Deployment -> Pod Ownership:** A Deployment uses `spec.selector.matchLabels` to find the Pods it manages. Those labels **must** be a subset of `spec.template.metadata.labels`. If they do not match, `kube-apiserver` rejects the Deployment immediately.
-- **Pod -> ServiceAccount:** Inside `spec.template.spec`, the field `serviceAccountName: ecommerce-sa` links the Pod to a `ServiceAccount` object in the **same namespace**. If `ecommerce-sa` does not exist yet, the API Server's `ServiceAccount` admission controller rejects Pod creation, leaving the ReplicaSet stuck at `0` Pods until the ServiceAccount exists.
-
-### Chain 2: The Traffic Chain
+### Chain 1: The Traffic Chain
 The Traffic Chain is the number-one source of silent outages in Kubernetes. It connects four separate fields across two files:
 
 1. **Namespace match:** `Service.metadata.namespace` must equal `Deployment.metadata.namespace`. A Service in `default` can never select Pods in `order-system`.
@@ -61,7 +55,7 @@ The Traffic Chain is the number-one source of silent outages in Kubernetes. It c
 3. **Port translation:** `Service.spec.ports[0].port` (`80`) is the front-door port that callers use (`http://ecommerce-svc:80`). `targetPort` (`8080`) is the back-door port inside the container, which must match `containerPort: 8080` and the port your app actually listens on.
 4. **EndpointSlice creation:** When Namespace + Selector + TargetPort align, the EndpointSlice controller automatically writes the live Pod IPs (`10.244.x.y:8080`) into an `EndpointSlice` object.
 
-### Chain 3: The Config & Secret Chain
+### Chain 2: The Config & Secret Chain
 Applications in `order-system` never bake database hostnames or passwords into container images. Instead, Pods pull them at startup from `ConfigMaps` and `Secrets`:
 
 - **Bulk injection (`envFrom`):** `configMapRef.name: ecommerce-config` loads every key-value pair (`DB_HOST`, `LOG_LEVEL`) as environment variables inside the container.
@@ -70,12 +64,18 @@ Applications in `order-system` never bake database hostnames or passwords into c
 
 If a referenced `ConfigMap` or `Secret` is missing (or a key is misspelled), the Pod fails to start with **`CreateContainerConfigError`**.
 
-### Chain 4: The Storage & Persistence Chain
+### Chain 3: The Storage & Persistence Chain
 Stateless services like `ecommerce` can lose their local disk when a Pod restarts, because customer data lives in `customer-db`. Stateful databases, however, need permanent disks:
 
 1. A `StorageClass` (such as `fast-ssd`) defines the CSI driver and disk speed.
 2. A `PersistentVolumeClaim` (or `volumeClaimTemplates` inside a `StatefulSet`) requests size (e.g., `10Gi`) and references `storageClassName: fast-ssd`.
 3. The Pod's `volumeMounts[].name` matches `volumeClaimTemplates[].metadata.name` (like `pg-data` for `customer-db`).
+
+### Chain 4: The Identity & Ownership Chain
+Every workload in `order-system` needs two kinds of identity: **who owns the Pods** and **who the Pods are allowed to act as**.
+
+- **Deployment -> Pod Ownership:** A Deployment uses `spec.selector.matchLabels` to find the Pods it manages. Those labels **must** be a subset of `spec.template.metadata.labels`. If they do not match, `kube-apiserver` rejects the Deployment immediately.
+- **Pod -> ServiceAccount:** Inside `spec.template.spec`, the field `serviceAccountName: ecommerce-sa` links the Pod to a `ServiceAccount` object in the **same namespace**. <mark class="attn-highlight">If `ecommerce-sa` does not exist yet, the ReplicaSet stays stuck at `0` Pods</mark> because the API Server's `ServiceAccount` admission controller rejects Pod creation.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer shows you a multi-file repo where Pods are running but traffic returns 503, say: <em>"I trace the 4 File Connection Chains in order—starting with the Traffic Chain by running <code>kubectl get endpointslices -n order-system</code>. If the EndpointSlice is empty, I compare <code>Service.spec.selector</code> against <code>Pod.metadata.labels</code> and verify <code>targetPort</code> matches <code>containerPort</code>."</em>
@@ -102,7 +102,7 @@ metadata:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: ecommerce-sa          # [CHAIN 1] Linked by Deployment serviceAccountName
+  name: ecommerce-sa          # [CHAIN 4] Linked by Deployment serviceAccountName
   namespace: order-system
   labels:
     app: ecommerce
@@ -114,7 +114,7 @@ metadata:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: ecommerce-config      # [CHAIN 3] Linked by Deployment envFrom
+  name: ecommerce-config      # [CHAIN 2] Linked by Deployment envFrom
   namespace: order-system
   labels:
     app: ecommerce
@@ -138,24 +138,24 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: ecommerce          # [CHAIN 1] Must match template.metadata.labels
+      app: ecommerce          # [CHAIN 4] Must match template.metadata.labels
   template:
     metadata:
       labels:
-        app: ecommerce        # [CHAIN 1 & 2] Matched by Deployment & Service
+        app: ecommerce        # [CHAIN 1 & 4] Matched by Service & Deployment
         tier: frontend
     spec:
-      serviceAccountName: ecommerce-sa  # [CHAIN 1] Matches 01-ecommerce-sa.yaml
+      serviceAccountName: ecommerce-sa  # [CHAIN 4] Matches 01-ecommerce-sa.yaml
       containers:
         - name: ecommerce-api
           image: python:3.12-slim
           command: ["python3", "-m", "http.server", "8080"]
           ports:
             - name: http
-              containerPort: 8080       # [CHAIN 2] Matches Service targetPort
+              containerPort: 8080       # [CHAIN 1] Matches Service targetPort
           envFrom:
             - configMapRef:
-                name: ecommerce-config  # [CHAIN 3] Matches 02-ecommerce-config
+                name: ecommerce-config  # [CHAIN 2] Matches 02-ecommerce-config
           resources:
             requests:
               cpu: "100m"
@@ -178,11 +178,11 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: ecommerce            # [CHAIN 2] Must match Pod template labels
+    app: ecommerce            # [CHAIN 1] Must match Pod template labels
   ports:
     - name: http
       port: 80                # Front-door port for callers in order-system
-      targetPort: 8080        # [CHAIN 2] Must match containerPort: 8080
+      targetPort: 8080        # [CHAIN 1] Must match containerPort: 8080
 ```
 
 ### The 4 File-Connection Chains Map
@@ -190,14 +190,7 @@ spec:
 Trace how every link connects across the files above (plus Chain 4 previewed for Day 5):
 
 ```text
-CHAIN 1 (Identity & Ownership)
-  01-ecommerce-sa.yaml: metadata.name (ecommerce-sa)
-       ^
-       | serviceAccountName: ecommerce-sa
-  03-ecommerce-deploy.yaml: spec.selector.matchLabels (app: ecommerce)
-       +--> template.metadata.labels (app: ecommerce, tier: frontend)
-
-CHAIN 2 (Traffic)
+CHAIN 1 (Traffic)
   04-ecommerce-svc.yaml:
     metadata.namespace: order-system  ==  03-ecommerce-deploy.yaml
     spec.selector: app: ecommerce     --> template.metadata.labels: app: ecommerce
@@ -206,18 +199,25 @@ CHAIN 2 (Traffic)
                                             v
                                      [EndpointSlice: 10.244.x.y:8080]
 
-CHAIN 3 (Config & Secret)
+CHAIN 2 (Config & Secret)
   02-ecommerce-config.yaml: metadata.name (ecommerce-config)
     data: DB_HOST=customer-db-headless, LOG_LEVEL=info
        ^
        | envFrom[0].configMapRef.name: ecommerce-config
   03-ecommerce-deploy.yaml: containers[0] receives DB_HOST & LOG_LEVEL
 
-CHAIN 4 (Storage - used by customer-db / inventory-db on Day 5)
+CHAIN 3 (Storage - used by customer-db / inventory-db on Day 5)
   StorageClass (fast-ssd) <-- PVC / volumeClaimTemplates (pg-data)
        ^
        | volumeMounts[].name: pg-data
   StatefulSet Pod (customer-db-0)
+
+CHAIN 4 (Identity & Ownership)
+  01-ecommerce-sa.yaml: metadata.name (ecommerce-sa)
+       ^
+       | serviceAccountName: ecommerce-sa
+  03-ecommerce-deploy.yaml: spec.selector.matchLabels (app: ecommerce)
+       +--> template.metadata.labels (app: ecommerce, tier: frontend)
 ```
 
 ---
@@ -285,17 +285,17 @@ spec:
 
 ### Audit Answer Key (3 Production Bugs Caught)
 
-1. **Bug 1 — Chain 1 Broken (`serviceAccountName` mismatch):**
+1. **Bug 1 — Chain 4 Broken (`serviceAccountName` mismatch):**
    - **Where:** `Deployment.spec.template.spec.serviceAccountName` says `ecommerce-service-account`, while the `ServiceAccount` created in the same file is named `ecommerce-sa`.
    - **Why it breaks production:** The ReplicaSet controller tries to create Pods with a non-existent ServiceAccount, so `kubectl get deploy` shows `0/2` ready and Pods never even appear!
    - **How to catch it fast:** Run `kubectl describe rs -n order-system` and check `Events` for `pods "..." is forbidden: error looking up service account order-system/ecommerce-service-account: serviceaccount "ecommerce-service-account" not found`.
 
-2. **Bug 2 — Chain 3 Broken (`configMapRef.name` typo):**
+2. **Bug 2 — Chain 2 Broken (`configMapRef.name` typo):**
    - **Where:** `Deployment.spec.template.spec.containers[0].envFrom[0].configMapRef.name` says `ecommerce-cfg`, but the `ConfigMap` is named `ecommerce-config`.
    - **Why it breaks production:** Even after fixing the ServiceAccount, every Pod gets stuck in **`CreateContainerConfigError`** because `kubelet` cannot find `ecommerce-cfg`.
    - **How to catch it fast:** Run `kubectl get pods -n order-system` to see `CreateContainerConfigError`, then `kubectl describe pod <pod> -n order-system` to see the missing ConfigMap name.
 
-3. **Bug 3 — Chain 2 Broken (`targetPort` vs `containerPort` mismatch):**
+3. **Bug 3 — Chain 1 Broken (`targetPort` vs `containerPort` mismatch):**
    - **Where:** The container listens on `8080` (`http.server 8080` and `containerPort: 8080`), but `Service.spec.ports[0].targetPort` is set to `80`.
    - **Why it breaks production:** The `EndpointSlice` populates with Pod IPs on port `80`, so traffic arrives at the Pod on port `80` where nothing is listening, causing `Connection refused`.
    - **How to catch it fast:** Run `kubectl get endpointslices -n order-system`—it will show `PORTS: 80` instead of `8080`.
@@ -308,13 +308,13 @@ Use these commands to trace all 4 File Connection Chains in seconds during debug
 
 | Chain | Fast Inspection Command |
 |---|---|
-| **Chain 1 (SA & Labels)** | `kubectl get deploy ecommerce -n order-system -o jsonpath='{.spec.template.spec.serviceAccountName}'` |
-| **Chain 1 (RS Events)** | `kubectl describe rs -n order-system -l app=ecommerce` |
-| **Chain 2 (Endpoints)** | `kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-svc` |
-| **Chain 2 (Port Check)** | `kubectl describe svc ecommerce-svc -n order-system` |
-| **Chain 3 (ConfigMap)** | `kubectl get cm ecommerce-config -n order-system -o yaml` |
-| **Chain 3 (Pod Env)** | `kubectl exec -n order-system deploy/ecommerce -- env \| grep -E 'DB_HOST\|LOG_LEVEL'` |
-| **Chain 4 (Storage)** | `kubectl get pvc,pv,sc -n order-system` |
+| **Chain 1 (Endpoints)** | `kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-svc` |
+| **Chain 1 (Port Check)** | `kubectl describe svc ecommerce-svc -n order-system` |
+| **Chain 2 (ConfigMap)** | `kubectl get cm ecommerce-config -n order-system -o yaml` |
+| **Chain 2 (Pod Env)** | `kubectl exec -n order-system deploy/ecommerce -- env \| grep -E 'DB_HOST\|LOG_LEVEL'` |
+| **Chain 3 (Storage)** | `kubectl get pvc,pv,sc -n order-system` |
+| **Chain 4 (SA & Labels)** | `kubectl get deploy ecommerce -n order-system -o jsonpath='{.spec.template.spec.serviceAccountName}'` |
+| **Chain 4 (RS Events)** | `kubectl describe rs -n order-system -l app=ecommerce` |
 | **All-in-One Check** | `kubectl get sa,cm,deploy,rs,po,svc,endpointslices -n order-system` |
 
 ---

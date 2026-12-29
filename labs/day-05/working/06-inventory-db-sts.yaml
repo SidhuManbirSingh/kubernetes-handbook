@@ -6,15 +6,15 @@ metadata:
   labels:
     app: inventory-db
 spec:
-  serviceName: inventory-db-headless  # [CHAIN 2] Links to Headless Service
+  serviceName: inventory-db-headless  # [CHAIN 1] Links to Headless Service
   replicas: 1
   selector:
     matchLabels:
-      app: inventory-db       # [CHAIN 1]
+      app: inventory-db       # [CHAIN 4]
   template:
     metadata:
       labels:
-        app: inventory-db     # [CHAIN 1 & 2]
+        app: inventory-db     # [CHAIN 1 & 4]
     spec:
       containers:
         - name: postgres
@@ -24,9 +24,9 @@ spec:
               containerPort: 5432
           envFrom:
             - secretRef:
-                name: inventory-db-auth  # [CHAIN 3]
+                name: inventory-db-auth  # [CHAIN 2]
           volumeMounts:
-            - name: inv-data             # [CHAIN 4] Matches template below
+            - name: inv-data             # [CHAIN 3] Matches template below
               mountPath: /var/lib/postgresql/data
           resources:
             requests:
@@ -37,10 +37,10 @@ spec:
               memory: "512Mi"
   volumeClaimTemplates:
     - metadata:
-        name: inv-data                   # [CHAIN 4] Creates inv-data-inventory-db-0
+        name: inv-data                   # [CHAIN 3] Creates inv-data-inventory-db-0
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: fast-ssd       # [CHAIN 4] Matches 00-fast-ssd-sc.yaml
+        storageClassName: fast-ssd       # [CHAIN 3] Matches 00-fast-ssd-sc.yaml
         resources:
           requests:
             storage: 5Gi

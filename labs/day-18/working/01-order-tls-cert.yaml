@@ -1,10 +1,10 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: order-tls-cert
+  name: order-tls-cert-req
   namespace: order-system             # [LINK D]
 spec:
-  secretName: order-tls-secret        # [LINK B] Operator creates this Secret!
+  secretName: order-tls-cert          # [LINK B] Operator creates this Secret!
   duration: 2160h                     # 90 days validity
   renewBefore: 360h                   # Auto-renew 15 days before expiry
   dnsNames:

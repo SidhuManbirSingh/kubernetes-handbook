@@ -22,7 +22,10 @@ spec:
         - name: shipping-api
           image: nginxinc/nginx-unprivileged:1.26-alpine
           ports:
-            - containerPort: 8080
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: shipping-config
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

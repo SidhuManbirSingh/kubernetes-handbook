@@ -20,6 +20,6 @@ kubectl describe rs -n order-system
 ```
 
 Look for:
-1. `serviceAccountName: ecommerce-service-account` mismatch (Chain 1).
-2. `configMapRef.name: ecommerce-cfg` typo causing `CreateContainerConfigError` (Chain 3).
-3. `targetPort: 80` instead of `8080` (Chain 2).
+1. `serviceAccountName: ecommerce-service-account` mismatch (Chain 4).
+2. `configMapRef.name: ecommerce-cfg` typo causing `CreateContainerConfigError` (Chain 2).
+3. `targetPort: 80` instead of `8080` (Chain 1).

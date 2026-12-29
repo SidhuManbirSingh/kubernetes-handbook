@@ -86,8 +86,8 @@
   size: A4 portrait;
   margin: 11mm 12mm 13mm 12mm;
   @top-left {
-    content: "Part I — Master Visual Learning Atlas";
-    font-family: "Segoe UI", -apple-system, sans-serif;
+    content: "Appendix — Master Visual Learning Atlas";
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
     font-size: 8pt;
     color: #64748B;
   }
@@ -121,9 +121,11 @@ html, body {
   padding: 0;
   background: var(--bg-page);
   color: var(--text-main);
-  font-family: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
   font-size: 10pt;
-  line-height: 1.56;
+  line-height: 1.58;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -463,6 +465,82 @@ html, body {
   font-weight: 600;
 }
 
+.chapter-atlas-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  margin: 0 0 14px 0;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-left: 3.5px solid #D97706;
+  border-radius: 5px;
+  font-size: 8.2pt;
+}
+
+.chapter-atlas-refs span {
+  font-weight: 700;
+  color: #92400E;
+  margin-right: 2px;
+}
+
+.chapter-atlas-refs a {
+  color: #1D4ED8;
+  text-decoration: none;
+  padding: 1px 7px;
+  border: 1px solid #FCD34D;
+  border-radius: 999px;
+  background: #FFFFFF;
+  font-weight: 600;
+}
+
+.atlas-related-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 6px 0;
+  font-size: 8pt;
+  color: #475569;
+}
+
+.atlas-related-links span {
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.atlas-related-links a {
+  color: #1D4ED8;
+  text-decoration: none;
+  padding: 1px 6px;
+  border: 1px solid #CBD5E1;
+  border-radius: 4px;
+  background: #F8FAFC;
+  font-weight: 600;
+}
+
+.atlas-key-hint {
+  margin-left: auto;
+  font-weight: 600 !important;
+  color: #92400E !important;
+  background: #FEF9C3;
+  border: 1px solid #FDE047;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+mark,
+.attn-highlight {
+  background: #FEF08A;
+  color: #111827;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 600;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 .toc-page-num {
   font-size: 8.6pt;
   font-weight: 700;
@@ -588,17 +666,19 @@ h1 {
   padding-bottom: 6px;
   border-bottom: 2.5px solid #1D4ED8;
   line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 h2 {
   font-size: 13pt;
   font-weight: 700;
   color: #0F172A;
-  margin: 20px 0 8px 0;
+  margin: 22px 0 9px 0;
   padding: 6px 10px;
   background: #F8FAFC;
   border-left: 4px solid #1D4ED8;
   border-radius: 0 4px 4px 0;
+  letter-spacing: -0.015em;
   break-after: avoid;
 }
 
@@ -606,7 +686,8 @@ h3 {
   font-size: 11pt;
   font-weight: 700;
   color: #1E293B;
-  margin: 14px 0 6px 0;
+  margin: 15px 0 6px 0;
+  letter-spacing: -0.01em;
   break-after: avoid;
 }
 

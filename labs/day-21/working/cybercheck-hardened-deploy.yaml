@@ -23,7 +23,7 @@ spec:
         - name: cybercheck
           image: nginxinc/nginx-unprivileged:1.27-alpine
           ports:
-            - containerPort: 8080
+            - containerPort: 8081
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

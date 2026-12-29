@@ -77,7 +77,7 @@ helm uninstall ecommerce -n order-system
 
 **Common Helm Gotcha — Indentation & `nindent`:** YAML depends strictly on spaces. Inside Helm templates, helpers like `{{- toYaml .Values.securityContext | nindent 8 }}` insert a newline plus 8 spaces. If someone writes `nindent 6` instead of `nindent 8`, `helm template` produces **invalid YAML** or attaches `securityContext` to the wrong parent key!
 
-**Common Helm Gotcha — `--namespace` vs. Hardcoded Namespace:** If a template omits `namespace: {{ .Release.Namespace }}`, `helm install ecommerce ./chart -n order-system` still works—Helm injects the release namespace automatically. **However**, if you run `helm template ecommerce ./chart` without `-n order-system`, the rendered YAML has no `namespace:` field and defaults to `default` if piped to `kubectl apply -f -`! Always pass `--namespace order-system` to `helm template`.
+**Common Helm Gotcha — `--namespace` vs. Hardcoded Namespace:** If a template omits `namespace: {{ .Release.Namespace }}`, `helm install ecommerce ./chart -n order-system` still works—Helm injects the release namespace automatically. **However**, if you run <mark class="attn-highlight">`helm template ecommerce ./chart` without `-n order-system`</mark>, the rendered YAML has no `namespace:` field and defaults to `default` if piped to `kubectl apply -f -`! Always pass `--namespace order-system` to `helm template`.
 
 ### 2. How Kustomize Works: `kustomization.yaml`, `configMapGenerator` & Patches
 Kustomize is built directly into `kubectl` (no extra binary needed on the CKA exam). A `kustomization.yaml` file can:
@@ -89,7 +89,7 @@ Kustomize is built directly into `kubectl` (no extra binary needed on the CKA ex
 - Apply targeted YAML overrides (`patches:`)
 - Render offline with `kubectl kustomize <dir>` and apply directly with `kubectl apply -k <dir>`
 
-**Common Kustomize Gotcha — `commonLabels` vs. `labels`:** Older Kustomize examples use `commonLabels:`. Be careful! `commonLabels` injects labels into **both** `Deployment.spec.selector.matchLabels` **and** `Pod.metadata.labels`. Because `Deployment.spec.selector` is **immutable** in Kubernetes, adding a new `commonLabel` to an already-running Deployment causes `kubectl apply -k` to fail! Modern Kustomize prefers `labels:` with `includeSelectors: false` when you only want metadata labels.
+**Common Kustomize Gotcha — `commonLabels` vs. `labels`:** Older Kustomize examples use `commonLabels:` (<mark class="attn-highlight">deprecated in Kustomize v5+</mark>). Be careful! `commonLabels` injects labels into **both** `Deployment.spec.selector.matchLabels` **and** `Pod.metadata.labels`. Because `Deployment.spec.selector` is **immutable** in Kubernetes, adding a new `commonLabel` to an already-running Deployment causes `kubectl apply -k` to fail! Modern Kustomize uses `labels:` with `includeSelectors: false` when you only want metadata labels.
 
 ### 3. The Golden Rule: Audit the Final Rendered Output
 Whether your team uses Helm or Kustomize, the **CKA and production audit rule** is identical:
@@ -212,7 +212,10 @@ spec:
         - name: shipping-api
           image: nginxinc/nginx-unprivileged:1.27-alpine # [LINK C] Tag pinned
           ports:
-            - containerPort: 8080
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: shipping-config-m92dm82mb7 # [LINK C] Auto-rollout on change
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -287,9 +290,9 @@ spec:
 
 ### Audit Answer Key (3 Production Bugs Caught)
 
-1. **Bug 1 — `commonLabels` Breaks Existing Deployments on Update:**
+1. **Bug 1 — Deprecated `commonLabels` Breaks Existing Deployments on Update:**
    - **Where:** `commonLabels:` in `kustomization.yaml` (`release: v2`).
-   - **Why it breaks production:** `commonLabels` injects `release: v2` into `Deployment.spec.selector.matchLabels`. Because `spec.selector` is **immutable**, changing `release: v1` to `release: v2` causes `kubectl apply -k` to fail with `field is immutable`.
+   - **Why it breaks production:** `commonLabels` is deprecated in Kustomize v5+ and injects `release: v2` into `Deployment.spec.selector.matchLabels`. Because `spec.selector` is **immutable**, changing `release: v1` to `release: v2` causes `kubectl apply -k` to fail with `field is immutable`.
    - **How to fix it:** Use `labels:` with `includeSelectors: false` instead of `commonLabels`.
 
 2. **Bug 2 — Mutable `newTag: latest` in Production:**

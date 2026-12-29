@@ -22,7 +22,11 @@ html = html.replace(
   '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />'
 );
 
-// Inject web-addons.css before </head>
+// Inject zero-flash theme script + web-addons.css before </head>
+const themeInitScript = `<script>(function(){try{var t=localStorage.getItem('k8s_handbook_theme_v1');if(!t)t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>`;
+if (!html.includes('k8s_handbook_theme_v1')) {
+  html = html.replace('</head>', `  ${themeInitScript}\n</head>`);
+}
 if (!html.includes('./assets/web-addons.css')) {
   html = html.replace(
     '</head>',
@@ -34,7 +38,7 @@ if (!html.includes('./assets/web-addons.css')) {
 if (!html.includes('sidebar-pdf-link')) {
   html = html.replace(
     '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>',
-    '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>\n    <a class="sidebar-pdf-link" href="./Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf" target="_blank" rel="noopener">Download Full 30-Day PDF (400 pp.)</a>'
+    '<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>\n    <a class="sidebar-pdf-link" href="./Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf" target="_blank" rel="noopener">Download Full 30-Day PDF</a>'
   );
 }
 

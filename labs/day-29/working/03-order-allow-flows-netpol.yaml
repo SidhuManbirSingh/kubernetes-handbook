@@ -27,7 +27,12 @@ spec:
         - protocol: TCP
           port: 5432
     - to:
-        - namespaceSelector: {}       # Allows DNS lookups to kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
       ports:
         - protocol: UDP
           port: 53

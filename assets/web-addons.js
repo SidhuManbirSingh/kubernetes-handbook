@@ -6,6 +6,7 @@
   const STORAGE_NOTES = 'k8s_handbook_notes_v1';
   const STORAGE_TRACKER = 'k8s_handbook_tracker_v1';
   const STORAGE_PAPER = 'k8s_handbook_paper_v1';
+  const STORAGE_THEME = 'k8s_handbook_theme_v1';
   const PDF_URL = './Kubernetes-in-the-AI-Era-30-Day-Handbook.pdf';
 
   const safeGet = (k, fallback = null) => {
@@ -39,18 +40,59 @@
       &#9776; <span class="btn-label-full">Contents</span><span class="btn-label-short">Pages</span>
     </button>
     <div class="toolbar-right-group">
+      <button type="button" class="study-btn" id="btn-toggle-theme" title="Switch Light / Dark mode" aria-label="Toggle color theme">
+        <span id="theme-icon">&#127769;</span> <span class="btn-label-full" id="theme-label">Dark</span>
+      </button>
       <button type="button" class="study-btn" id="btn-toggle-drawer" title="Open Scribble & Notes Pad">
         &#9998; <span class="btn-label-full">Scribble Pad</span><span class="btn-label-short">Pad</span>
       </button>
       <button type="button" class="study-btn" id="btn-toggle-annotate" title="Draw directly on screen">
         &#128397; <span class="btn-label-full">Draw on Page</span><span class="btn-label-short">Draw</span>
       </button>
-      <a class="study-btn" href="${PDF_URL}" target="_blank" rel="noopener" title="Open printable 400-page PDF">
+      <a class="study-btn" href="${PDF_URL}" target="_blank" rel="noopener" title="Open printable 30-Day PDF">
         &#128196; PDF
       </a>
     </div>
   `;
   document.body.appendChild(toolbar);
+
+  // =========================================================================
+  // 1b. Light / Dark Theme Toggle (persisted + respects system preference)
+  // =========================================================================
+  const btnToggleTheme = document.getElementById('btn-toggle-theme');
+  const themeIconEl = document.getElementById('theme-icon');
+  const themeLabelEl = document.getElementById('theme-label');
+
+  const getEffectiveTheme = () => {
+    const saved = safeGet(STORAGE_THEME, null);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+
+  const applyTheme = (theme, persist = false) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (persist) safeSet(STORAGE_THEME, theme);
+    const isDark = theme === 'dark';
+    if (themeIconEl) themeIconEl.innerHTML = isDark ? '&#9728;&#65039;' : '&#127769;';
+    if (themeLabelEl) themeLabelEl.textContent = isDark ? 'Light' : 'Dark';
+    if (btnToggleTheme) btnToggleTheme.setAttribute('aria-pressed', String(isDark));
+  };
+
+  applyTheme(getEffectiveTheme(), false);
+  if (btnToggleTheme) {
+    btnToggleTheme.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
+    });
+  }
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) {
+      mq.addEventListener('change', (e) => {
+        if (!safeGet(STORAGE_THEME, null)) applyTheme(e.matches ? 'dark' : 'light', false);
+      });
+    }
+  }
 
   // Enhance sidebar with sticky mobile header, close button & live filter input
   const sidebar = document.querySelector('.screen-sidebar');

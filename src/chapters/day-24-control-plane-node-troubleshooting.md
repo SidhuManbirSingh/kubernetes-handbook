@@ -83,7 +83,7 @@ When `kube-scheduler` or `kube-controller-manager` is in `CrashLoopBackOff`:
    - A broken `hostPath` volume mount (pointing to `/etc/kubernetes/scheduler.conf-wrong`).
 3. Edit the YAML file in `/etc/kubernetes/manifests/` and save it. `kubelet` watches that directory and restarts the Static Pod automatically within seconds—you do **not** need to run `kubectl apply`!
 
-**Pro Tip:** Never leave backup files like `kube-apiserver.yaml.bak` inside `/etc/kubernetes/manifests/`! `kubelet` tries to run **every** file in that directory as a Pod. Move backups to `/tmp/` or `/root/`.
+**Pro Tip:** <mark class="attn-highlight">Never leave `.bak` files inside `/etc/kubernetes/manifests/`</mark>! `kubelet` tries to run **every** file in that directory as a Pod. Move backups to `/tmp/` or `/root/`.
 
 ### 3. When `kube-apiserver` Is Down: Using `crictl`
 If `kubectl get nodes` returns `The connection to the server 10.0.0.10:6443 was refused`, `kube-apiserver` is not running. On the Control Plane node:
@@ -105,7 +105,7 @@ To renew all Control Plane certificates safely:
 ```bash
 sudo kubeadm certs renew all
 ```
-**Crucial final step:** After renewing certificates, Static Pods (`kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, `etcd`) still hold the *old* certificates in memory! Restart them by temporarily moving their manifests out of `/etc/kubernetes/manifests/` and back in (or restarting `kubelet` + `crictl` containers), and copy the updated `/etc/kubernetes/admin.conf` to `~/.kube/config`.
+**Crucial final step:** <mark class="attn-highlight">Restart Static Pods after `kubeadm certs renew all`</mark>, because `kube-apiserver`, `kube-controller-manager`, `kube-scheduler`, and `etcd` still hold the *old* certificates in memory! Restart them by temporarily moving their manifests out of `/etc/kubernetes/manifests/` and back in (or restarting `kubelet` + `crictl` containers), and copy the updated `/etc/kubernetes/admin.conf` to `~/.kube/config`.
 
 <div class="callout-interview">
 <strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"<code>kubectl</code> returns <code>connection refused</code> on port 6443—how do you debug the cluster when the API server is completely dead?"</em>, answer: SSH to the Control Plane node, check <code>systemctl status kubelet</code> and <code>journalctl -u kubelet</code> first, then use <code>crictl ps -a</code> and <code>crictl logs</code> to inspect the <code>kube-apiserver</code> and <code>etcd</code> containers directly, and fix any broken flags or volume paths inside <code>/etc/kubernetes/manifests/kube-apiserver.yaml</code>.
@@ -131,7 +131,7 @@ authentication:
     clientCAFile: /etc/kubernetes/pki/ca.crt  # [LINK C] Matches cluster CA
 ```
 
-### File 2: `01-kube-apiserver-static.yaml` (Host path: `/etc/kubernetes/manifests/kube-apiserver.yaml`)
+### File 2: `01-kube-apiserver-static.yaml` (Abbreviated excerpt; host path: `/etc/kubernetes/manifests/kube-apiserver.yaml`)
 ```yaml
 apiVersion: v1
 kind: Pod
@@ -319,6 +319,7 @@ sudo systemctl daemon-reload && sudo systemctl restart kubelet
 kubectl get pods -n kube-system -l tier=control-plane
 
 # 3. Recreate Static Pods after cert renewal (move out, wait 5s, move back)
+sudo mkdir -p /tmp/k8s-manifests-bak/
 sudo mv /etc/kubernetes/manifests/*.yaml /tmp/k8s-manifests-bak/
 sleep 5
 sudo mv /tmp/k8s-manifests-bak/*.yaml /etc/kubernetes/manifests/

@@ -100,28 +100,65 @@ atlasHtml = atlasHtml.replace(/\{\{SVG:([^}]+)\}\}/g, (_, filename) => {
   return fs.readFileSync(svgPath, 'utf8');
 });
 
-// Extract Atlas chart titles for TOC
-const tocEntries = [
+// Extract Atlas chart titles for Appendix TOC (placed AFTER chapters)
+const atlasTocEntries = [
   {
     level: 1,
     id: 'atlas-chart-01',
-    title: 'Part I: Master Visual Learning Atlas (8 Full-Page Charts)',
-    tag: 'Part I'
+    title: 'Appendix: Master Visual Learning Atlas (8 Full-Page Charts)',
+    tag: 'Appendix'
   }
 ];
+const atlasChartTitles = new Map();
 const atlasTitleRegex = /<div class="atlas-page" id="([^"]+)">[\s\S]*?<h2 class="atlas-title"[^>]*>([\s\S]*?)<\/h2>/g;
 let match;
 let chartIndex = 1;
 while ((match = atlasTitleRegex.exec(atlasHtml)) !== null) {
-  tocEntries.push({
+  const cleanTitle = decodeHtmlEntities(match[2]).trim();
+  atlasChartTitles.set(match[1], cleanTitle);
+  atlasTocEntries.push({
     level: 2,
     id: match[1],
-    title: decodeHtmlEntities(match[2]).trim(),
-    tag: `Atlas ${chartIndex++}`
+    title: cleanTitle,
+    tag: `Chart ${chartIndex++}`
   });
 }
 
-// 2. Render Markdown chapters
+const CHAPTER_CHART_MAP = {
+  'chapter-00': ['atlas-chart-01', 'atlas-chart-03', 'atlas-chart-04'],
+  'day-01': ['atlas-chart-02', 'atlas-chart-03'],
+  'day-02': ['atlas-chart-04', 'atlas-chart-03'],
+  'day-03': ['atlas-chart-05', 'atlas-chart-04'],
+  'day-04': ['atlas-chart-05', 'atlas-chart-08'],
+  'day-05': ['atlas-chart-05', 'atlas-chart-07'],
+  'day-06': ['atlas-chart-07', 'atlas-chart-04'],
+  'day-07': ['atlas-chart-03', 'atlas-chart-04', 'atlas-chart-08'],
+  'day-08': ['atlas-chart-07', 'atlas-chart-04'],
+  'day-09': ['atlas-chart-05', 'atlas-chart-03'],
+  'day-10': ['atlas-chart-05', 'atlas-chart-02'],
+  'day-11': ['atlas-chart-06', 'atlas-chart-04'],
+  'day-12': ['atlas-chart-06', 'atlas-chart-04'],
+  'day-13': ['atlas-chart-06', 'atlas-chart-03'],
+  'day-14': ['atlas-chart-08', 'atlas-chart-06', 'atlas-chart-07'],
+  'day-15': ['atlas-chart-04', 'atlas-chart-07'],
+  'day-16': ['atlas-chart-07', 'atlas-chart-04'],
+  'day-17': ['atlas-chart-07', 'atlas-chart-04'],
+  'day-18': ['atlas-chart-02', 'atlas-chart-03'],
+  'day-19': ['atlas-chart-07', 'atlas-chart-02'],
+  'day-20': ['atlas-chart-02', 'atlas-chart-07', 'atlas-chart-08'],
+  'day-21': ['atlas-chart-07', 'atlas-chart-04', 'atlas-chart-08'],
+  'day-22': ['atlas-chart-08', 'atlas-chart-05', 'atlas-chart-04'],
+  'day-23': ['atlas-chart-08', 'atlas-chart-06', 'atlas-chart-03'],
+  'day-24': ['atlas-chart-08', 'atlas-chart-02', 'atlas-chart-07'],
+  'day-25': ['atlas-chart-08', 'atlas-chart-05', 'atlas-chart-02'],
+  'day-26': ['atlas-chart-08', 'atlas-chart-01', 'atlas-chart-04'],
+  'day-27': ['atlas-chart-01', 'atlas-chart-03', 'atlas-chart-04'],
+  'day-28': ['atlas-chart-04', 'atlas-chart-03', 'atlas-chart-06'],
+  'day-29': ['atlas-chart-08', 'atlas-chart-06', 'atlas-chart-07'],
+  'day-30': ['atlas-chart-01', 'atlas-chart-03', 'atlas-chart-08']
+};
+
+// 2. Render Markdown chapters (Part I)
 const chaptersDir = path.join(SRC, 'chapters');
 const chapterFiles = fs
   .readdirSync(chaptersDir)
@@ -132,12 +169,14 @@ const firstChapterId = chapterFiles.length
   ? path.basename(chapterFiles[0], '.md')
   : 'part-chapters';
 
-tocEntries.push({
-  level: 1,
-  id: firstChapterId,
-  title: 'Part II: Foundations & 30-Day Handbook',
-  tag: 'Part II'
-});
+const tocEntries = [
+  {
+    level: 1,
+    id: firstChapterId,
+    title: 'Part I: Foundations & 30-Day Handbook',
+    tag: 'Part I'
+  }
+];
 
 const dayLinkMap = new Map();
 for (const file of chapterFiles) {
@@ -223,15 +262,33 @@ for (const file of chapterFiles) {
     jumpBarHtml = `<div class="chapter-jump-bar"><span>Jump in ${shortTag}:</span>${links}</div>\n`;
   }
 
-  // Insert jump bar right after the first </h1>
-  if (jumpBarHtml) {
-    rendered = rendered.replace(/(<\/h1>\n)/, `$1${jumpBarHtml}`);
+  const mapKey = isChapter0 ? 'chapter-00' : (chapterPrefix.match(/^(day-\d{2})/) ? RegExp.$1 : '');
+  const chartIds = CHAPTER_CHART_MAP[mapKey] || [];
+  let atlasRefsHtml = '';
+  if (chartIds.length > 0) {
+    const chartLinks = chartIds
+      .map((cid) => {
+        const fullTitle = atlasChartTitles.get(cid) || cid;
+        const shortLabel = fullTitle.replace(/^Chart \d+:\s*/, '');
+        const num = cid.replace('atlas-chart-0', 'Chart ');
+        return `<a href="#${cid}">${escapeHtml(num)}: ${escapeHtml(shortLabel)} &nearr;</a>`;
+      })
+      .join('');
+    atlasRefsHtml = `<div class="chapter-atlas-refs"><span>Visual Appendix:</span>${chartLinks}</div>\n`;
+  }
+
+  // Insert jump bar + Visual Appendix refs right after the first </h1>
+  if (jumpBarHtml || atlasRefsHtml) {
+    rendered = rendered.replace(/(<\/h1>\n)/, `$1${jumpBarHtml}${atlasRefsHtml}`);
   }
 
   chaptersHtmlParts.push(
     `<article class="chapter-block" id="${chapterPrefix}">\n<div class="back-to-toc"><a href="#toc">&uarr; Back to Table of Contents</a></div>\n${rendered}\n</article>`
   );
 }
+
+// Append Appendix Atlas entries to TOC AFTER all chapters
+tocEntries.push(...atlasTocEntries);
 
 function buildHtmlWithPageMap(pageMap) {
   const mainTocHtml = [

@@ -12,7 +12,7 @@ Today is our Week 1 capstone. Instead of introducing brand-new concepts, let us 
 | Keyword | Plain-English Meaning |
 |---|---|
 | **Control Plane vs Worker** | The brain (`apiserver`, `etcd`, `scheduler`, `controller-manager`) decides *what* should run; Worker Nodes (`kubelet`, `containerd`, `kube-proxy`) actually *run* the containers. |
-| **4 File Connection Chains** | The four links across split YAML files: (1) Identity & Ownership, (2) Traffic, (3) Config & Secret, and (4) Storage & Persistence. |
+| **4 File Connection Chains** | The four links across split YAML files: [1] Traffic, [2] Config/Secret, [3] Storage, and [4] Identity & Ownership. |
 | **Deployment vs StatefulSet** | Deployments run interchangeable stateless apps (`ecommerce`, `cybercheck`, `shipping`); StatefulSets run stateful databases (`customer-db`, `inventory-db`) with sticky names and disks. |
 | **ClusterIP vs Headless** | `ClusterIP` (`ecommerce-svc`) load-balances traffic across all Ready Pods. `clusterIP: None` (`customer-db-headless`) returns direct Pod DNS records (`customer-db-0.customer-db-headless`). |
 | **Readiness vs Liveness** | `readinessProbe` controls whether a Pod receives traffic in `EndpointSlices`; `livenessProbe` restarts a frozen container. |
@@ -530,7 +530,7 @@ spec:
 
 1. **Bug 1 — Wrong Database DNS Name (`DB_HOST: customer-db`):**
    - **Where:** `ConfigMap/ecommerce-config` sets `DB_HOST: customer-db` instead of `customer-db-headless`.
-   - **Why it breaks production:** `customer-db` is the name of the **StatefulSet**, not the **Service**! CoreDNS only creates DNS records for Services, so `ecommerce` fails every database lookup with `NXDOMAIN` (Name or service not known).
+   - **Why it breaks production:** `customer-db` is the name of the **StatefulSet**, not the **Service**! <mark class="attn-highlight">CoreDNS creates DNS records for Services, never for StatefulSets—always use the Headless Service name</mark>, or `ecommerce` fails with `NXDOMAIN`.
    - **How to catch it fast:** Compare `DB_HOST` in `ecommerce-config` against `kubectl get svc -n order-system`.
 
 2. **Bug 2 — `cybercheck-svc` `targetPort` Mismatch (`8080` instead of `8081`):**
@@ -566,6 +566,7 @@ Complete both timed capstone tasks inside `order-system` before checking the sol
 - **Namespace:** `order-system`.
 - **Requirements:**
   1. Deploy the stateless application tier from `labs/day-07/working/00-namespace.yaml`, `01-serviceaccounts.yaml`, `02-configs-secrets.yaml`, `04-services-apps.yaml`, and `05-nightly-audit.yaml`.
+     > *Why `03-databases.yaml` is skipped here:* `03-databases.yaml` uses `provisioner: kubernetes.io/no-provisioner` (`WaitForFirstConsumer`) with no pre-created `PersistentVolume`, so database Pods would stay `Pending` on clusters without a dynamic `fast-ssd` CSI driver. To test `03-databases.yaml` cleanly on `kind`/`minikube`/`k3s`, swap `storageClassName: fast-ssd` to your cluster's default dynamic StorageClass (e.g., `standard` or `local-path`) and set `PGDATA: /var/lib/postgresql/data/pgdata`.
   2. Verify that `ecommerce`, `cybercheck`, and `shipping` each show `2/2` Ready Pods and their respective `EndpointSlices` list 2 endpoints on ports `8080`, `8081`, and `8082`.
   3. Run a one-off test Pod (`restartPolicy: Never`, `--rm`) to curl `http://ecommerce-svc`, `http://cybercheck-svc`, and `http://shipping-svc`, saving the HTTP status lines to `/tmp/capstone-http.txt`.
 
@@ -573,7 +574,7 @@ Complete both timed capstone tasks inside `order-system` before checking the sol
 - **Namespace:** `order-system`.
 - **Setup:** Apply `labs/day-07/ai-audit-broken/order-system-broken-capstone.yaml`.
 - **Requirements:**
-  1. Fix `ecommerce-config` so `DB_HOST` points to `customer-db-headless`, and restart `deploy/ecommerce` so running Pods pick up the new environment variable.
+  1. Fix `ecommerce-config` so `DB_HOST` points to `customer-db-headless`, and <mark class="attn-highlight">restart `deploy/ecommerce` so running Pods pick up the new env var</mark> (ConfigMap env vars never auto-reload).
   2. Fix `cybercheck-svc` so `targetPort` is `8081`.
   3. Fix `deploy/shipping` so `serviceAccountName` is `shipping-sa` and verify `kubectl get pods -n order-system -l app=shipping -o jsonpath='{.items[0].spec.serviceAccountName}'` prints `shipping-sa`.
 

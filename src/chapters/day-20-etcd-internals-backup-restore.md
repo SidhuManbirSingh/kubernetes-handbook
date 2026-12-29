@@ -96,7 +96,7 @@ sudo etcdutl snapshot restore /opt/etcd-backup.db \
 *(Note: `etcdutl snapshot restore` is an offline disk operation, so it does **not** need `--endpoints` or TLS certificates!)*
 
 **Step 2 — Update `/etc/kubernetes/manifests/etcd.yaml`:**
-Open `/etc/kubernetes/manifests/etcd.yaml` and update the `etcd-data` `hostPath` from `/var/lib/etcd` to `/var/lib/etcd-restored`. Keep `volumeMounts.mountPath` as `/var/lib/etcd`—only the **host** path changes!
+Open `/etc/kubernetes/manifests/etcd.yaml` and update the `etcd-data` `hostPath` from `/var/lib/etcd` to `/var/lib/etcd-restored`. <mark class="attn-highlight">Keep `volumeMounts.mountPath` and `--data-dir` as `/var/lib/etcd`</mark>—only the **host** path changes!
 
 **Step 3 — Wait for `kubelet` to restart `etcd` and `kube-apiserver`:**
 As soon as you save `/etc/kubernetes/manifests/etcd.yaml`, `kubelet` detects the file change, stops the old `etcd` container, and starts a new `etcd` container mounted to `/var/lib/etcd-restored`. During the 15–30 second restart, `kubectl` commands may briefly return `The connection to the server was refused`—stay calm and wait! If `etcd` does not restart within 30 seconds, check `sudo crictl ps | grep etcd` or trigger a clean reload with `sudo systemctl restart kubelet`.
@@ -173,26 +173,23 @@ data:
   owner: "ecommerce-platform"
 ```
 
-### Connection Map: Tracing the 4 File-Connection Chains in `etcd` Backup & Restore
+### The 4 File-Connection Chains Map in `etcd` Backup & Restore
 
 ```
-[1. Static Pod & Host Disk Chain]
+[1] Traffic & Control-Plane API
   kubelet watches /etc/kubernetes/manifests/etcd.yaml
-     ├──> hostPath: /etc/kubernetes/pki/etcd ──> mountPath: /etc/kubernetes/pki/etcd
-     │      (provides ca.crt, server.crt, server.key for TLS)
-     └──> hostPath: /var/lib/etcd-restored   ──> mountPath: /var/lib/etcd (--data-dir)
+     └──> Restarts etcd Pod -> kube-apiserver reconnects on 127.0.0.1:2379
 
-[2. Snapshot Backup Chain (Online)]
-  etcdctl --endpoints=https://127.0.0.1:2379 \
-    --cacert=.../ca.crt --cert=.../server.crt --key=.../server.key \
-    snapshot save /opt/etcd-backup.db
-     └──> Reads live state (including order-system) -> writes /opt/etcd-backup.db
+[2] Config/Secret & [4] Identity (PKI TLS Chain)
+  hostPath: /etc/kubernetes/pki/etcd ──> mountPath: /etc/kubernetes/pki/etcd
+     └──> Provides ca.crt, server.crt, server.key for etcdctl snapshot save
 
-[3. Disaster Recovery Restore Chain (Offline -> Reload)]
-  etcdutl snapshot restore /opt/etcd-backup.db --data-dir=/var/lib/etcd-restored
-     └──> Edit /etc/kubernetes/manifests/etcd.yaml (hostPath -> /var/lib/etcd-restored)
-            └──> kubelet auto-restarts etcd Pod -> kube-apiserver reconnects
-                   └──> order-system (ecommerce, customer-db, cc-api-creds) restored!
+[3] Storage (Data Directory & Snapshot Restore Chain)
+  Online:  etcdctl snapshot save /opt/etcd-backup.db
+  Offline: etcdutl snapshot restore /opt/etcd-backup.db \
+             --data-dir=/var/lib/etcd-restored
+     └──> hostPath: /var/lib/etcd-restored ──> mountPath: /var/lib/etcd
+            (--data-dir inside container stays /var/lib/etcd!)
 ```
 
 ---
@@ -244,7 +241,7 @@ spec:
    - **Why it breaks production:** Control-plane Static Pods belong in `kube-system` so cluster monitoring, RBAC, and `kubeadm` upgrades can find `etcd`. Putting it in `default` causes confusion and breaks `kubeadm` tooling.
    - **How to fix it:** Set `metadata.namespace: kube-system`.
 
-2. **Bug 2 — `--data-dir` Inside Container Does Not Match `volumeMounts.mountPath`:**
+2. **Bug 2 — <mark class="attn-highlight">`--data-dir` Inside Container Does Not Match `volumeMounts.mountPath`</mark>:**
    - **Where:** `--data-dir=/var/lib/etcd-restored` while `volumeMounts[0].mountPath` is `/var/lib/etcd`.
    - **Why it breaks production:** Inside the container, `etcd` writes to `/var/lib/etcd-restored` (which is ephemeral container storage!), completely ignoring the mounted `hostPath` volume at `/var/lib/etcd`. When the container restarts, all cluster data vanishes!
    - **How to fix it:** Keep `--data-dir=/var/lib/etcd` and `mountPath: /var/lib/etcd` identical. Only change `volumes[0].hostPath.path`.
@@ -296,10 +293,11 @@ Complete both tasks in your practice cluster before checking the solutions.
   3. Verify the snapshot status table and save the output to `/tmp/etcd-snapshot-status.txt`.
 
 ### Task 2: Disaster Recovery Restore of `order-system` (Target: 8 Minutes)
-- **Context:** An engineer accidentally deleted the marker `ConfigMap` `order-backup-marker` in `order-system` after the snapshot was taken.
+- **Context:** Simulate an accidental deletion of `order-backup-marker` in `order-system` after the snapshot was taken, then restore it.
 - **Requirements:**
+  0. *(Self-study simulation)* Apply `labs/day-20/working/order-system-state-marker.yaml` before Task 1's snapshot, then delete the marker (`kubectl delete configmap order-backup-marker -n order-system`) to simulate disaster.
   1. Restore `/opt/order-system-snapshot.db` into `/var/lib/etcd-restored` using `etcdutl snapshot restore`.
-  2. Update `/etc/kubernetes/manifests/etcd.yaml` so `hostPath.path` for `etcd-data` points to `/var/lib/etcd-restored` (keep `mountPath` and `--data-dir` as `/var/lib/etcd`).
+  2. Run `sudo grep -n "path:" /etc/kubernetes/manifests/etcd.yaml` to locate the exact `etcd-data` line, then update **only** `hostPath.path` to `/var/lib/etcd-restored` (keep `mountPath` and `--data-dir` as `/var/lib/etcd`).
   3. Wait for `etcd` and `kube-apiserver` to restart cleanly, then verify `kubectl get configmap order-backup-marker -n order-system` is restored.
 
 ---
@@ -333,11 +331,15 @@ cat /tmp/etcd-snapshot-status.txt
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
+# 0. Self-study simulation: delete the marker after taking Task 1's snapshot
+kubectl delete configmap order-backup-marker -n order-system
+
 # 1. Restore snapshot into new directory
 sudo etcdutl snapshot restore /opt/order-system-snapshot.db \
   --data-dir=/var/lib/etcd-restored
 
-# 2. Update ONLY hostPath.path in /etc/kubernetes/manifests/etcd.yaml
+# 2. Inspect exact path: lines, then update ONLY hostPath.path
+sudo grep -n "path:" /etc/kubernetes/manifests/etcd.yaml
 # (Keep --data-dir and volumeMounts.mountPath as /var/lib/etcd!)
 sudo sed -i \
   's|^\([[:space:]]*\)path: /var/lib/etcd$|\1path: /var/lib/etcd-restored|' \

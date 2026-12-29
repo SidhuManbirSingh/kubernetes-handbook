@@ -56,7 +56,7 @@ When `kubelet` schedules a `cybercheck` Pod onto a Worker Node, it follows a str
 2. **Init Containers (Sequential):** `kubelet` runs each entry in `spec.initContainers` one by one, in order. Init Container #1 must exit with code `0` before Init Container #2 starts. If an Init Container fails, `kubelet` restarts it according to `restartPolicy`—the main `cybercheck` container stays in `Init:0/1` and never starts.
 3. **Main + Sidecar Containers (Parallel):** Once all Init Containers succeed, `kubelet` starts every container in `spec.containers` **at the same time** (in parallel). Neither waits for the other.
 
-Because all containers in the Pod share `localhost`, **two containers in the same Pod can never bind the same port**. If `cybercheck` listens on `8081`, any sidecar in that Pod must use a different port (or no port at all).
+Because all containers in the Pod share `localhost`, <mark class="attn-highlight">two containers in the same Pod can never bind the same port</mark>. If `cybercheck` listens on `8081`, any sidecar in that Pod must use a different port (or no port at all).
 
 ### 2. Sharing Files Safely with `emptyDir`
 Containers inside a Pod have isolated filesystems by default. To let `cybercheck` write audit logs that `audit-sidecar` can read, we declare a Pod-level volume:
@@ -65,14 +65,14 @@ Containers inside a Pod have isolated filesystems by default. To let `cybercheck
 - Under `cybercheck.volumeMounts`, we mount `audit-logs` at `/var/log/cybercheck`.
 - Under `audit-sidecar.volumeMounts`, we mount the **same** `audit-logs` volume (for example, at `/var/log/cybercheck` with `readOnly: true`).
 
-Notice how Chain 4 (Storage) works even for temporary storage: `volumes[].name` must match `volumeMounts[].name` character-for-character.
+Notice how Chain 3 (Storage) works even for temporary storage: `volumes[].name` must match `volumeMounts[].name` character-for-character.
 
 ### 3. Native Sidecar Containers (`initContainers` + `restartPolicy: Always`, K8s 1.29+)
 Historically, sidecars were placed inside `spec.containers` alongside the main app ("classic sidecars"). That caused two real-world headaches:
 1. **No startup ordering:** The main app could start before its log shipper or TLS proxy was ready.
 2. **Broken Jobs:** In a `Job`, a classic sidecar never exits, trapping the Job in `Running` forever even after the main batch container exits `0`.
 
-Starting in **Kubernetes 1.29+** (beta enabled by default, now GA and tested on the current CKA), Kubernetes solves both problems with **Native Sidecar Containers**. You declare the sidecar inside **`spec.initContainers`** and add **`restartPolicy: Always`** directly on that container:
+Starting in **Kubernetes 1.29+** (beta enabled by default, and **GA in Kubernetes 1.33**), Kubernetes solves both problems with **Native Sidecar Containers**. You declare the sidecar inside **`spec.initContainers`** and add **`restartPolicy: Always`** directly on that container:
 
 ```yaml
 spec:
@@ -110,7 +110,7 @@ Kubernetes lets you hook into both the start and stop of a container using `spec
 Here is the exact shutdown timeline when a Deployment scales down or rolls out a new image:
 
 1. At the exact same moment, Kubernetes removes the Pod's IP from `EndpointSlices` (so `cybercheck-svc` stops sending new requests) **and** runs any `lifecycle.preStop` hook inside the container.
-2. Why does a 5-second `preStop: sleep 5` matter in production? Because `kube-proxy` on other Worker Nodes takes a moment to update `iptables` rules! Sleeping 5 seconds lets in-flight credit card requests finish before the app closes its socket.
+2. Why does a 5-second `preStop: sleep 5` matter in production? <mark class="attn-highlight">EndpointSlice removal and `SIGTERM` happen in parallel—without a short `preStop` sleep, in-flight requests drop</mark> while `kube-proxy` updates `iptables` rules! Sleeping 5 seconds lets active credit card requests finish before the app closes its socket.
 3. After `preStop` finishes, `kubelet` sends **`SIGTERM`** (exit code `143`). The entire shutdown budget (`preStop` + `SIGTERM` handling) shares **`terminationGracePeriodSeconds`** (default `30s`). If the container is still running when that timer expires, `kubelet` sends **`SIGKILL`** (exit code `137`).
 
 ### 5. Reading Pod Failures Fast: `CrashLoopBackOff` vs `Error`
@@ -134,7 +134,7 @@ Let us inspect the four working YAML files for `cybercheck` ("Verify Credit Card
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: cybercheck-sa         # [CHAIN 1] Referenced by Deployment spec
+  name: cybercheck-sa         # [CHAIN 4] Referenced by Deployment spec
   namespace: order-system
   labels:
     app: cybercheck
@@ -145,7 +145,7 @@ metadata:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: cc-api-creds          # [CHAIN 3] Referenced by secretKeyRef
+  name: cc-api-creds          # [CHAIN 2] Referenced by secretKeyRef
   namespace: order-system
   labels:
     app: cybercheck
@@ -167,13 +167,13 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: cybercheck         # [CHAIN 1] Matches template.metadata.labels
+      app: cybercheck         # [CHAIN 4] Matches template.metadata.labels
   template:
     metadata:
       labels:
-        app: cybercheck       # [CHAIN 1 & 2] Matched by Deploy & Service
+        app: cybercheck       # [CHAIN 1 & 4] Matched by Service & Deploy
     spec:
-      serviceAccountName: cybercheck-sa    # [CHAIN 1]
+      serviceAccountName: cybercheck-sa    # [CHAIN 4]
       terminationGracePeriodSeconds: 35    # Allow preStop + graceful stop
       initContainers:
         - name: preflight-check
@@ -183,7 +183,7 @@ spec:
             - -c
             - "echo 'Init OK' > /var/log/cybercheck/audit.log"
           volumeMounts:
-            - name: audit-logs             # [CHAIN 4] Matches spec.volumes
+            - name: audit-logs             # [CHAIN 3] Matches spec.volumes
               mountPath: /var/log/cybercheck
       containers:
         - name: cybercheck-api
@@ -191,19 +191,19 @@ spec:
           command: ["python3", "-m", "http.server", "8081"]
           ports:
             - name: http
-              containerPort: 8081          # [CHAIN 2] Matches targetPort
+              containerPort: 8081          # [CHAIN 1] Matches targetPort
           env:
             - name: API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: cc-api-creds       # [CHAIN 3] Matches Secret name
-                  key: API_KEY             # [CHAIN 3] Matches Secret key
+                  name: cc-api-creds       # [CHAIN 2] Matches Secret name
+                  key: API_KEY             # [CHAIN 2] Matches Secret key
           lifecycle:
             preStop:
               exec:
                 command: ["sh", "-c", "sleep 5"]
           volumeMounts:
-            - name: audit-logs             # [CHAIN 4] Shared with sidecar
+            - name: audit-logs             # [CHAIN 3] Shared with sidecar
               mountPath: /var/log/cybercheck
           resources:
             requests:
@@ -216,7 +216,7 @@ spec:
           image: busybox:1.36
           command: ["sh", "-c", "tail -F /logs/audit.log"]
           volumeMounts:
-            - name: audit-logs             # [CHAIN 4] Same volume, read-only
+            - name: audit-logs             # [CHAIN 3] Same volume, read-only
               mountPath: /logs
               readOnly: true
           resources:
@@ -227,7 +227,7 @@ spec:
               cpu: "100m"
               memory: "128Mi"
       volumes:
-        - name: audit-logs                 # [CHAIN 4] Pod-scoped emptyDir
+        - name: audit-logs                 # [CHAIN 3] Pod-scoped emptyDir
           emptyDir: {}
 ```
 
@@ -243,11 +243,11 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: cybercheck           # [CHAIN 2] Matches Pod template labels
+    app: cybercheck           # [CHAIN 1] Matches Pod template labels
   ports:
     - name: http
       port: 80                # Callers dial http://cybercheck-svc:80
-      targetPort: 8081        # [CHAIN 2] Matches containerPort: 8081
+      targetPort: 8081        # [CHAIN 1] Matches containerPort: 8081
 ```
 
 ### Multi-Container & 4-Chain Connection Map
@@ -256,7 +256,7 @@ spec:
 [00-cybercheck-sa.yaml]               [01-cybercheck-secret.yaml]
   name: cybercheck-sa                   name: cc-api-creds (key: API_KEY)
         ^                                     ^
-        | (Chain 1)                           | (Chain 3: secretKeyRef)
+        | (Chain 4)                           | (Chain 2: secretKeyRef)
         +---------------+     +---------------+
                         |     |
 [02-cybercheck-deploy.yaml: Pod cybercheck-*]
@@ -268,7 +268,7 @@ spec:
   |-- containers[1]: audit-sidecar (tail -F /logs/audit.log)
         | mounts volume: audit-logs -> /logs (readOnly: true)
         ^
-        | (Chain 2: selector app: cybercheck, targetPort: 8081)
+        | (Chain 1: selector app: cybercheck, targetPort: 8081)
 [03-cybercheck-svc.yaml: cybercheck-svc :80 -> 8081]
 ```
 
@@ -328,8 +328,8 @@ spec:
 
 2. **Bug 2 — Volume Name Mismatch (`audit-data` vs `audit-logs`):**
    - **Where:** `audit-sidecar.volumeMounts[0].name` references `audit-data`, but `spec.volumes[0].name` is `audit-logs`.
-   - **Why it breaks production:** `kube-apiserver` or `kubelet` rejects the Pod spec because `volumeMounts.name` must match an existing entry in `spec.volumes`.
-   - **How to catch it fast:** `kubectl apply` returns a validation error (`spec.template.spec.containers[1].volumeMounts[0].name: Not found: "audit-data"`), or `kubectl describe rs -n order-system` reports the failure.
+   - **Why it breaks production:** `kube-apiserver` rejects the Pod spec immediately at `kubectl apply` (before `kubelet` ever sees it) because `volumeMounts[].name` must match an existing entry in `spec.volumes`.
+   - **How to catch it fast:** `kubectl apply` fails immediately with a validation error (`spec.template.spec.containers[1].volumeMounts[0].name: Not found: "audit-data"`).
 
 3. **Bug 3 — Port Collision Inside the Same Pod (`8081` twice):**
    - **Where:** Both `cybercheck-api` and `audit-sidecar` run `http.server 8081` inside the same Pod.

@@ -15,8 +15,8 @@ Before you walk into the exam or a Kubernetes engineering interview, keep these 
 | **Context Switching** | Running `kubectl config use-context <name>` at the start of every single exam question so you never edit the wrong cluster. |
 | **Imperative Scaffolding** | Using `kubectl create ... --dry-run=client -o yaml > file.yaml` to generate 90% of a manifest in 3 seconds, then editing only what is needed. |
 | **`etcd` Snapshot & Restore** | Saving (`etcdctl snapshot save`) and rebuilding (`etcdutl snapshot restore`) the cluster's key-value brain to a new `--data-dir`. |
-| **`kubeadm` Upgrade Sequence** | The strict 5-step upgrade order: `apt-mark unhold` -> `apt install kubeadm` -> `kubeadm upgrade apply` -> `kubectl drain` -> upgrade `kubelet` & `kubectl` -> `uncordon`. |
-| **4 File-Connection Chains** | The four seams connecting every Kubernetes app: (A) Identity/RBAC, (B) Storage/Config, (C) Label Selectors & Ports, and (D) Namespace/NetworkPolicy. |
+| **`kubeadm` Upgrade Sequence** | <mark class="attn-highlight">`kubectl drain` BEFORE `kubeadm upgrade apply`</mark>: `kubectl drain` -> `apt-mark unhold` -> `apt install kubeadm` -> `kubeadm upgrade apply` -> upgrade `kubelet` & `kubectl` -> `uncordon`. |
+| **4 File-Connection Chains** | The four seams connecting every Kubernetes app: `[1] Traffic`, `[2] Config/Secret`, `[3] Storage`, and `[4] Identity`. |
 | **Liveness vs Readiness Probe** | **Readiness** removes a busy Pod from `Service` traffic; **Liveness** restarts a deadlocked container. |
 | **PDB (`PodDisruptionBudget`)** | Guarantees a minimum number of healthy Pods during voluntary disruptions like `kubectl drain`. |
 | **HPA (`HorizontalPodAutoscaler`)** | Automatically scales replicas up/down based on CPU/memory `requests` (never `limits`). |
@@ -78,7 +78,7 @@ Think of Day 30 like **stepping into the cockpit before takeoff**:
 - **DNS & Connectivity Test:**
   - `k run net --rm -it --image=busybox:1.36 -n order-system --restart=Never -- nslookup customer-db-svc`
 - **NetworkPolicy Golden Rule:**
-  - If `policyTypes` includes `Egress`, ALWAYS allow UDP/TCP port `53` for CoreDNS!
+  - If `policyTypes` includes `Egress`, <mark class="attn-highlight">ALWAYS allow UDP/TCP port `53` to `kube-dns`</mark>!
   - Empty `podSelector: {}` in `spec` selects **all Pods** in the namespace.
 
 #### D. Storage (10%)
@@ -170,7 +170,7 @@ Keep these crisp 1-sentence answers ready for the top 10 interview questions:
 10. **What if `kube-apiserver` is down?** `kubectl` cannot connect, so SSH to the control plane, inspect `/etc/kubernetes/manifests/kube-apiserver.yaml`, and check container logs via `crictl ps -a` / `crictl logs`.
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> Engineers who pass the CKA and can clearly trace the <strong>4 File-Connection Chains</strong> (RBAC, Storage, Selectors/Ports, and NetworkPolicies) stand out immediately in interviews—because they debug root causes systematically instead of guessing.
+<strong>Hire-Ready Interview Signal:</strong> Engineers who pass the CKA and can clearly trace the <strong>4 File-Connection Chains</strong> (`[1] Traffic`, `[2] Config/Secret`, `[3] Storage`, and `[4] Identity`) stand out immediately in interviews—because they debug root causes systematically instead of guessing.
 </div>
 
 ---
@@ -260,7 +260,7 @@ spec:
       serviceAccountName: ecommerce-sa # [LINK A] Uses least-privilege SA
       containers:
         - name: ecommerce
-          image: nginx:1.27
+          image: nginxinc/nginx-unprivileged:1.27
           ports:
             - containerPort: 8080     # [LINK C] Matches Service targetPort
           resources:
@@ -327,7 +327,12 @@ spec:
         - protocol: TCP
           port: 5432
     - to:
-        - namespaceSelector: {}       # Allows CoreDNS lookups
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
       ports:
         - protocol: UDP
           port: 53
@@ -349,18 +354,20 @@ spec:
 ### The Complete 4 File-Connection Chains Map
 
 ```text
-[Namespace: order-system] [LINK D]
+[Namespace: order-system]
    |
-   +--[LINK A]--> RBAC: SA(ecommerce-sa) <-- RoleBinding <-- Role(ecommerce-config-reader)
-   |                 +--> mounted in Deployment(ecommerce)
+   +--[1] Traffic: Deployment(ecommerce, app=ecommerce, port 8080)
+   |                 |-- Service(ecommerce-svc: 80 -> 8080)
+   |                 |-- HPA(ecommerce-hpa -> Deployment/ecommerce)
+   |                 |-- PDB(ecommerce-pdb -> minAvailable: 1)
+   |                 +-- NetPol(ecommerce-to-dbs) -> customer-db:5432 + kube-dns:53
    |
-   +--[LINK B]--> Storage: StorageClass(fast-ssd) <-- PVC(inventory-db-pvc)
+   +--[2] Config/Secret: ConfigMaps / Secrets read by order-system Pods
    |
-   +--[LINK C]--> Selectors & Ports: Deployment(ecommerce, app=ecommerce, port 8080)
-                     |-- Service(ecommerce-svc: 80 -> 8080)
-                     |-- HPA(ecommerce-hpa -> Deployment/ecommerce)
-                     |-- PDB(ecommerce-pdb -> minAvailable: 1)
-                     +-- NetPol(ecommerce-to-dbs) --> customer-db:5432 + CoreDNS:53
+   +--[3] Storage: StorageClass(fast-ssd) <-- PVC(inventory-db-pvc)
+   |
+   +--[4] Identity: SA(ecommerce-sa) <-- RoleBinding <-- Role(ecommerce-config-reader)
+                     +--> mounted in Deployment(ecommerce)
 ```
 
 ---
@@ -377,7 +384,7 @@ metadata:
   namespace: order-system
 spec:
   selector:
-    app: ecommerce-web                # BUG 1? Check Deployment Pod labels!
+    app: ecommerce-web
   ports:
     - port: 80
       targetPort: 8080
@@ -391,7 +398,7 @@ spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: ecommerce-api               # BUG 2? Check Deployment metadata.name!
+    name: ecommerce-api
   minReplicas: 2
   maxReplicas: 6
   metrics:
@@ -408,7 +415,7 @@ metadata:
   name: ecommerce-pdb
   namespace: order-system
 spec:
-  minAvailable: "100%"                # BUG 3? What happens during kubectl drain?
+  minAvailable: "100%"
   selector:
     matchLabels:
       app: ecommerce

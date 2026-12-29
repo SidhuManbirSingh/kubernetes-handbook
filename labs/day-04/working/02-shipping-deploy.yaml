@@ -15,27 +15,27 @@ spec:
       maxUnavailable: 0       # Never drop below 3 Ready Pods
   selector:
     matchLabels:
-      app: shipping           # [CHAIN 1] Matches template.metadata.labels
+      app: shipping           # [CHAIN 4] Matches template.metadata.labels
   template:
     metadata:
       labels:
-        app: shipping         # [CHAIN 1 & 2] Matched by Deploy & Service
+        app: shipping         # [CHAIN 1 & 4] Matched by Deploy & Service
     spec:
-      serviceAccountName: shipping-sa  # [CHAIN 1] Matches 00-shipping-sa
+      serviceAccountName: shipping-sa  # [CHAIN 4] Matches 00-shipping-sa
       containers:
         - name: shipping-api
           image: python:3.12-slim
           command: ["python3", "-m", "http.server", "8082"]
           ports:
             - name: http
-              containerPort: 8082      # [CHAIN 2] Matches probes & targetPort
+              containerPort: 8082      # [CHAIN 1] Matches probes & targetPort
           envFrom:
             - configMapRef:
-                name: shipping-config  # [CHAIN 3] Matches 01-shipping-config
+                name: shipping-config  # [CHAIN 2] Matches 01-shipping-config
           startupProbe:
             httpGet:
               path: /
-              port: 8082               # [CHAIN 2] Must match containerPort
+              port: 8082               # [CHAIN 1] Must match containerPort
             periodSeconds: 5
             failureThreshold: 6        # Up to 30s to finish booting
           readinessProbe:

@@ -16,7 +16,7 @@ spec:
       serviceAccountName: ecommerce-sa # [LINK A] Uses least-privilege SA
       containers:
         - name: ecommerce
-          image: nginx:1.27
+          image: nginxinc/nginx-unprivileged:1.27
           ports:
             - containerPort: 8080     # [LINK C] Matches Service targetPort
           resources:

@@ -123,13 +123,14 @@ You can only upgrade **one minor version at a time** (for example, `1.30.x` -> `
 2. **Additional Control-Plane Nodes** (`kubeadm` -> `kubeadm upgrade node` -> `drain` -> `kubelet`/`kubectl` -> `uncordon`)
 3. **Worker Nodes, one at a time** (`drain` from control plane -> `kubeadm` -> `kubeadm upgrade node` -> `kubelet`/`kubectl` -> `uncordon` from control plane)
 
-Why control plane first? Because `kube-apiserver` must always be at the highest version in the cluster. If you upgrade a worker's `kubelet` to `1.31` while `kube-apiserver` is still `1.30`, you violate the version skew policy and risk API incompatibilities.
+Why control plane first? Because <mark class="attn-highlight">`kube-apiserver` must always be at the highest version</mark> in the cluster. If you upgrade a worker's `kubelet` to `1.31` while `kube-apiserver` is still `1.30`, you violate the version skew policy and risk API incompatibilities.
 
 ### 4. Step-by-Step: Upgrading the Control-Plane Node
 Suppose our cluster is on `1.30.4` and the CKA task asks us to upgrade to `1.31.2` (always check the exact version requested in the exam prompt!).
 
-1. **Upgrade `kubeadm` on the control-plane node:**
+1. **Update the Kubernetes apt repo and upgrade `kubeadm` on the control-plane node:**
    ```bash
+   sudo sed -i 's/v1.30/v1.31/g' /etc/apt/sources.list.d/kubernetes.list
    sudo apt-mark unhold kubeadm
    sudo apt-get update && sudo apt-get install -y kubeadm=1.31.2-1.1
    sudo apt-mark hold kubeadm
@@ -179,8 +180,9 @@ Worker nodes host our **Online Order System** (`ecommerce` with 3 replicas, and 
    - `--ignore-daemonsets` is almost always required because `DaemonSet` Pods (like `kube-proxy` and your CNI agent) are pinned to every node and cannot be evicted by `drain`.
    - `--delete-emptydir-data` allows `drain` to evict Pods that use temporary `emptyDir` scratch volumes.
 
-2. **SSH into `worker-1`, upgrade `kubeadm`, run `kubeadm upgrade node`, and upgrade `kubelet`/`kubectl`:**
+2. **SSH into `worker-1`, update the apt repo, upgrade `kubeadm`, run `kubeadm upgrade node`, and upgrade `kubelet`/`kubectl`:**
    ```bash
+   sudo sed -i 's/v1.30/v1.31/g' /etc/apt/sources.list.d/kubernetes.list
    sudo apt-mark unhold kubeadm
    sudo apt-get update && sudo apt-get install -y kubeadm=1.31.2-1.1
    sudo apt-mark hold kubeadm
@@ -281,7 +283,7 @@ metadata:
   name: customer-db
   namespace: order-system
 spec:
-  serviceName: customer-db-svc
+  serviceName: customer-db-headless
   replicas: 2                          # Primary + standby so 1 can be drained
   selector:
     matchLabels:
@@ -312,28 +314,26 @@ spec:
       app: customer-db                 # Links PDB to customer-db Pods
 ```
 
-### Connection Map: Tracing the 4 File-Connection Chains During Node Drain
+### The 4 File-Connection Chains Map During Node Drain
 
 ```
-[1. Workload & PDB Chain]
+[1] Traffic (Workload & PDB Chain)
   Deployment (ecommerce, 3 replicas) -> labels: app=ecommerce
      └──> ecommerce-pdb (minAvailable: 2)
-  StatefulSet (customer-db, 2 replicas) -> labels: app=customer-db
+  StatefulSet (customer-db, 2 replicas) -> serviceName: customer-db-headless
      └──> customer-db-pdb (minAvailable: 1)
 
-[2. Eviction & Drain Chain]
+[2] Config/Secret & [4] Identity (Control-Plane Upgrade & Certs)
+  kubeadm upgrade plan -> kubeadm upgrade apply v1.31.2
+     └──> Updates /etc/kubernetes/manifests/*.yaml & renews PKI certs
+  Worker Node: kubeadm upgrade node -> install kubelet -> restart kubelet
+     └──> kubectl uncordon worker-1 (Node Ready at v1.31.2)
+
+[3] Storage & Eviction Safety (Drain Chain)
   kubectl drain worker-1 --ignore-daemonsets --delete-emptydir-data
      ├──> Marks node SchedulingDisabled (cordon)
-     ├──> Calls Eviction API for Pods on worker-1
-     │      ├──> Checks PDBs in order-system
-     │      └──> Evicts only when Ready count stays >= minAvailable
+     ├──> Calls Eviction API (respects PDBs before evicting Pods)
      └──> Skips DaemonSet Pods & Static Pods
-
-[3. kubeadm Upgrade & Certs Chain]
-  Control Plane: kubeadm upgrade plan -> kubeadm upgrade apply v1.31.2
-     └──> Updates /etc/kubernetes/manifests/*.yaml & renews certs
-  Worker Node:   kubeadm upgrade node -> install kubelet -> restart kubelet
-     └──> kubectl uncordon worker-1 (Node Ready at v1.31.2)
 ```
 
 ---
@@ -365,7 +365,7 @@ spec:
 
 2. **Bug 2 — Setting Both `minAvailable` and `maxUnavailable`:**
    - **Where:** `spec.minAvailable: 2` and `spec.maxUnavailable: 1` together.
-   - **Why it breaks production:** Kubernetes rejects any `PodDisruptionBudget` that specifies **both** `minAvailable` and `maxUnavailable` at the same time (`minAvailable` and `maxUnavailable` are mutually exclusive). Furthermore, if `customer-db` only has 2 replicas and you set `minAvailable: 2`, **zero** disruptions are allowed (`ALLOWED DISRUPTIONS: 0`), which permanently freezes `kubectl drain`!
+   - **Why it breaks production:** Kubernetes rejects any `PodDisruptionBudget` that specifies **both** `minAvailable` and `maxUnavailable` at the same time (<mark class="attn-highlight">`minAvailable` and `maxUnavailable` are mutually exclusive</mark>). Furthermore, if `customer-db` only has 2 replicas and you set `minAvailable: 2`, **zero** disruptions are allowed (`ALLOWED DISRUPTIONS: 0`), which permanently freezes `kubectl drain`!
    - **How to fix it:** Remove `maxUnavailable: 1` and set `minAvailable: 1`.
 
 3. **Bug 3 — Mismatched `selector.matchLabels` (`customer-database` vs `customer-db`):**

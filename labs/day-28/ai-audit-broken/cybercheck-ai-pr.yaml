@@ -6,7 +6,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    verbs: ["*"]                      # BUG 1? Over-privileged wildcard!
+    verbs: ["*"]
 ---
 apiVersion: v1
 kind: Service
@@ -19,7 +19,7 @@ spec:
   ports:
     - name: https
       port: 8443
-      targetPort: 8080                # BUG 2? Compare with containerPort 8443!
+      targetPort: 8080
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -47,4 +47,4 @@ spec:
             cidr: 0.0.0.0/0
       ports:
         - protocol: TCP
-          port: 443                   # BUG 3? Missing DNS UDP/TCP 53!
+          port: 443

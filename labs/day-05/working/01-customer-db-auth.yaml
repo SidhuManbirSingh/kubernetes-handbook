@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Secret
 metadata:
-  name: customer-db-auth      # [CHAIN 3] Referenced by customer-db STS
+  name: customer-db-auth      # [CHAIN 2] Referenced by customer-db STS
   namespace: order-system
   labels:
     app: customer-db

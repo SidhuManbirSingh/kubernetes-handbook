@@ -51,11 +51,12 @@ Kubernetes defines three built-in security profiles in `PodSecurityAdmission`:
 
 1. **`privileged`:** Completely open. Allows `root`, host networking, and host disk mounts. Only used for cluster infrastructure in `kube-system` (like CNI plugins or storage drivers).
 2. **`baseline`:** Blocks known privilege-escalation tricks—such as `hostNetwork: true`, `hostPath` volumes, `privileged: true`, and dangerous capabilities like `SYS_ADMIN`. However, `baseline` still allows containers to run as `root` (`UID 0`).
-3. **`restricted`:** The production gold standard. It enforces everything in `baseline` **plus** four strict requirements on every Pod and container:
-   - `securityContext.runAsNonRoot: true` (Pod or container level)
+3. **`restricted`:** The production gold standard. It enforces everything in `baseline` **plus** strict requirements across <mark class="attn-highlight">`containers`, `initContainers`, and `ephemeralContainers`</mark>:
+   - `securityContext.runAsNonRoot: true` (Pod or container level; never `runAsUser: 0`)
    - `securityContext.allowPrivilegeEscalation: false` (every container)
-   - `securityContext.capabilities.drop: ["ALL"]` (every container)
+   - `securityContext.capabilities.drop: ["ALL"]` (every container; only `NET_BIND_SERVICE` may be added under `capabilities.add`)
    - `securityContext.seccompProfile.type: RuntimeDefault` (or `Localhost`)
+   - **Allowed `volumes` only:** `configMap`, `csi`, `downwardAPI`, `emptyDir`, `ephemeral`, `persistentVolumeClaim`, `projected`, and `secret` (no `hostPath`)
 
 ### 2. Namespace Labels: `enforce`, `audit`, and `warn`
 You turn on Pod Security Admission simply by adding labels to a Namespace—no extra CRDs or third-party tools required:
@@ -70,7 +71,7 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
 ```
 
-*(You can optionally pin `enforce-version` to a specific minor release like `v1.31`; omitting it defaults to `latest`. Also note that `enforce` blocks **Pods** at admission time—if you apply a non-compliant `Deployment`, `warn` prints a warning immediately while `enforce` blocks the `ReplicaSet` when it tries to create the Pods.)*
+*(You can optionally pin `enforce-version` to a specific minor release like `v1.31`; omitting it defaults to `latest`. Also note that <mark class="attn-highlight">`enforce` blocks **Pods** at admission time</mark>—if you apply a non-compliant `Deployment`, `warn` prints a warning immediately while `enforce` blocks the `ReplicaSet` when it tries to create the Pods.)*
 
 **Pro Tip for Existing Clusters:** If you are migrating a legacy namespace that already has running Pods, start with `enforce: baseline` and `warn: restricted` + `audit: restricted`. That way, `kubectl` prints helpful warnings for non-compliant Pods without breaking existing deployments, and once fixed, you flip `enforce` to `restricted`.
 
@@ -265,7 +266,7 @@ spec:
 2. **Bug 2 — `runAsNonRoot: true` Without `runAsUser` on a `root` Image (`CreateContainerConfigError`):**
    - **Where:** `image: nginx:1.27-alpine` with `runAsNonRoot: true` and no `runAsUser`.
    - **Why it breaks production:** Standard `nginx:1.27-alpine` defaults to `USER root` (`UID 0`). `kubelet` sees `runAsNonRoot: true` and immediately blocks the container with `CreateContainerConfigError: container has runAsNonRoot and image will run as root`.
-   - **How to fix it:** Use an unprivileged image (`nginxinc/nginx-unprivileged:1.27-alpine` on port `8080`) and explicitly set `runAsUser: 10001`.
+   - **How to fix it:** Use an unprivileged image (`nginxinc/nginx-unprivileged:1.27-alpine` on `shipping` port `8082`) and explicitly set `runAsUser: 10001`.
 
 3. **Bug 3 — `readOnlyRootFilesystem: true` With No `emptyDir` Volume Mounts:**
    - **Where:** `readOnlyRootFilesystem: true` with zero `volumeMounts`.
@@ -327,7 +328,7 @@ Solve both tasks in your practice cluster before checking the solutions.
 ### Task 2: Hardened Non-Root Pod With Read-Only Filesystem (Target: 8 Minutes)
 - **Namespace:** `order-system` (with `restricted` PSS active).
 - **Requirements:**
-  1. Create a Pod named `hardened-shipping` in `order-system` using image `nginxinc/nginx-unprivileged:1.27-alpine` on port `8080`.
+  1. Create a Pod named `hardened-shipping` in `order-system` using image `nginxinc/nginx-unprivileged:1.27-alpine` on port `8082`.
   2. Configure Pod-level `securityContext`: `runAsNonRoot: true`, `runAsUser: 10001`, `runAsGroup: 10001`, `fsGroup: 10001`, and `seccompProfile.type: RuntimeDefault`.
   3. Configure container-level `securityContext`: `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, and `capabilities.drop: ["ALL"]`.
   4. Mount `emptyDir` volumes at `/tmp`, `/var/cache/nginx`, and `/var/run` so the Pod reaches `Running` (`1/1 Ready`).
@@ -377,7 +378,7 @@ spec:
     - name: shipping
       image: nginxinc/nginx-unprivileged:1.27-alpine
       ports:
-        - containerPort: 8080
+        - containerPort: 8082
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true

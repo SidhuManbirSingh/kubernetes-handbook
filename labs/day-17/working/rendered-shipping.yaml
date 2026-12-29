@@ -32,7 +32,10 @@ spec:
         - name: shipping-api
           image: nginxinc/nginx-unprivileged:1.27-alpine # [LINK C] Tag pinned
           ports:
-            - containerPort: 8080
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: shipping-config-m92dm82mb7 # [LINK C] Auto-rollout on change
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

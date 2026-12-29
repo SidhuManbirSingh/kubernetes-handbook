@@ -6,7 +6,7 @@ metadata:
 spec:
   parentRefs:
     - name: order-gateway
-      sectionName: http-listener      # BUG 1? Check Gateway listener name!
+      sectionName: http-listener
   rules:
     - matches:
         - path:
@@ -14,7 +14,7 @@ spec:
             value: /orders
       backendRefs:
         - name: ecommerce-svc
-          port: 80                    # BUG 2? Check ecommerce-svc port!
+          port: 80
           weight: 90
         - name: ecommerce-canary-svc
           port: 8080
@@ -47,4 +47,4 @@ spec:
               app: customer-db
       ports:
         - protocol: TCP
-          port: 5432                  # BUG 3? Missing DNS 53 under default-deny!
+          port: 5432

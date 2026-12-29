@@ -81,8 +81,8 @@ Every Gateway API failure in production or on the CKA exam comes down to one of 
 
 - **Link 1 (`Gateway` -> `GatewayClass`):** `Gateway.spec.gatewayClassName` must match `GatewayClass.metadata.name` (`order-gw-class`). If it does not, the Gateway stays `Accepted: False` and never gets an IP address.
 - **Link 2 (`Gateway` -> `TLS Secret`):** `Gateway.spec.listeners[0].tls.certificateRefs[0].name` must match an existing `kubernetes.io/tls` Secret (`order-tls-cert`) in the same namespace. If missing, `ResolvedRefs` turns `False`.
-- **Link 3 (`HTTPRoute` -> `Gateway`):** `HTTPRoute.spec.parentRefs[0].name` must match `order-gateway`, and if `sectionName` is set (such as `https`), it must match the listener's `name` on the Gateway. Also, the Gateway's `allowedRoutes` must permit routes from that namespace.
-- **Link 4 (`HTTPRoute` -> `Service` -> `Pod`):** `HTTPRoute.spec.rules[0].backendRefs[0]` must name `ecommerce-svc` and use the **Service port (`80`)**, NOT the Pod `containerPort` (`8080`). `ecommerce-svc` then maps `port: 80` to `targetPort: 8080`.
+- **Link 3 (`HTTPRoute` -> `Gateway`):** `HTTPRoute.spec.parentRefs[0].name` must match `order-gateway`, and if `sectionName` is set (such as `https`), it must match the listener's `name` on the Gateway. Also, the Gateway's `allowedRoutes` must permit routes from that namespace, and <mark class="attn-highlight">cross-namespace backendRefs or certificateRefs require a ReferenceGrant</mark> (`gateway.networking.k8s.io/v1beta1`) in the target namespace.
+- **Link 4 (`HTTPRoute` -> `Service` -> `Pod`):** `HTTPRoute.spec.rules[0].backendRefs[0]` must name `ecommerce-svc` and use <mark class="attn-highlight">the Service port (80), NOT the Pod containerPort (8080)</mark>. `ecommerce-svc` then maps `port: 80` to `targetPort: 8080`.
 
 ### 4. Canary Traffic Splitting (`weight`) & Header Matching in `HTTPRoute`
 One of the biggest reasons the CKA exam tests Gateway API is native Layer 7 routing without controller-specific annotations. Inside `HTTPRoute.spec.rules`, you can match HTTP **headers** (or query params/methods) and split traffic across multiple Services using **`weight`**:
@@ -131,7 +131,9 @@ A very common 2025/2026 CKA exam task gives you a working `Ingress` (like `order
 5. **Cut over DNS & retire the `Ingress`:** Only delete `order-ingress` after traffic flows cleanly through `order-gateway`.
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Why is the industry moving from Ingress to Gateway API, and how do you debug a 404 or unprogrammed Gateway?"</em>, explain that Gateway API separates cluster-operator concerns (<code>GatewayClass</code> and <code>Gateway</code> TLS/ports) from developer routing rules (<code>HTTPRoute</code>) without vendor-specific annotations. To debug, inspect <code>status.conditions</code> on both the <code>Gateway</code> (checking <code>Accepted</code> and <code>Programmed</code>) and the <code>HTTPRoute</code> (checking <code>Accepted</code> and <code>ResolvedRefs</code>).
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"Why is the industry moving from Ingress to Gateway API, and how do you debug a 404 or unprogrammed Gateway?"</em>, explain that Gateway API separates cluster-operator concerns (<code>GatewayClass</code> and <code>Gateway</code> TLS/ports) from developer routing rules (<code>HTTPRoute</code>) without vendor-specific annotations.
+
+To debug, inspect <code>status.conditions</code> on both the <code>Gateway</code> (checking <code>Accepted</code> and <code>Programmed</code>) and the <code>HTTPRoute</code> (checking <code>Accepted</code> and <code>ResolvedRefs</code>).
 </div>
 
 ---
@@ -240,21 +242,24 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace each arrow from the External Customer all the way to the `ecommerce` container on port `8080`:
+Trace each arrow from the External Customer all the way to the `ecommerce` container on port `8080` using our 4 File-Connection Chains:
 
 ```text
-External Customer --(HTTPS :443, orders.example.com)--> [02-gateway.yaml: order-gateway]
-                                                            |
-  Chain 1: gatewayClassName: order-gw-class ================+==> [01-gatewayclass.yaml]
-                                                            |
-  Chain 2: tls.certificateRefs: order-tls-cert =============+==> [Secret: order-tls-cert]
-                                                            |
-  Chain 3: parentRefs: order-gateway (https) <==============+==  [03-httproute.yaml]
-                                                                    |
-  Chain 4: backendRefs: ecommerce-svc :80 ==========================+==> [ecommerce-svc]
-                                                                            | (:80->8080)
-                                                                            v
-                                                                         [Pod: ecommerce]
+[1] Traffic (Gateway -> HTTPRoute -> Service -> Pod):
+  External Customer --(HTTPS :443, orders.example.com)--> [02-gateway.yaml]
+    parentRefs: order-gateway (https) <==[LINK 3]== [03-httproute.yaml]
+    backendRefs: ecommerce-svc :80    ===[LINK 4]==> [ecommerce-svc] :80->8080
+                                                       ==> [Pod: ecommerce]
+
+[2] Config/Secret (TLS Certificate):
+  [02-gateway.yaml] tls.certificateRefs ==[LINK 2]==> [Secret: order-tls-cert]
+
+[3] Storage (Cluster-Scoped Controller Blueprint):
+  (N/A for volumes here; GatewayClass order-gw-class is cluster-scoped [LINK 1])
+
+[4] Identity (Namespace & GatewayClass Ownership):
+  [02-gateway.yaml] gatewayClassName: order-gw-class ==[LINK 1]==> [01-gatewayclass.yaml]
+  [00-namespace.yaml] order-system -> allowedRoutes.namespaces.from: Same
 ```
 
 ---
@@ -412,6 +417,8 @@ kubectl describe ingress order-ingress -n order-system
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
+
+> **Prerequisite:** Your cluster must have Gateway API CRDs (`gateway.networking.k8s.io`) and a Gateway controller (such as Envoy Gateway, Cilium, or NGINX Gateway Fabric) installed for `Gateway` and `HTTPRoute` to be accepted and programmed.
 
 ```bash
 # Apply the Gateway API manifests (or create from YAML)

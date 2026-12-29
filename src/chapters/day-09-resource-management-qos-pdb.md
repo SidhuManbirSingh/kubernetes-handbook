@@ -62,11 +62,11 @@ Kubernetes computes `status.qosClass` automatically from your `requests` and `li
 
 | QoS Class | Exact Requirement | Order of Eviction | Best Used For |
 |---|---|---|---|
-| **`Guaranteed`** | **Every** container in the Pod sets both `cpu` and `memory` `requests` **and** `limits`, and `request == limit` for each. | **Last** (safest) | `customer-db`, `inventory-db`, `etcd` |
+| **`Guaranteed`** | <mark class="attn-highlight">Every container sets BOTH CPU and memory limits</mark> and `requests`, and `request == limit` for each. | **Last** (safest) | `customer-db`, `inventory-db`, `etcd` |
 | **`Burstable`** | At least one container sets a `request` or `limit`, and it does not meet the strict `Guaranteed` rule. | **Second** | `ecommerce`, `cybercheck`, `shipping` |
 | **`BestEffort`** | **No** container in the Pod sets any `requests` or `limits` at all. | **First** (most fragile) | Disposable test Pods only |
 
-Tip: If you set `limits` on a container without setting `requests`, Kubernetes automatically sets `requests = limits` behind the scenes, which can unexpectedly make the Pod `Guaranteed` (or fail if `requests` is larger than a node's capacity).
+Tip: If you set **both** `limits.cpu` and `limits.memory` on every container without setting `requests`, Kubernetes automatically sets `requests = limits` behind the scenes and assigns `Guaranteed`. Setting only `limits.memory` without `limits.cpu` leaves the Pod in `Burstable`.
 
 ### 3. Debugging `OOMKilled` (Exit Code 137)
 When `shipping` or `ecommerce` crashes with `OOMKilled`, you will see `STATUS: OOMKilled` or `CrashLoopBackOff` in `kubectl get pods -n order-system`.
@@ -84,7 +84,7 @@ How to fix it safely:
 Platform teams use both objects inside `order-system` to prevent one runaway service from starving the cluster:
 
 - **`ResourceQuota`** caps the **namespace total** (for example, `requests.cpu: "2"`, `limits.memory: "4Gi"`, `pods: "20"`).
-  - **Crucial gotcha:** The moment a `ResourceQuota` with CPU or memory rules exists in `order-system`, **every new Pod must specify CPU and memory `requests`/`limits`**—otherwise the API Server immediately rejects the Pod with `403 Forbidden: failed quota`.
+  - **Crucial gotcha:** The moment a `ResourceQuota` tracks CPU or memory `requests` and/or `limits` in `order-system`, **every new Pod must specify the matching `requests` and/or `limits`**—otherwise the API Server immediately rejects the Pod with `403 Forbidden: failed quota`.
 - **`LimitRange`** solves that gotcha! By defining `default` (limits) and `defaultRequest` (requests) in a `LimitRange` inside `order-system`, any Pod that omits `resources` automatically inherits safe defaults before `ResourceQuota` checks it. `LimitRange` also enforces per-container `min` and `max` bounds.
 
 ### 5. Protecting Availability with `PodDisruptionBudget` (`customer-db-pdb`)
@@ -94,7 +94,7 @@ A `PodDisruptionBudget` (`policy/v1`) attaches to Pods via `spec.selector.matchL
 - **`minAvailable`** (for example, `minAvailable: 1` or `"50%"`): At least this many matching Pods must stay `Ready` during a voluntary eviction.
 - **`maxUnavailable`** (for example, `maxUnavailable: 1`): At most this many matching Pods may be down at once.
 
-You may specify `minAvailable` **or** `maxUnavailable`, never both in the same `PDB`. Also note a classic CKA trap: if `customer-db` has `replicas: 1` and `customer-db-pdb` sets `minAvailable: 1`, `kubectl drain` will **block safely** until `customer-db` is scaled or moved—protecting you from accidental downtime.
+You may <mark class="attn-highlight">never specify both minAvailable and maxUnavailable</mark> in the same `PDB`. Also note a classic CKA trap: if `customer-db` has `replicas: 1` and `customer-db-pdb` sets `minAvailable: 1`, `kubectl drain` will **block safely** until `customer-db` is scaled or moved—protecting you from accidental downtime.
 
 ### 6. `PriorityClass` & Preemption
 QoS classes control which running Pods `kubelet` evicts when a node runs out of memory. **`PriorityClass`** (`scheduling.k8s.io/v1`) controls **scheduling order and Preemption** when the cluster has no free capacity for a new Pod.
@@ -119,7 +119,9 @@ To use it, reference `priorityClassName: order-critical` in `Pod.spec`:
 - **PDB interaction:** Preemption makes a best-effort attempt to respect `PodDisruptionBudget`s, though it is not strictly blocked if no other node is viable. Only **one** `PriorityClass` in a cluster may set `globalDefault: true`.
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We added a ResourceQuota to our namespace and suddenly CI/CD deployments started failing even though the namespace has plenty of CPU left—why?"</em>, explain that once a <code>ResourceQuota</code> tracks CPU or memory, the API Server rejects any Pod that omits <code>resources.requests</code> or <code>limits</code>. The clean platform fix is pairing the <code>ResourceQuota</code> with a <code>LimitRange</code> that injects <code>default</code> and <code>defaultRequest</code> values automatically.
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"We added a ResourceQuota to our namespace and suddenly CI/CD deployments started failing even though the namespace has plenty of CPU left—why?"</em>, explain that once a <code>ResourceQuota</code> tracks CPU or memory <code>requests</code> and/or <code>limits</code>, the API Server rejects any Pod that omits those fields.
+
+The clean platform fix is pairing the <code>ResourceQuota</code> with a <code>LimitRange</code> that injects <code>default</code> and <code>defaultRequest</code> values automatically.
 </div>
 
 ---
@@ -262,24 +264,25 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace how guardrails, QoS, traffic, and disruption protection connect across files:
+Trace how traffic, config/guardrails, storage, and identity/protection connect across files using our 4 File-Connection Chains:
 
 ```text
-Chain 1 (Namespace Guardrails -> Pods):
-  [00-namespace-quota-limitrange.yaml]         [01-ecommerce & 02-customer-db]
-    namespace: order-system        <==[LINK A]==  namespace: order-system
-    LimitRange (50m..1000m) + Quota (2 CPU)       All Pods must fit within bounds
-
-Chain 2 (Traffic Routing -> Ecommerce):
+[1] Traffic (Routing -> Ecommerce):
   [01-ecommerce-burstable-deploy.yaml]
     Service selector: app: ecommerce  ==[LINK B]==> Pod label: app: ecommerce
     Service targetPort: 8080          ==[LINK C]==> containerPort: 8080
 
-Chain 3 (QoS Classification):
+[2] Config/Secret (Namespace Guardrails -> Pods & QoS):
+  [00-namespace-quota-limitrange.yaml]         [01-ecommerce & 02-customer-db]
+    namespace: order-system        <==[LINK A]==  namespace: order-system
+    LimitRange (50m..1000m) + Quota (2 CPU)       All Pods must fit within bounds
   ecommerce:   requests (100m/128Mi) < limits (300m/256Mi)  ==> QoS: Burstable
   customer-db: requests (250m/256Mi) = limits (250m/256Mi)  ==> QoS: Guaranteed
 
-Chain 4 (Disruption Protection -> Customer DB):
+[3] Storage (StatefulSet Persistence):
+  customer-db mounts pg-data (fast-ssd) on /var/lib/postgresql/data (Day 8)
+
+[4] Identity (Disruption Protection -> Customer DB):
   [02-customer-db-guaranteed-pdb.yaml]
     PDB spec.selector.matchLabels     ==[LINK D]==> StatefulSet Pod labels
       app: customer-db                                app: customer-db

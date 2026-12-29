@@ -29,7 +29,7 @@ Mock Exam #1 tested whether you know the commands. **Mock Exam #2 (Hard Mode)** 
 
 Think of Hard Mode like **being the on-call surgeon during a power outage in our Online Order System**:
 
-1. **Symptoms lie; layers tell the truth.** A shopper says *"Checkout is broken!"* That could mean `kube-scheduler` crashed, CoreDNS is down, a `NetworkPolicy` blocked port `53`, or `HTTPRoute` has a typo. Checking layers in order (**Node -> Pod -> Service/DNS -> Gateway/NetPol**) finds the real root cause in 90 seconds.
+1. **Symptoms lie; layers tell the truth.** A shopper says *"Checkout is broken!"* That could mean `kube-scheduler` crashed, CoreDNS is down, a `NetworkPolicy` blocked port `53`, or `HTTPRoute` has a typo. Checking layers in order (<mark class="attn-highlight">Node -> Pod -> Service/DNS -> Gateway/NetPol</mark>) finds the real root cause in 90 seconds.
 2. **Never fix symptoms by deleting clues.** Before deleting a crashing Pod, always run `kubectl describe pod` and `kubectl logs --previous`. Those two commands usually hand you the exact error message on a silver platter.
 3. **Timebox Hard Mode.** Give yourself **120 minutes** for all 17 scenarios. If a node-level bug takes more than 8 minutes, flag it, grab the easier 5%–6% tasks, and come back.
 
@@ -81,7 +81,7 @@ Set your timer for **120 minutes**. Switch to the context specified in each scen
 
 #### Scenario 10 — Storage `Pending` (`WaitForFirstConsumer` + `nodeAffinity`) (Weight: 6% | Target: 6 min)
 - **Context:** `k8s-order-hard`
-- **Task:** `customer-db-pvc` in `order-system` is `Pending`. Inspect `kubectl describe pvc customer-db-pvc -n order-system`: the StorageClass `fast-ssd` uses `WaitForFirstConsumer`, and the only available PV `customer-db-pv` has `nodeAffinity` requiring `kubernetes.io/hostname: worker-2`, while `customer-db` Pod has `nodeSelector: worker-1`. Align the Pod's `nodeSelector` to `worker-2` and verify `Bound` + `Running`.
+- **Task:** `customer-db-pvc` in `order-system` is `Pending`. Inspect `kubectl describe pvc customer-db-pvc -n order-system`: the StorageClass `fast-ssd` uses `WaitForFirstConsumer`, and the only available PV `customer-db-pv` has `nodeAffinity` requiring `kubernetes.io/hostname: worker-2`, while `customer-db` Pod has `nodeSelector: kubernetes.io/hostname: worker-1`. Align the Pod's `nodeSelector` to `worker-2` and verify `Bound` + `Running`.
 
 #### Scenario 11 — RBAC `403 Forbidden` Debugging (Weight: 5% | Target: 5 min)
 - **Context:** `k8s-order-hard`
@@ -173,8 +173,10 @@ kubectl patch httproute order-httproute -n order-system --type=json -p='[
 ]'
 
 # Scenario 7: Fix inventory-db-svc
-kubectl patch svc inventory-db-svc -n order-system -p \
-  '{"spec":{"selector":{"app":"inventory-db"},"ports":[{"port":5432,"targetPort":5432}]}}'
+kubectl patch svc inventory-db-svc -n order-system --type='json' -p='[
+  {"op":"replace","path":"/spec/selector","value":{"app":"inventory-db"}},
+  {"op":"replace","path":"/spec/ports/0/targetPort","value":5432}
+]'
 
 # Scenario 8: Fix shipping-0 Init:CrashLoopBackOff
 kubectl logs shipping-0 -n order-system -c wait-for-db
@@ -324,7 +326,12 @@ spec:
         - protocol: TCP
           port: 5432
     - to:
-        - namespaceSelector: {}       # Allows DNS lookups to kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
       ports:
         - protocol: UDP
           port: 53
@@ -386,7 +393,7 @@ metadata:
 spec:
   parentRefs:
     - name: order-gateway
-      sectionName: http-listener      # BUG 1? Check Gateway listener name!
+      sectionName: http-listener
   rules:
     - matches:
         - path:
@@ -394,7 +401,7 @@ spec:
             value: /orders
       backendRefs:
         - name: ecommerce-svc
-          port: 80                    # BUG 2? Check ecommerce-svc port!
+          port: 80
           weight: 90
         - name: ecommerce-canary-svc
           port: 8080
@@ -427,14 +434,14 @@ spec:
               app: customer-db
       ports:
         - protocol: TCP
-          port: 5432                  # BUG 3? Missing DNS 53 under default-deny!
+          port: 5432
 ```
 
 ### Audit Answer Key
 
 1. **Wrong `sectionName: http-listener`:** `order-gateway` defines its listener as `name: http`. Because `sectionName` does not match, `order-httproute` fails to attach (`Accepted: False`).
 2. **Wrong `backendRefs` port (`80` instead of `8080`):** `ecommerce-svc` listens on port `8080`. Sending `90%` of `/orders` traffic to port `80` breaks 9 out of 10 shopper requests.
-3. **Missing DNS port `53` in `egress`:** Under `default-deny-all`, `ecommerce` cannot resolve `customer-db-svc` or `cybercheck-svc` without explicit UDP/TCP port `53` egress.
+3. **Missing DNS port `53` in `egress`:** <mark class="attn-highlight">Under `default-deny-all`, allow UDP/TCP `53` to `kube-dns`</mark>—without it, `ecommerce` cannot resolve `customer-db-svc` or `cybercheck-svc`.
 
 ---
 
@@ -466,7 +473,7 @@ Complete both hard-mode tasks in your practice cluster before checking the solut
 ### Task 1: Multi-Layer `Service` + `NetworkPolicy` Repair (Target: 7 Minutes)
 - **Context:** Namespace `order-system`.
 - **Requirements:**
-  1. Create a Deployment `customer-db` (`postgres:16-alpine` or `nginx:1.27`, 1 replica, label `app=customer-db`, containerPort `5432`, env `POSTGRES_PASSWORD=demo`).
+  1. Create a Deployment `customer-db` (`postgres:16-alpine`, 1 replica, label `app=customer-db`, containerPort `5432`, env `POSTGRES_PASSWORD=demo`).
   2. Create a Service `customer-db-svc` exposing port `5432` targeting `5432` for `app=customer-db`.
   3. Apply `default-deny-all` and `allow-order-flows` so only `app=ecommerce` can reach `customer-db` on TCP `5432`.
 
@@ -504,7 +511,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: nginx:1.27
+          image: postgres:16-alpine
           ports:
             - containerPort: 5432
           env:

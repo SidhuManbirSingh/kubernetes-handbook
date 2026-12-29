@@ -9,8 +9,8 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: ecommerce            # [CHAIN 2] Must match Pod template labels
+    app: ecommerce            # [CHAIN 1] Must match Pod template labels
   ports:
     - name: http
       port: 80                # Front-door port for callers in order-system
-      targetPort: 8080        # [CHAIN 2] Must match containerPort: 8080
+      targetPort: 8080        # [CHAIN 1] Must match containerPort: 8080

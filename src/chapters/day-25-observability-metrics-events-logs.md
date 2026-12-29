@@ -61,7 +61,7 @@ kubectl get events -n order-system --sort-by='.lastTimestamp'
 ```
 
 Remember two important facts about Events:
-- Events are stored in `etcd` with a **1-hour TTL** by default. If `ecommerce` crashed 3 hours ago, its Event is already gone—which is why production clusters ship Events and Logs to a central store.
+- Events are stored in `etcd` with a **1-hour TTL** by default (<mark class="attn-highlight">Events expire after 1 hour</mark>). If `ecommerce` crashed 3 hours ago, its Event is already gone—which is why production clusters ship Events and Logs to a central store.
 - Filter noise with `--field-selector type=Warning` to see only errors (`BackOff`, `FailedScheduling`, `Unhealthy`, `FailedMount`).
 
 ### 3. Mastering `kubectl logs` Flags
@@ -99,7 +99,7 @@ Now `kubectl logs <pod> -n order-system -c log-streamer` exposes the legacy file
 ### 4. Prometheus Scraping & Grafana Concepts
 To make `ecommerce` and `cybercheck` observable in Prometheus & Grafana:
 1. Each Pod exposes a Prometheus-format `/metrics` HTTP endpoint on a declared port (e.g., `8080` or `9113` for an `nginx-prometheus-exporter` sidecar).
-2. The Pod template (or Service) includes standard scrape annotations (`prometheus.io/scrape: "true"`, `prometheus.io/port: "9113"`, `prometheus.io/path: "/metrics"`)—or in Prometheus Operator setups, a `ServiceMonitor` selects the Service by `matchLabels` and references the **named** port (`name: metrics`).
+2. The Pod template (or Service) includes standard scrape annotations (`prometheus.io/scrape: "true"`, `prometheus.io/port: "9113"`, `prometheus.io/path: "/metrics"`), and Prometheus <mark class="attn-highlight">relabel_configs must rewrite `__address__` to the annotated port</mark>.
 3. Grafana connects to Prometheus as a data source and runs PromQL queries like `rate(http_requests_total{namespace="order-system"}[5m])` or `container_memory_working_set_bytes{namespace="order-system"}`.
 
 <div class="callout-interview">
@@ -217,6 +217,13 @@ data:
             action: replace
             target_label: __metrics_path__
             regex: (.+)                  # [LINK C] Uses /metrics path
+          - source_labels:
+              - __address__
+              - __meta_kubernetes_pod_annotation_prometheus_io_port
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__    # [LINK C] Rewrites scrape port
 ```
 
 ### The 4 File-Connection Chains Map

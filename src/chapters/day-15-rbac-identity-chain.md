@@ -74,7 +74,9 @@ A **`Role`** is always namespaced. It can only grant permissions inside its own 
 - `verbs`: What actions are allowed, such as `["get"]`, `["list"]`, `["watch"]`, `["create"]`, `["delete"]`.
 - `resourceNames` *(optional)*: Restricts `get`, `update`, `patch`, and `delete` to **exact object names**, like `["cc-api-creds"]`.
 
-**Critical Security Trap:** Never combine `list` or `watch` with `resourceNames` expecting Kubernetes to filter the list! In Kubernetes RBAC, `list` and `watch` ignore `resourceNames` or fail to work as a filter—and worse, `list` on `secrets` lets a Pod read **every Secret in the namespace** in one API call. For `cybercheck-sa`, grant **only** `verbs: ["get"]` with `resourceNames: ["cc-api-creds"]`.
+**Critical Security Trap:** <mark class="attn-highlight">Never combine `list` or `watch` with `resourceNames`</mark> expecting Kubernetes to filter the list! In Kubernetes RBAC, `list` and `watch` **deny** requests when `resourceNames` is set (RBAC cannot filter list/watch by object name)—and if you omit `resourceNames`, `list` on `secrets` lets a Pod read **every Secret in the namespace** in one API call. For `cybercheck-sa`, grant **only** `verbs: ["get"]` with `resourceNames: ["cc-api-creds"]`.
+
+**Kubelet vs. Pod SA RBAC:** When a Pod mounts a Secret via `env.valueFrom.secretKeyRef` or `volumes[].secret`, **`kubelet`** fetches that Secret using the node's own credentials—Pod ServiceAccount RBAC (`cybercheck-sa`) **only gates in-container API calls** made directly to `kube-apiserver` (for example, an SDK inside the app calling `GET /api/v1/namespaces/order-system/secrets/cc-api-creds`).
 
 A **`ClusterRole`** has no `namespace` field. Use a `ClusterRole` when:
 1. You need access to **cluster-scoped** resources that do not live in any namespace (such as `nodes`, `namespaces`, or `persistentvolumes`).
@@ -83,7 +85,7 @@ A **`ClusterRole`** has no `namespace` field. Use a `ClusterRole` when:
 ### 3. RoleBindings vs. ClusterRoleBindings: Connecting Who to What
 A **`RoleBinding`** lives in a specific namespace (`order-system`) and connects `subjects` to one `roleRef`:
 
-- `roleRef` is **immutable** once created! If you make a typo in `roleRef.name` or `roleRef.kind`, `kubectl apply` will reject your edit. You must delete and recreate the `RoleBinding`.
+- <mark class="attn-highlight">`roleRef` is **immutable** once created!</mark> If you make a typo in `roleRef.name` or `roleRef.kind`, `kubectl apply` will reject your edit. You must delete and recreate the `RoleBinding`.
 - A `RoleBinding` can point `roleRef.kind` to either a `Role` (in the same namespace) or a `ClusterRole` (which limits that `ClusterRole`'s permissions strictly to the `RoleBinding`'s namespace!).
 - A `ClusterRoleBinding` can **only** point to a `ClusterRole` and grants those permissions across **every namespace** in the cluster.
 
@@ -276,13 +278,13 @@ spec:
         - name: cybercheck-api
           image: nginx:1.27-alpine
           ports:
-            - containerPort: 80
+            - containerPort: 8081
           env:
             - name: CC_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: cc-api-creds     # [LINK D] Secret protected by Role
-                  key: api-key
+                  name: cc-api-creds     # [LINK D] Secret mounted by kubelet;
+                  key: API_KEY           # SA Role gates in-container API calls
 ```
 
 ### The 4 File-Connection Chains Map
@@ -417,7 +419,7 @@ Complete all three tasks in a practice cluster before checking the solutions.
 ### Task 1: Least-Privilege ServiceAccount & Role Chain (Target: 6 Minutes)
 - **Namespace:** `order-system` (create if missing).
 - **Requirements:**
-  1. Create a Secret named `cc-api-creds` in `order-system` with key `api-key=test-secret-123`.
+  1. Create a Secret named `cc-api-creds` in `order-system` with key `API_KEY=test-secret-123`.
   2. Create a ServiceAccount named `cybercheck-sa` in `order-system`.
   3. Create a Role named `cc-reader` in `order-system` that allows **only** `get` on the Secret named `cc-api-creds`.
   4. Create a RoleBinding named `cc-reader-binding` binding `cybercheck-sa` to `cc-reader`.
@@ -451,7 +453,7 @@ Complete all three tasks in a practice cluster before checking the solutions.
 ```bash
 kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
 kubectl create secret generic cc-api-creds -n order-system \
-  --from-literal=api-key=test-secret-123
+  --from-literal=API_KEY=test-secret-123
 kubectl create sa cybercheck-sa -n order-system
 kubectl create role cc-reader -n order-system \
   --verb=get --resource=secrets --resource-name=cc-api-creds

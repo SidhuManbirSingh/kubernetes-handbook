@@ -12,7 +12,7 @@ Before we inspect custom YAML objects, let us define every CRD, Operator, and Gi
 | Keyword | Plain-English Meaning |
 |---|---|
 | **CRD (CustomResourceDefinition)** | A blueprint you install into Kubernetes to teach `kube-apiserver` a brand-new `kind` of object—such as `Certificate` or `Application`. |
-| **CR (Custom Resource)** | An actual YAML object created from a CRD (for example, `kind: Certificate`, `metadata.name: order-tls-cert`). |
+| **CR (Custom Resource)** | An actual YAML object created from a CRD (for example, `kind: Certificate`, `metadata.name: order-tls-cert-req`). |
 | **Operator** | A custom **Controller** paired with CRDs. It watches your Custom Resources 24/7 and automates human tasks like renewing TLS certs or failing over Postgres. |
 | **Reconciliation (Operator Loop)** | The Operator's continuous loop (*Observe CR -> Compare with Reality -> Fix*)—the exact same pattern built-in Deployments use, applied to specialized software. |
 | **cert-manager** | A popular Kubernetes Operator that reads `Certificate` CRs, talks to a Certificate Authority, and automatically creates and renews TLS `Secrets`. |
@@ -37,7 +37,7 @@ Built-in Kubernetes objects—like `Deployment`, `Service`, and `Secret`—are g
 To understand CRDs, Operators, and GitOps, picture **installing new apps on a smartphone**:
 
 1. **A CRD is teaching Kubernetes a new vocabulary word.** Out of the box, Kubernetes only knows words like `Pod` and `Service`. Installing the `cert-manager` CRD teaches `kube-apiserver` the new word `Certificate`—including which fields are valid (`spec.secretName`, `spec.dnsNames`).
-2. **An Operator is an automated specialist on staff.** A CRD alone is just a form; without an Operator running, nothing happens when you submit it. The `cert-manager` Operator watches for new `Certificate` forms, calls the Certificate Authority, and drops the finished TLS certificate into a standard Kubernetes `Secret` (`order-tls-secret`).
+2. **An Operator is an automated specialist on staff.** A CRD alone is just a form; without an Operator running, nothing happens when you submit it. The `cert-manager` Operator watches for new `Certificate` forms, calls the Certificate Authority, and drops the finished TLS certificate into a standard Kubernetes `Secret` (`order-tls-cert`).
 3. **GitOps (Argo CD) is an autopilot robot holding your Git binder.** Instead of engineers logging into production with `kubectl apply`, Argo CD watches your Git repository (`main` branch). If someone merges a pull request changing `replicas: 2` to `replicas: 4`, Argo CD applies it. If someone panics and runs `kubectl scale` manually (`drift`), Argo CD's `selfHeal` quietly puts it back to match Git.
 
 ---
@@ -67,7 +67,7 @@ When you open a project and see an unfamiliar `kind:` like `Certificate`, `Clust
 
 1. **`apiVersion`:** Tells you *who owns* this object (for example, `cert-manager.io/v1` or `argoproj.io/v1alpha1`). Built-in Kubernetes objects use `v1`, `apps/v1`, or `networking.k8s.io/v1`.
 2. **`kind`:** The custom resource type (`Certificate`, `Cluster`, `Application`).
-3. **`metadata.namespace`:** Where the CR lives. Watch out: **Argo CD `Application` CRs usually live in the `argocd` namespace**, while their `spec.destination.namespace` points to `order-system`!
+3. **`metadata.namespace`:** Where the CR lives. Watch out: <mark class="attn-highlight">Argo CD `Application` CRs usually live in `argocd`</mark>, while their `spec.destination.namespace` points to `order-system`!
 4. **`kubectl explain`:** On the CKA exam or at work, `kubectl explain certificate.spec` reads the CRD schema directly from `kube-apiserver` and prints every valid field!
 
 ### 3. Tracing `cert-manager` & Operator Reconciliation Loops
@@ -76,9 +76,9 @@ An Operator runs a continuous **reconciliation loop**: it watches `kube-apiserve
 Our Online Order System's Ingress gateway needs an HTTPS certificate for `orders.example.com`. Instead of manually running `openssl` every 90 days, we create two CRs in `order-system`:
 
 - An **`Issuer`** (`order-ca-issuer`) that holds the signing configuration.
-- A **`Certificate`** (`order-tls-cert`) that references `issuerRef.name: order-ca-issuer` and declares `secretName: order-tls-secret`.
+- A **`Certificate`** (`order-tls-cert-req`) that references `issuerRef.name: order-ca-issuer` and declares `secretName: order-tls-cert`.
 
-Once applied, the `cert-manager` Operator reconciles the CR, creates a standard `v1/Secret` named `order-tls-secret` in `order-system`, and sets `Ready: True` in `status`. Your Ingress or Gateway simply mounts `order-tls-secret`—it does not even need to know `cert-manager` exists!
+Once applied, the `cert-manager` Operator reconciles the CR, creates a standard `v1/Secret` named `order-tls-cert` in `order-system`, and sets `Ready: True` in `status`. Your Ingress or Gateway simply mounts `order-tls-cert`—it does not even need to know `cert-manager` exists!
 
 ### 4. Tracing a Database Operator (`postgresql.cnpg.io/v1`)
 Running PostgreSQL manually with raw Deployments risks data corruption. With a Postgres Operator like CloudNativePG, you write one `Cluster` CR (`customer-db-pg`) specifying `instances: 3` and `storage.size: 10Gi`. Behind the scenes, the Operator creates 3 Pods (1 primary + 2 streaming replicas), 3 PVCs, and read/write Services—and automatically promotes a replica if the primary node crashes.
@@ -90,9 +90,12 @@ An Argo CD `Application` CR connects **Source** (your Git repo, branch, and fold
 
 - `prune: true`: Deletes orphaned resources from `order-system` when removed from Git.
 - `selfHeal: true`: Reverts manual `kubectl` edits (`drift`) automatically.
+- `syncOptions: [CreateNamespace=true]`: Creates `order-system` automatically if it does not yet exist.
+
+**Argo CD vs. Flux (Quick Comparison):** Both follow the GitOps pull model, but **Argo CD** centers on a single `Application` CR with a built-in web UI and CLI (`argocd`), whereas **Flux** is modular and controller-only (splitting source sync into `GitRepository` CRs and apply steps into `Kustomization` or `HelmRelease` CRs with no default web UI).
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"How do you debug a Custom Resource like a cert-manager <code>Certificate</code> that isn't working?"</em>, answer: First run <code>kubectl describe certificate order-tls-cert -n order-system</code> to read its <code>Status.Conditions</code> and Events; next check the Operator's own controller Pod logs (for example, in namespace <code>cert-manager</code>); finally inspect the CRD schema with <code>kubectl get crd</code> and <code>kubectl explain</code>.
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"How do you debug a Custom Resource like a cert-manager <code>Certificate</code> that isn't working?"</em>, answer: First run <code>kubectl describe certificate order-tls-cert-req -n order-system</code> to read its <code>Status.Conditions</code> and Events; next check the Operator's own controller Pod logs (for example, in namespace <code>cert-manager</code>); finally inspect the CRD schema with <code>kubectl get crd</code> and <code>kubectl explain</code>.
 </div>
 
 ---
@@ -117,10 +120,10 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: order-tls-cert
+  name: order-tls-cert-req
   namespace: order-system             # [LINK D]
 spec:
-  secretName: order-tls-secret        # [LINK B] Operator creates this Secret!
+  secretName: order-tls-cert          # [LINK B] Operator creates this Secret!
   duration: 2160h                     # 90 days validity
   renewBefore: 360h                   # Auto-renew 15 days before expiry
   dnsNames:
@@ -163,6 +166,8 @@ spec:
     automated:
       prune: true                     # Delete cluster objects removed from Git
       selfHeal: true                  # Revert manual kubectl drift automatically
+    syncOptions:
+      - CreateNamespace=true          # Auto-create order-system if missing
 ```
 
 ### The 4 File-Connection Chains Map
@@ -187,7 +192,7 @@ Trace how CRDs, Operators, generated Secrets, and GitOps connect:
         |
 [01-order-tls-cert.yaml]
   issuerRef.name: order-ca-issuer
-  secretName: order-tls-secret  ==[LINK B]==>  [v1/Secret: order-tls-secret]
+  secretName: order-tls-cert    ==[LINK B]==>  [v1/Secret: order-tls-cert]
                                                (Mounted by Ingress / Gateway)
 ```
 
@@ -201,10 +206,10 @@ An AI assistant generated `labs/day-18/ai-audit-broken/crds-gitops-ai.yaml` to s
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: order-tls-cert
+  name: order-tls-cert-req
   namespace: order-system
 spec:
-  secretName: order-tls-secret
+  secretName: order-tls-cert
   dnsNames:
     - orders.example.com
   issuerRef:
@@ -229,9 +234,9 @@ spec:
 
 ### Audit Answer Key (3 Production Bugs Caught)
 
-1. **Bug 1 — `issuerRef.kind: ClusterIssuer` Mismatch:**
+1. **Bug 1 — <mark class="attn-highlight">`issuerRef.kind: ClusterIssuer` Mismatch</mark>:**
    - **Where:** `Certificate.spec.issuerRef.kind: ClusterIssuer`.
-   - **Why it breaks production:** Our `order-ca-issuer` in `order-system` is a namespaced `Issuer`, not a `ClusterIssuer`. `cert-manager` looks for a cluster-wide `ClusterIssuer` named `order-ca-issuer`, finds nothing, and `order-tls-cert` stays `Ready: False` forever—breaking HTTPS!
+   - **Why it breaks production:** Our `order-ca-issuer` in `order-system` is a namespaced `Issuer`, not a `ClusterIssuer`. `cert-manager` looks for a cluster-wide `ClusterIssuer` named `order-ca-issuer`, finds nothing, and `order-tls-cert-req` stays `Ready: False` forever—breaking HTTPS!
    - **How to fix it:** Change `issuerRef.kind` to `Issuer`.
 
 2. **Bug 2 — Argo CD `Application` Placed in `order-system` Instead of `argocd`:**
@@ -259,7 +264,7 @@ The CKA exam frequently asks you to list CRDs, inspect custom fields with `kubec
 | Filter CRDs for a specific Operator | `kubectl get crd \| grep -E "cert-manager\|cnpg\|argoproj"` |
 | Read the schema of any CRD offline on the exam | `kubectl explain certificate.spec` |
 | Recursively view all fields of a CRD | `kubectl explain certificate.spec --recursive` |
-| Check why a Custom Resource is stuck | `kubectl describe certificate order-tls-cert -n order-system` |
+| Check why a Custom Resource is stuck | `kubectl describe certificate order-tls-cert-req -n order-system` |
 | Check Operator controller logs | `kubectl logs -n cert-manager deploy/cert-manager` |
 | List all Argo CD Applications | `kubectl get applications -n argocd` |
 | Check if a CRD object exists across all namespaces | `kubectl get certificates -A` |

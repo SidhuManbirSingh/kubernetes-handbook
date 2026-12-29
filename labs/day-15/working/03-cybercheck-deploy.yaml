@@ -19,10 +19,10 @@ spec:
         - name: cybercheck-api
           image: nginx:1.27-alpine
           ports:
-            - containerPort: 80
+            - containerPort: 8081
           env:
             - name: CC_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: cc-api-creds     # [LINK D] Secret protected by Role
-                  key: api-key
+                  name: cc-api-creds     # [LINK D] Secret mounted by kubelet;
+                  key: API_KEY           # SA Role gates in-container API calls

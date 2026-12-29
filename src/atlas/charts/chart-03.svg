@@ -1,146 +1,205 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" font-family="Segoe UI, Inter, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 976" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif">
   <defs>
     <marker id="a-black" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
-      <polygon points="0 0, 8 3.5, 0 7" fill="#111827"/>
+      <polygon points="0 0, 8 3.5, 0 7" fill="var(--svg-ink, #111827)"/>
     </marker>
     <marker id="a-blue" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
-      <polygon points="0 0, 8 3.5, 0 7" fill="#1D4ED8"/>
+      <polygon points="0 0, 8 3.5, 0 7" fill="var(--svg-blue, #1D4ED8)"/>
     </marker>
     <marker id="a-red" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
-      <polygon points="0 0, 8 3.5, 0 7" fill="#B91C1C"/>
+      <polygon points="0 0, 8 3.5, 0 7" fill="var(--svg-red, #B91C1C)"/>
     </marker>
   </defs>
 
-  <rect width="720" height="900" fill="#FFFFFF"/>
+  <rect width="720" height="976" fill="var(--svg-bg, #FFFFFF)"/>
 
   <!-- 1. External Customer -->
-  <rect x="190" y="14" width="340" height="50" rx="25" fill="#FFFFFF" stroke="#111827" stroke-width="1.8"/>
-  <text x="360" y="35" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">1. External Customer (Browser / Mobile App)</text>
-  <text x="360" y="51" text-anchor="middle" font-size="9.2" font-weight="600" fill="#1D4ED8">HTTPS :443 &rarr; https://orders.example.com</text>
+  <rect x="190" y="14" width="340" height="50" rx="25" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.8"/>
+  <text x="360" y="35" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--svg-ink, #111827)">1. External Customer (Browser / Mobile App)</text>
+  <text x="360" y="51" text-anchor="middle" font-size="9.2" font-weight="600" fill="var(--svg-blue, #1D4ED8)">HTTPS :443 &rarr; https://orders.example.com</text>
 
   <!-- Inbound External Arrow (BLUE = External Entry) -->
-  <line x1="360" y1="64" x2="360" y2="120" stroke="#1D4ED8" stroke-width="2.4" marker-end="url(#a-blue)"/>
+  <line x1="360" y1="64" x2="360" y2="120" stroke="var(--svg-blue, #1D4ED8)" stroke-width="2.4" marker-end="url(#a-blue)"/>
 
   <!-- NAMESPACE BOUNDARY -->
-  <rect x="14" y="96" width="692" height="596" rx="10" fill="#FFFFFF" stroke="#111827" stroke-width="1.6" stroke-dasharray="6,4"/>
-  <rect x="24" y="104" width="188" height="22" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
-  <text x="118" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="#111827">Namespace: order-system</text>
-  <text x="692" y="119" text-anchor="end" font-size="9.2" font-weight="700" fill="#B91C1C">Default-Deny NetworkPolicy on all Pods</text>
+  <rect x="14" y="96" width="692" height="596" rx="10" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <rect x="24" y="104" width="188" height="22" rx="4" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.4"/>
+  <text x="118" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="var(--svg-ink, #111827)">Namespace: order-system</text>
+  <text x="692" y="119" text-anchor="end" font-size="9.2" font-weight="700" fill="var(--svg-red, #B91C1C)">Default-Deny NetworkPolicy on all Pods</text>
 
   <!-- TLS Pill on top arrow -->
-  <rect x="304" y="75" width="112" height="18" rx="9" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-  <text x="360" y="87" text-anchor="middle" font-size="8.4" font-weight="700" fill="#1D4ED8">TLS :443 Edge</text>
+  <rect x="304" y="75" width="112" height="18" rx="9" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-blue, #1D4ED8)" stroke-width="1.2"/>
+  <text x="360" y="87" text-anchor="middle" font-size="8.4" font-weight="700" fill="var(--svg-blue, #1D4ED8)">TLS :443 Edge</text>
 
   <!-- Gateway / Ingress -->
-  <rect x="170" y="126" width="380" height="56" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="360" y="147" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111827">Gateway API (Gateway + HTTPRoute) / Ingress</text>
-  <line x1="184" y1="155" x2="536" y2="155" stroke="#111827" stroke-width="0.8"/>
-  <text x="360" y="171" text-anchor="middle" font-size="9" fill="#4B5563"><tspan fill="#1D4ED8" font-weight="700">Routes /orders &rarr; ecommerce-svc:80</tspan>  |  <tspan fill="#B91C1C" font-weight="700">TLS Secret: order-tls-cert</tspan></text>
+  <rect x="170" y="126" width="380" height="56" rx="8" fill="var(--svg-soft, #F8FAFC)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="360" y="147" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--svg-ink, #111827)">Gateway API (Gateway + HTTPRoute) / Ingress</text>
+  <line x1="184" y1="155" x2="536" y2="155" stroke="var(--svg-ink, #111827)" stroke-width="0.8"/>
+  <text x="360" y="171" text-anchor="middle" font-size="9" fill="var(--svg-muted, #4B5563)"><tspan fill="var(--svg-blue, #1D4ED8)" font-weight="700">Routes /orders &rarr; ecommerce-svc:80</tspan>  |  <tspan fill="var(--svg-red, #B91C1C)" font-weight="700">TLS Secret: order-tls-cert</tspan></text>
+  <!-- Callout 1: Gateway/Ingress TLS Edge -->
+  <circle cx="172" cy="128" r="10" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.6"/>
+  <text x="172" y="131.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">1</text>
 
   <!-- Internal Traffic Arrow (BLACK) -->
-  <line x1="360" y1="182" x2="360" y2="208" stroke="#111827" stroke-width="2.2" marker-end="url(#a-black)"/>
+  <line x1="360" y1="182" x2="360" y2="208" stroke="var(--svg-ink, #111827)" stroke-width="2.2" marker-end="url(#a-black)"/>
 
   <!-- 2. E-Commerce Service -->
-  <rect x="170" y="214" width="380" height="80" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="360" y="232" text-anchor="middle" font-size="11" font-weight="800" fill="#111827">2. E-Commerce Service ("Process Order")</text>
-  <line x1="170" y1="240" x2="550" y2="240" stroke="#111827" stroke-width="1.1"/>
-  <text x="360" y="256" text-anchor="middle" font-size="9.6" font-weight="700" fill="#111827">Service: ecommerce-svc (:80 &rarr; targetPort: 8080)</text>
-  <text x="360" y="271" text-anchor="middle" font-size="8.8" fill="#4B5563">Deployment: ecommerce (replicas: 3)  |  SA: ecommerce-sa</text>
-  <text x="360" y="286" text-anchor="middle" font-size="8.6" fill="#4B5563">ConfigMap: ecommerce-config (DB_HOST=customer-db-headless)</text>
+  <rect x="170" y="214" width="380" height="80" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="360" y="232" text-anchor="middle" font-size="11" font-weight="800" fill="var(--svg-ink, #111827)">2. E-Commerce Service ("Process Order")</text>
+  <line x1="170" y1="240" x2="550" y2="240" stroke="var(--svg-ink, #111827)" stroke-width="1.1"/>
+  <text x="360" y="256" text-anchor="middle" font-size="9.6" font-weight="700" fill="var(--svg-ink, #111827)">Service: ecommerce-svc (:80 &rarr; targetPort: 8080)</text>
+  <text x="360" y="271" text-anchor="middle" font-size="8.8" fill="var(--svg-muted, #4B5563)">Deployment: ecommerce (replicas: 3)  |  SA: ecommerce-sa</text>
+  <text x="360" y="286" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">ConfigMap: ecommerce-config (DB_HOST=customer-db-headless)</text>
+  <!-- Callout 2: Service -> Pod Port Mapping -->
+  <circle cx="548" cy="216" r="10" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.6"/>
+  <text x="548" y="219.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">2</text>
+
+  <!-- CoreDNS Node + Arrow (kube-system :53) -->
+  <line x1="550" y1="254" x2="574" y2="254" stroke="var(--svg-blue, #1D4ED8)" stroke-width="1.8" stroke-dasharray="3,2" marker-end="url(#a-blue)"/>
+  <text x="562" y="246" text-anchor="middle" font-size="7.8" font-weight="700" fill="var(--svg-blue, #1D4ED8)">:53</text>
+  <rect x="578" y="218" width="116" height="72" rx="8" fill="var(--svg-soft, #F8FAFC)" stroke="var(--svg-blue, #1D4ED8)" stroke-width="1.4"/>
+  <text x="636" y="238" text-anchor="middle" font-size="10" font-weight="800" fill="var(--svg-blue, #1D4ED8)">CoreDNS</text>
+  <text x="636" y="253" text-anchor="middle" font-size="8.4" font-weight="700" fill="var(--svg-ink, #111827)">kube-system :53</text>
+  <text x="636" y="268" text-anchor="middle" font-size="8" fill="var(--svg-muted, #4B5563)">Resolves Service</text>
+  <text x="636" y="280" text-anchor="middle" font-size="8" fill="var(--svg-muted, #4B5563)">&amp; Headless DNS</text>
+  <!-- Callout 3: CoreDNS Discovery -->
+  <circle cx="692" cy="220" r="10" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.6"/>
+  <text x="692" y="223.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">3</text>
 
   <!-- Internal SQL Arrow: E-Commerce -> Customer DB (BLACK) -->
-  <line x1="360" y1="294" x2="360" y2="346" stroke="#111827" stroke-width="2.2" marker-end="url(#a-black)"/>
-  <rect x="370" y="311" width="66" height="18" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1"/>
-  <text x="403" y="323" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111827">SQL :5432</text>
+  <line x1="360" y1="294" x2="360" y2="346" stroke="var(--svg-ink, #111827)" stroke-width="2.2" marker-end="url(#a-black)"/>
+  <rect x="370" y="311" width="66" height="18" rx="4" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1"/>
+  <text x="403" y="323" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--svg-ink, #111827)">SQL :5432</text>
 
   <!-- MIDDLE ROW: 3 CLEANLY SPACED COLUMNS -->
 
   <!-- 4. CyberCheck (Left Column: x=28..222, y=352..502) -->
-  <rect x="28" y="352" width="194" height="150" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="125" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">4. CyberCheck ("Verify Card")</text>
-  <line x1="28" y1="378" x2="222" y2="378" stroke="#111827" stroke-width="1.1"/>
-  <text x="125" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">Deployment: cybercheck</text>
-  <text x="125" y="411" text-anchor="middle" font-size="8.6" fill="#4B5563">Reads orders from Customer DB</text>
-  <text x="125" y="431" text-anchor="middle" font-size="8.8" font-weight="700" fill="#B91C1C">Secret: cc-api-creds</text>
-  <text x="125" y="445" text-anchor="middle" font-size="8.4" fill="#4B5563">(API_KEY env / volume)</text>
-  <text x="125" y="465" text-anchor="middle" font-size="8.6" font-weight="700" fill="#111827">SA: cybercheck-sa</text>
-  <text x="125" y="485" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B91C1C">NetPol: Egress :443 &amp; :5432</text>
+  <rect x="28" y="352" width="194" height="150" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="125" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="var(--svg-ink, #111827)">4. CyberCheck ("Verify Card")</text>
+  <line x1="28" y1="378" x2="222" y2="378" stroke="var(--svg-ink, #111827)" stroke-width="1.1"/>
+  <text x="125" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="var(--svg-ink, #111827)">Deployment: cybercheck (:8081)</text>
+  <text x="125" y="411" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">Reads orders from Customer DB</text>
+  <text x="125" y="431" text-anchor="middle" font-size="8.8" font-weight="700" fill="var(--svg-red, #B91C1C)">Secret: cc-api-creds</text>
+  <text x="125" y="445" text-anchor="middle" font-size="8.4" fill="var(--svg-muted, #4B5563)">(API_KEY env / volume)</text>
+  <text x="125" y="465" text-anchor="middle" font-size="8.6" font-weight="700" fill="var(--svg-ink, #111827)">SA: cybercheck-sa</text>
+  <text x="125" y="485" text-anchor="middle" font-size="8.4" font-weight="700" fill="var(--svg-red, #B91C1C)">NetPol: Egress :443 &amp; :5432</text>
 
   <!-- 3. D1: Customer Database (Center Column: x=262..458, y=352..502) -->
-  <rect x="262" y="352" width="196" height="150" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="360" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">3. D1: Customer Database</text>
-  <line x1="262" y1="378" x2="458" y2="378" stroke="#111827" stroke-width="1.1"/>
-  <text x="360" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">StatefulSet: customer-db</text>
-  <text x="360" y="411" text-anchor="middle" font-size="8.6" fill="#4B5563">Headless: customer-db-headless</text>
-  <text x="360" y="426" text-anchor="middle" font-size="8.6" fill="#4B5563">Port: 5432 (PostgreSQL)</text>
-  <text x="360" y="446" text-anchor="middle" font-size="8.6" font-weight="700" fill="#111827">PVC: pg-data-customer-db-0</text>
-  <text x="360" y="461" text-anchor="middle" font-size="8.4" fill="#4B5563">StorageClass: fast-ssd (Retain)</text>
-  <text x="360" y="483" text-anchor="middle" font-size="8.4" font-weight="700" fill="#B91C1C">Secret: customer-db-auth</text>
+  <rect x="262" y="352" width="196" height="150" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="360" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="var(--svg-ink, #111827)">3. D1: Customer Database</text>
+  <line x1="262" y1="378" x2="458" y2="378" stroke="var(--svg-ink, #111827)" stroke-width="1.1"/>
+  <text x="360" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="var(--svg-ink, #111827)">StatefulSet: customer-db</text>
+  <text x="360" y="411" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">Headless: customer-db-headless</text>
+  <text x="360" y="426" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">Port: 5432 (PostgreSQL)</text>
+  <text x="360" y="446" text-anchor="middle" font-size="8.6" font-weight="700" fill="var(--svg-ink, #111827)">PVC: pg-data-customer-db-0</text>
+  <text x="360" y="461" text-anchor="middle" font-size="8.4" fill="var(--svg-muted, #4B5563)">StorageClass: fast-ssd (Retain)</text>
+  <text x="360" y="483" text-anchor="middle" font-size="8.4" font-weight="700" fill="var(--svg-red, #B91C1C)">Secret: customer-db-auth</text>
+  <!-- Callout 4: StatefulSet + Retain PVC -->
+  <circle cx="456" cy="354" r="10" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.6"/>
+  <text x="456" y="357.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">4</text>
 
   <!-- 6. Shipping Service (Right Column: x=498..692, y=352..502) -->
-  <rect x="498" y="352" width="194" height="150" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="595" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">6. Shipping ("Ship Order")</text>
-  <line x1="498" y1="378" x2="692" y2="378" stroke="#111827" stroke-width="1.1"/>
-  <text x="595" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="#111827">Deployment: shipping</text>
-  <text x="595" y="412" text-anchor="middle" font-size="8.6" fill="#4B5563">1. Updates Customer DB (:5432)</text>
-  <text x="595" y="427" text-anchor="middle" font-size="8.6" fill="#4B5563">2. Updates Inventory DB (:5432)</text>
-  <text x="595" y="442" text-anchor="middle" font-size="8.6" fill="#4B5563">3. Notifies Customer (Webhook)</text>
-  <text x="595" y="465" text-anchor="middle" font-size="8.6" font-weight="700" fill="#111827">ConfigMap: shipping-config</text>
-  <text x="595" y="485" text-anchor="middle" font-size="8.4" font-weight="600" fill="#4B5563">SA: shipping-sa</text>
+  <rect x="498" y="352" width="194" height="150" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="595" y="370" text-anchor="middle" font-size="10.2" font-weight="800" fill="var(--svg-ink, #111827)">6. Shipping ("Ship Order")</text>
+  <line x1="498" y1="378" x2="692" y2="378" stroke="var(--svg-ink, #111827)" stroke-width="1.1"/>
+  <text x="595" y="395" text-anchor="middle" font-size="9.2" font-weight="700" fill="var(--svg-ink, #111827)">Deployment: shipping (:8082)</text>
+  <text x="595" y="412" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">1. Updates Customer DB (:5432)</text>
+  <text x="595" y="427" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">2. Updates Inventory DB (:5432)</text>
+  <text x="595" y="442" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">3. Notifies Customer (Webhook)</text>
+  <text x="595" y="465" text-anchor="middle" font-size="8.6" font-weight="700" fill="var(--svg-ink, #111827)">ConfigMap: shipping-config</text>
+  <text x="595" y="485" text-anchor="middle" font-size="8.4" font-weight="600" fill="var(--svg-muted, #4B5563)">SA: shipping-sa</text>
 
   <!-- Internal Horizontal SQL Arrows (BLACK) -->
-  <line x1="222" y1="428" x2="256" y2="428" stroke="#111827" stroke-width="2.1" marker-end="url(#a-black)"/>
-  <text x="241" y="418" text-anchor="middle" font-size="8.2" font-weight="700" fill="#111827">:5432</text>
+  <line x1="222" y1="428" x2="256" y2="428" stroke="var(--svg-ink, #111827)" stroke-width="2.1" marker-end="url(#a-black)"/>
+  <text x="241" y="418" text-anchor="middle" font-size="8.2" font-weight="700" fill="var(--svg-ink, #111827)">:5432</text>
 
-  <line x1="498" y1="428" x2="464" y2="428" stroke="#111827" stroke-width="2.1" marker-end="url(#a-black)"/>
-  <text x="479" y="418" text-anchor="middle" font-size="8.2" font-weight="700" fill="#111827">:5432</text>
+  <line x1="498" y1="428" x2="464" y2="428" stroke="var(--svg-ink, #111827)" stroke-width="2.1" marker-end="url(#a-black)"/>
+  <text x="479" y="418" text-anchor="middle" font-size="8.2" font-weight="700" fill="var(--svg-ink, #111827)">:5432</text>
 
-  <!-- Security-Restricted External Egress Arrow (RED = NetPol Boundary Crossing) -->
-  <line x1="125" y1="502" x2="125" y2="726" stroke="#B91C1C" stroke-width="2.5" marker-end="url(#a-red)"/>
-  <rect x="44" y="592" width="162" height="32" rx="6" fill="#FFFFFF" stroke="#B91C1C" stroke-width="1.3"/>
-  <text x="125" y="606" text-anchor="middle" font-size="8.6" font-weight="800" fill="#B91C1C">Egress HTTPS :443</text>
-  <text x="125" y="619" text-anchor="middle" font-size="8" font-weight="600" fill="#B91C1C">(NetPol Explicitly Allowed)</text>
+  <!-- Security-Restricted External Egress Arrow: CyberCheck -> Card API (RED) -->
+  <line x1="125" y1="502" x2="125" y2="726" stroke="var(--svg-red, #B91C1C)" stroke-width="2.5" marker-end="url(#a-red)"/>
+  <rect x="44" y="592" width="162" height="32" rx="6" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-red, #B91C1C)" stroke-width="1.3"/>
+  <text x="125" y="606" text-anchor="middle" font-size="8.6" font-weight="800" fill="var(--svg-red, #B91C1C)">Egress HTTPS :443</text>
+  <text x="125" y="619" text-anchor="middle" font-size="8" font-weight="600" fill="var(--svg-red, #B91C1C)">(NetPol Explicitly Allowed)</text>
+  <!-- Callout 5: Default-Deny NetPol + Egress -->
+  <circle cx="44" cy="592" r="10" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.6"/>
+  <text x="44" y="595.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">5</text>
 
   <!-- Center-Bottom inside NS: Supporting Cluster Objects -->
-  <rect x="262" y="558" width="196" height="118" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
-  <text x="360" y="576" text-anchor="middle" font-size="9.8" font-weight="800" fill="#111827">Supporting Cluster Objects</text>
-  <line x1="262" y1="583" x2="458" y2="583" stroke="#111827" stroke-width="0.9"/>
-  <text x="274" y="600" font-size="8.4" fill="#4B5563">&bull; CronJob: nightly-stock-audit</text>
-  <text x="274" y="615" font-size="8.4" fill="#4B5563">&bull; HPA: ecommerce (2-10 pods)</text>
-  <text x="274" y="630" font-size="8.4" fill="#4B5563">&bull; PDB: customer-db (min: 1)</text>
-  <text x="274" y="645" font-size="8.4" fill="#4B5563">&bull; ResourceQuota + LimitRange</text>
-  <text x="274" y="660" font-size="8.4" fill="#4B5563">&bull; CoreDNS + PSS (restricted)</text>
+  <rect x="262" y="558" width="196" height="118" rx="8" fill="var(--svg-soft, #F8FAFC)" stroke="var(--svg-ink, #111827)" stroke-width="1.4"/>
+  <text x="360" y="576" text-anchor="middle" font-size="9.8" font-weight="800" fill="var(--svg-ink, #111827)">Supporting Cluster Objects</text>
+  <line x1="262" y1="583" x2="458" y2="583" stroke="var(--svg-ink, #111827)" stroke-width="0.9"/>
+  <text x="274" y="600" font-size="8.4" fill="var(--svg-muted, #4B5563)">&bull; CronJob: nightly-stock-audit</text>
+  <text x="274" y="615" font-size="8.4" fill="var(--svg-muted, #4B5563)">&bull; HPA: ecommerce (2-10 pods)</text>
+  <text x="274" y="630" font-size="8.4" fill="var(--svg-muted, #4B5563)">&bull; PDB: customer-db (min: 1)</text>
+  <text x="274" y="645" font-size="8.4" fill="var(--svg-muted, #4B5563)">&bull; ResourceQuota + LimitRange</text>
+  <text x="274" y="660" font-size="8.4" fill="var(--svg-muted, #4B5563)">&bull; PSS (restricted) + RBAC SAs</text>
+
+  <!-- Shipping Webhook Egress Arrow (RED = NetPol Boundary Crossing) -->
+  <path d="M 516 502 L 516 526 L 478 526 L 478 726" fill="none" stroke="var(--svg-red, #B91C1C)" stroke-width="2.2" marker-end="url(#a-red)"/>
+  <rect x="442" y="676" width="72" height="16" rx="4" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-red, #B91C1C)" stroke-width="1"/>
+  <text x="478" y="687" text-anchor="middle" font-size="7.8" font-weight="700" fill="var(--svg-red, #B91C1C)">Webhook :443</text>
 
   <!-- Internal SQL Arrow: Shipping -> Inventory DB (BLACK) -->
-  <line x1="595" y1="502" x2="595" y2="552" stroke="#111827" stroke-width="2.2" marker-end="url(#a-black)"/>
-  <rect x="604" y="518" width="66" height="18" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1"/>
-  <text x="637" y="530" text-anchor="middle" font-size="8.4" font-weight="700" fill="#111827">SQL :5432</text>
+  <line x1="595" y1="502" x2="595" y2="552" stroke="var(--svg-ink, #111827)" stroke-width="2.2" marker-end="url(#a-black)"/>
+  <rect x="604" y="518" width="66" height="18" rx="4" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1"/>
+  <text x="637" y="530" text-anchor="middle" font-size="8.4" font-weight="700" fill="var(--svg-ink, #111827)">SQL :5432</text>
 
   <!-- 7. D2: Inventory Database -->
-  <rect x="498" y="558" width="194" height="118" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="595" y="576" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111827">7. D2: Inventory Database</text>
-  <line x1="498" y1="583" x2="692" y2="583" stroke="#111827" stroke-width="1.1"/>
-  <text x="595" y="599" text-anchor="middle" font-size="9" font-weight="700" fill="#111827">StatefulSet: inventory-db</text>
-  <text x="595" y="614" text-anchor="middle" font-size="8.4" fill="#4B5563">Headless: inventory-db-headless</text>
-  <text x="595" y="629" text-anchor="middle" font-size="8.4" fill="#4B5563">Port: 5432 (Product Stock)</text>
-  <text x="595" y="646" text-anchor="middle" font-size="8.4" font-weight="700" fill="#111827">PVC: inv-data-inventory-db-0</text>
-  <text x="595" y="662" text-anchor="middle" font-size="8.2" fill="#4B5563">StorageClass: fast-ssd (Retain)</text>
+  <rect x="498" y="558" width="194" height="118" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="595" y="576" text-anchor="middle" font-size="10.2" font-weight="800" fill="var(--svg-ink, #111827)">7. D2: Inventory Database</text>
+  <line x1="498" y1="583" x2="692" y2="583" stroke="var(--svg-ink, #111827)" stroke-width="1.1"/>
+  <text x="595" y="599" text-anchor="middle" font-size="9" font-weight="700" fill="var(--svg-ink, #111827)">StatefulSet: inventory-db</text>
+  <text x="595" y="614" text-anchor="middle" font-size="8.4" fill="var(--svg-muted, #4B5563)">Headless: inventory-db-headless</text>
+  <text x="595" y="629" text-anchor="middle" font-size="8.4" fill="var(--svg-muted, #4B5563)">Port: 5432 (Product Stock)</text>
+  <text x="595" y="646" text-anchor="middle" font-size="8.4" font-weight="700" fill="var(--svg-ink, #111827)">PVC: inv-data-inventory-db-0</text>
+  <text x="595" y="662" text-anchor="middle" font-size="8.2" fill="var(--svg-muted, #4B5563)">StorageClass: fast-ssd (Retain)</text>
 
   <!-- OUTSIDE NAMESPACE BOTTOM ROW -->
   <!-- 5. External Credit Card Company API -->
-  <rect x="28" y="732" width="310" height="62" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.6"/>
-  <text x="183" y="756" text-anchor="middle" font-size="11.2" font-weight="800" fill="#111827">5. External Credit Card Company API</text>
-  <text x="183" y="774" text-anchor="middle" font-size="9" fill="#4B5563">Outside cluster (api.cardprocessor.example:443)</text>
+  <rect x="28" y="732" width="266" height="58" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="161" y="754" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-ink, #111827)">5. External Credit Card API</text>
+  <text x="161" y="772" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">api.cardprocessor.example:443</text>
 
-  <!-- Semantic Key (B&W Print-Friendly Box) -->
-  <rect x="356" y="732" width="350" height="62" rx="8" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
-  <text x="370" y="750" font-size="9.5" font-weight="800" fill="#111827">Semantic Arrow &amp; Text Key (Print-Friendly):</text>
-  <text x="370" y="766" font-size="8.6" fill="#111827">&bull; Black = Internal Cluster Structure &amp; Service-to-DB Traffic</text>
-  <text x="370" y="781" font-size="8.6"><tspan fill="#1D4ED8" font-weight="700">&bull; Blue = External Inbound (:443)</tspan>  |  <tspan fill="#B91C1C" font-weight="700">Red = Security, Secrets &amp; Egress</tspan></text>
+  <!-- 8. External Customer Webhook -->
+  <rect x="314" y="732" width="234" height="58" rx="8" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.6"/>
+  <text x="431" y="754" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--svg-ink, #111827)">8. Customer Webhook Endpoint</text>
+  <text x="431" y="772" text-anchor="middle" font-size="8.6" fill="var(--svg-muted, #4B5563)">hooks.customer.example:443</text>
+
+  <!-- Semantic Key -->
+  <rect x="562" y="732" width="144" height="58" rx="8" fill="var(--svg-soft, #F8FAFC)" stroke="var(--svg-ink, #111827)" stroke-width="1.3"/>
+  <text x="572" y="749" font-size="8.8" font-weight="800" fill="var(--svg-ink, #111827)">Arrow Key:</text>
+  <text x="572" y="763" font-size="8.2" fill="var(--svg-ink, #111827)">&bull; Black: Internal SQL</text>
+  <text x="572" y="776" font-size="8.2" font-weight="700" fill="var(--svg-blue, #1D4ED8)">&bull; Blue: Ingress / DNS</text>
+  <text x="572" y="787" font-size="8.2" font-weight="700" fill="var(--svg-red, #B91C1C)">&bull; Red: NetPol Egress</text>
 
   <!-- Study Tip Strip -->
-  <rect x="14" y="810" width="692" height="74" rx="6" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
-  <text x="28" y="832" font-size="10" font-weight="800" fill="#111827">How to Use This Blueprint While Studying:</text>
-  <text x="28" y="850" font-size="9.2" fill="#4B5563">Whenever you learn a new Kubernetes resource (Days 1-30), locate which numbered box or arrow it controls.</text>
-  <text x="28" y="867" font-size="9.2" fill="#4B5563">When debugging a failure, trace the exact chain (Traffic, Config/Secret, Storage, or Identity) from the broken box outward.</text>
+  <rect x="14" y="802" width="692" height="60" rx="6" fill="var(--svg-surface, #FFFFFF)" stroke="var(--svg-ink, #111827)" stroke-width="1.2"/>
+  <text x="28" y="822" font-size="10" font-weight="800" fill="var(--svg-ink, #111827)">How to Use This Blueprint While Studying:</text>
+  <text x="28" y="838" font-size="9" fill="var(--svg-muted, #4B5563)">Whenever you learn a new Kubernetes resource (Days 1-30), locate which numbered box or arrow it controls.</text>
+  <text x="28" y="852" font-size="9" fill="var(--svg-muted, #4B5563)">When debugging a failure, trace the exact chain (Traffic, Config/Secret, Storage, or Identity) from the broken box outward.</text>
+
+  <!-- Key Callouts Legend Strip -->
+  <rect x="14" y="874" width="692" height="88" rx="6" fill="var(--svg-soft, #F8FAFC)" stroke="var(--svg-ink, #111827)" stroke-width="1.2"/>
+  <text x="26" y="893" font-size="9.5" font-weight="800" fill="var(--svg-ink, #111827)">KEY CALLOUTS:</text>
+
+  <circle cx="122" cy="890" r="8.5" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.5"/>
+  <text x="122" y="893.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">1</text>
+  <text x="136" y="893" font-size="9" fill="var(--svg-ink, #111827)">TLS Edge &amp; North-South Routing</text>
+
+  <circle cx="380" cy="890" r="8.5" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.5"/>
+  <text x="380" y="893.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">2</text>
+  <text x="394" y="893" font-size="9" fill="var(--svg-ink, #111827)">Service :80 &rarr; targetPort :8080</text>
+
+  <circle cx="122" cy="916" r="8.5" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.5"/>
+  <text x="122" y="919.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">3</text>
+  <text x="136" y="919" font-size="9" fill="var(--svg-ink, #111827)">CoreDNS (kube-system :53) Lookup</text>
+
+  <circle cx="380" cy="916" r="8.5" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.5"/>
+  <text x="380" y="919.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">4</text>
+  <text x="394" y="919" font-size="9" fill="var(--svg-ink, #111827)">StatefulSet + Retain PVC (fast-ssd)</text>
+
+  <circle cx="122" cy="942" r="8.5" fill="var(--svg-callout-bg, #FEF08A)" stroke="var(--svg-callout-bd, #B45309)" stroke-width="1.5"/>
+  <text x="122" y="945.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--svg-callout-ink, #111827)">5</text>
+  <text x="136" y="945" font-size="9" fill="var(--svg-ink, #111827)">Zero-Trust Default-Deny + Explicit Egress NetPol (:443)</text>
 </svg>

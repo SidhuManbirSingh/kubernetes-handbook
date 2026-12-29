@@ -13,13 +13,13 @@ Before we wire configuration and secrets safely, let us define every new securit
 |---|---|
 | **ConfigMap** | A Kubernetes object that stores non-secret settings (URLs, feature flags, log levels) as plain text key-value pairs. |
 | **Secret** | A Kubernetes object for sensitive values (passwords, API keys, TLS certificates). Stored separately from Pods so you can restrict access with RBAC. |
-| **Base64 Encoding** | A simple text format (`data:` in a Secret YAML) that turns bytes into safe ASCII letters. **It is NOT encryption**—anyone can decode it in one command. |
+| **Base64 Encoding** | A simple text format (`data:` in a Secret YAML) that turns bytes into safe ASCII letters. <mark class="attn-highlight">Base64 is NOT encryption—anyone with Secret read access can decode it in one command</mark>. |
 | **stringData** | A convenience field in a Secret YAML where you write normal plaintext; Kubernetes automatically base64-encodes it when saving to `etcd`. |
 | **Immutable ConfigMap/Secret** | Setting `immutable: true` locks the object so nobody can edit it in place, protecting apps from sudden config drift and reducing API Server load. |
 | **envFrom vs valueFrom** | `envFrom` loads *every* key from a ConfigMap or Secret as environment variables; `valueFrom` (`secretKeyRef` / `configMapKeyRef`) picks one specific key. |
 | **Volume-Mounted Secret** | Mounting a Secret as a read-only file (e.g., `/etc/secrets/API_KEY`) instead of an environment variable, keeping it out of `env` dumps and crash logs. |
 | **securityContext** | Pod-level or container-level rules that lock down Linux permissions (such as `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`). |
-| **automountServiceAccountToken** | A Pod field (`false` by default for hardened apps) that stops Kubernetes from mounting an API token inside `/var/run/secrets` if the app does not call the K8s API. |
+| **automountServiceAccountToken** | A Pod field (defaults to **`true`** in Kubernetes) that you should explicitly set to `false` on hardened apps to stop Kubernetes from mounting an API token inside `/var/run/secrets` if the app does not call the K8s API. |
 
 ---
 
@@ -49,7 +49,7 @@ Kubernetes gives you three patterns to pass `ecommerce-config` or `cc-api-creds`
 2. **All Keys via `envFrom`:** Best for non-sensitive ConfigMaps like `ecommerce-config` (`DB_HOST`, `LOG_LEVEL`) where you want all keys loaded at once.
 3. **Files via `volumes` + `volumeMounts`:** Best for TLS certificates, config files (`nginx.conf`), or high-value Secrets (`cc-api-creds`). Every key becomes a filename inside `mountPath` (for example, `/etc/creds/API_KEY`).
 
-**Bonus production benefit of Volume Mounts:** When you update a ConfigMap or Secret that is mounted as a **volume**, `kubelet` automatically refreshes the file inside the running container within ~60 seconds! By contrast, **environment variables never update** until the Pod is restarted.
+**Bonus production benefit of Volume Mounts:** When you update a ConfigMap or Secret that is mounted as a **volume**, `kubelet` automatically refreshes the file inside the running container within ~60 seconds! By contrast, <mark class="attn-highlight">environment variables and `subPath` mounts do NOT auto-update</mark> until the Pod is restarted.
 
 **Single-File Mounts with `subPath` (and Its CKA Gotcha):** Normally, mounting a ConfigMap or Secret at `/etc/nginx/conf.d` hides every existing file inside that directory. Adding `subPath` mounts just **one key** as a single file while leaving sibling files untouched—however, **volumes mounted with `subPath` do NOT auto-update** when the ConfigMap or Secret changes:
 
@@ -109,7 +109,7 @@ Let us inspect the four working YAML files in `labs/day-06/working/`, combining 
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: ecommerce-config      # [CHAIN 3] Mounted by ecommerce Deployment
+  name: ecommerce-config      # [CHAIN 2] Mounted by ecommerce Deployment
   namespace: order-system
   labels:
     app: ecommerce
@@ -120,12 +120,14 @@ data:
   LOG_LEVEL: info
 ```
 
+> **Note before Day 7 Task 2:** Because `ecommerce-config` has `immutable: true` here, you cannot `kubectl patch` it in-place later—delete and recreate `ecommerce-config` (or omit `immutable: true`) before running Day 7 Task 2.
+
 ### File 2: `01-shipping-config.yaml`
 ```yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: shipping-config       # [CHAIN 3] Mounted by shipping Deployment
+  name: shipping-config       # [CHAIN 2] Mounted by shipping Deployment
   namespace: order-system
   labels:
     app: shipping
@@ -139,7 +141,7 @@ data:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: cc-api-creds          # [CHAIN 3] Mounted as volume by cybercheck
+  name: cc-api-creds          # [CHAIN 2] Mounted as volume by cybercheck
   namespace: order-system
   labels:
     app: cybercheck
@@ -161,17 +163,18 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: cybercheck         # [CHAIN 1]
+      app: cybercheck         # [CHAIN 4]
   template:
     metadata:
       labels:
-        app: cybercheck       # [CHAIN 1 & 2]
+        app: cybercheck       # [CHAIN 1 & 4]
     spec:
-      serviceAccountName: cybercheck-sa      # [CHAIN 1]
+      serviceAccountName: cybercheck-sa      # [CHAIN 4]
       automountServiceAccountToken: false    # Least privilege: no K8s API
       securityContext:
         runAsNonRoot: true                   # Never run as UID 0 (root)
         runAsUser: 10001
+        runAsGroup: 10001
         fsGroup: 10001
       containers:
         - name: cybercheck-api
@@ -179,14 +182,14 @@ spec:
           command: ["python3", "-m", "http.server", "8081"]
           ports:
             - name: http
-              containerPort: 8081            # [CHAIN 2]
+              containerPort: 8081            # [CHAIN 1]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true     # Immutable container rootfs
             capabilities:
               drop: ["ALL"]
           volumeMounts:
-            - name: cc-secret-vol            # [CHAIN 3] Secret as file!
+            - name: cc-secret-vol            # [CHAIN 2] Secret as file!
               mountPath: /etc/creds
               readOnly: true
             - name: tmp-scratch              # Writable /tmp for Python
@@ -199,10 +202,10 @@ spec:
               cpu: "250m"
               memory: "256Mi"
       volumes:
-        - name: cc-secret-vol                # [CHAIN 3] Matches 02-cc-api-creds
+        - name: cc-secret-vol                # [CHAIN 2] Matches 02-cc-api-creds
           secret:
             secretName: cc-api-creds
-            defaultMode: 0400                # Owner read-only permissions
+            defaultMode: 0440                # Owner & group read-only
         - name: tmp-scratch
           emptyDir: {}
 ```
@@ -213,11 +216,11 @@ spec:
 [02-cc-api-creds-secret.yaml]
   metadata.name: cc-api-creds (key: API_KEY)
         ^
-        | (Chain 3: volumes[].secret.secretName)
+        | (Chain 2: volumes[].secret.secretName)
 [03-cybercheck-deploy.yaml: Pod cybercheck-*]
   |-- spec.automountServiceAccountToken: false  (no K8s API token mounted)
-  |-- spec.securityContext: runAsNonRoot: true, runAsUser: 10001
-  |-- volumes: cc-secret-vol (secretName: cc-api-creds, defaultMode: 0400)
+  |-- spec.securityContext: runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001
+  |-- volumes: cc-secret-vol (secretName: cc-api-creds, defaultMode: 0440)
   |     |
   |     v (volumeMounts: /etc/creds, readOnly: true)
   |-- container cybercheck-api (:8081):

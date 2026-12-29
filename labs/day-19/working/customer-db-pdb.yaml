@@ -4,7 +4,7 @@ metadata:
   name: customer-db
   namespace: order-system
 spec:
-  serviceName: customer-db-svc
+  serviceName: customer-db-headless
   replicas: 2                          # Primary + standby so 1 can be drained
   selector:
     matchLabels:

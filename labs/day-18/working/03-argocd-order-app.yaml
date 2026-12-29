@@ -16,3 +16,5 @@ spec:
     automated:
       prune: true                     # Delete cluster objects removed from Git
       selfHeal: true                  # Revert manual kubectl drift automatically
+    syncOptions:
+      - CreateNamespace=true          # Auto-create order-system if missing

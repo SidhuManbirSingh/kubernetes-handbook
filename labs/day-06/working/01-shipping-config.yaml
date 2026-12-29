@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: shipping-config       # [CHAIN 3] Mounted by shipping Deployment
+  name: shipping-config       # [CHAIN 2] Mounted by shipping Deployment
   namespace: order-system
   labels:
     app: shipping

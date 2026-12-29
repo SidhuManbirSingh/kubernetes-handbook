@@ -5,7 +5,7 @@ metadata:
   namespace: order-system
 spec:
   selector:
-    app: ecommerce-web                # BUG 1? Check Deployment Pod labels!
+    app: ecommerce-web
   ports:
     - port: 80
       targetPort: 8080
@@ -19,7 +19,7 @@ spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: ecommerce-api               # BUG 2? Check Deployment metadata.name!
+    name: ecommerce-api
   minReplicas: 2
   maxReplicas: 6
   metrics:
@@ -36,7 +36,7 @@ metadata:
   name: ecommerce-pdb
   namespace: order-system
 spec:
-  minAvailable: "100%"                # BUG 3? What happens during kubectl drain?
+  minAvailable: "100%"
   selector:
     matchLabels:
       app: ecommerce

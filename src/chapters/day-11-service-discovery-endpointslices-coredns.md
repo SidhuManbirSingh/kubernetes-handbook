@@ -95,7 +95,7 @@ options ndots:5
 Because of that `search` list and the `CoreDNS` `kubernetes` plugin, two standard DNS record formats exist across the cluster:
 - **Service FQDN (`<svc>.<ns>.svc.cluster.local`):**
   - **Same namespace (`order-system` -> `order-system`):** `ecommerce` can simply call `http://cybercheck-svc:80` or `http://shipping-svc:80`. CoreDNS expands `cybercheck-svc` to `cybercheck-svc.order-system.svc.cluster.local`.
-  - **Cross-namespace (`monitoring` -> `order-system`):** A Pod in `monitoring` calling `cybercheck-svc` alone will fail, because its search path checks `monitoring.svc.cluster.local`! It **must** use `cybercheck-svc.order-system` or the full FQDN `cybercheck-svc.order-system.svc.cluster.local`.
+  - **Cross-namespace (`monitoring` -> `order-system`):** A Pod in `monitoring` calling `cybercheck-svc` alone will fail, because its search path checks `monitoring.svc.cluster.local`! <mark class="attn-highlight">Cross-namespace calls require &lt;svc&gt;.&lt;namespace&gt;</mark> or the full FQDN `cybercheck-svc.order-system.svc.cluster.local`.
 - **Pod DNS (`<pod-ip-dashed>.<ns>.pod.cluster.local`):** Every Pod also gets an automatic A record by replacing dots in its IP with dashes. For example, a Pod at `10.244.2.19` in `order-system` resolves at `10-244-2-19.order-system.pod.cluster.local`.
 
 ### 4. Headless Services (`clusterIP: None`) and StatefulSet DNS
@@ -111,7 +111,9 @@ Every `NodePort` Service opens a port in the range **`30000–32767`** on all Wo
 - **`externalTrafficPolicy: Local`:** Traffic arriving on `node-1:30080` only goes to `ecommerce` Pods running on `node-1`, preserving the original client IP—but if `node-1` has zero `ecommerce` Pods, that node drops the request.
 
 <div class="callout-interview">
-<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"A Service exists and Pods are Running, but curling the Service IP times out or returns Connection Refused—how do you debug it in 60 seconds?"</em>, walk through the chain: (1) Run <code>kubectl get endpointslices -n order-system</code> to see if any Ready Pod IPs are registered; (2) If empty, check whether <code>Service.spec.selector</code> matches <code>Pod.metadata.labels</code> or whether the Pod is failing its <code>readinessProbe</code>; (3) If endpoints exist, verify <code>Service.spec.ports[].targetPort</code> matches the actual port the container process listens on (<code>ss -tlnp</code> or <code>netstat</code>), and test DNS resolution with <code>nslookup</code>.
+<strong>Hire-Ready Interview Signal:</strong> If an interviewer asks <em>"A Service exists and Pods are Running, but curling the Service IP times out or returns Connection Refused—how do you debug it in 60 seconds?"</em>, walk through the chain:
+
+(1) Run <code>kubectl get endpointslices -n order-system</code> to see if any Ready Pod IPs are registered. (2) If empty, check whether <code>Service.spec.selector</code> matches <code>Pod.metadata.labels</code> or whether the Pod is failing its <code>readinessProbe</code>. (3) If endpoints exist, verify <code>Service.spec.ports[].targetPort</code> matches the actual container listening port (<code>ss -tlnp</code>) and test DNS with <code>nslookup</code>.
 </div>
 
 ---
@@ -287,28 +289,27 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace how Services, Ports, Headless DNS, and CoreDNS link together across all five files:
+Trace how Services, Ports, Headless DNS, and CoreDNS link together across all five files using our 4 File-Connection Chains:
 
 ```text
-Chain 1 (Service Selector -> Pod Labels -> EndpointSlice):
-  cybercheck-svc (app: cybercheck) ==[B]==>  cybercheck Pods -> EndpointSlice (:8081)
-  shipping-svc   (app: shipping)   ==[B2]==> shipping Pods   -> EndpointSlice (:8082)
-  ecommerce-svc  (app: ecommerce)  ==[B3]==> ecommerce Pods  -> EndpointSlice (:8080)
-
-Chain 2 (Service Port -> targetPort -> containerPort):
-  ecommerce-svc  :80 -> targetPort: 8080 ==[C3]=> containerPort: 8080 (NodePort 30080)
-  cybercheck-svc :80 -> targetPort: 8081 ==[C]==> containerPort: 8081
-  shipping-svc   :80 -> targetPort: 8082 ==[C2]=> containerPort: 8082
-
-Chain 3 (Headless Service -> StatefulSet Stable Pod DNS):
+[1] Traffic (Service Selector -> Pod Labels -> EndpointSlice -> targetPort):
+  cybercheck-svc (app: cybercheck) ==[B]==>  cybercheck Pods (:80 -> 8081)
+  shipping-svc   (app: shipping)   ==[B2]==> shipping Pods   (:80 -> 8082)
+  ecommerce-svc  (app: ecommerce)  ==[B3]==> ecommerce Pods  (:80 -> 8080, NP 30080)
   [customer-db-headless: clusterIP: None] <==[D]== [StatefulSet.serviceName]
     CoreDNS A record:
       customer-db-0.customer-db-headless.order-system.svc.cluster.local
 
-Chain 4 (CoreDNS Namespace Scope):
+[2] Config/Secret (CoreDNS Scope):
   [00-namespace.yaml: order-system]
     Inside order-system:  "cybercheck-svc:80" resolves via search domain
     Outside order-system: "cybercheck-svc.order-system.svc.cluster.local:80"
+
+[3] Storage (StatefulSet Persistence):
+  customer-db mounts pg-data (fast-ssd) on /var/lib/postgresql/data (Day 8)
+
+[4] Identity (Namespace Isolation):
+  [00-namespace.yaml] -> order-system (shared boundary for Deployments, STS & SVCs)
 ```
 
 ---
@@ -398,6 +399,8 @@ Service & Networking questions make up 20% of the CKA exam. Keep these fast insp
 | Create a `NodePort` Service imperatively | `kubectl create svc nodeport ecommerce-svc -n order-system --tcp=80:8080 --node-port=30080` |
 | Create an `ExternalName` Service imperatively | `kubectl create svc externalname creditcard-api -n order-system --external-name=api.payments.example.com` |
 
+**Imperative Trap:** <mark class="attn-highlight">kubectl create svc nodeport sets selector: app=&lt;svc-name&gt;</mark> (here `app: ecommerce-svc`), which will **not** match Pods labeled `app: ecommerce`! Either use `kubectl expose deploy ecommerce` or patch the selector after creating it.
+
 ---
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
@@ -442,7 +445,7 @@ kubectl create deploy ecommerce -n order-system \
 kubectl expose deploy ecommerce -n order-system \
   --name=ecommerce-svc --type=NodePort --port=80 --target-port=8080 \
   --dry-run=client -o yaml | \
-  sed 's/targetPort: 8080/targetPort: 8080\n      nodePort: 30080/' | \
+  sed 's/targetPort: 8080/targetPort: 8080\n    nodePort: 30080/' | \
   kubectl apply -f -
 
 # 3. Wait for Pods and verify EndpointSlices

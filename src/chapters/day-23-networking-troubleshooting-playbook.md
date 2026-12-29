@@ -14,7 +14,7 @@ Before we trace broken packets across `order-system`, let us define every Kubern
 | **CoreDNS** | The cluster's internal phonebook in `kube-system`. It translates friendly names like `cybercheck.order-system.svc.cluster.local` into a `Service` ClusterIP. |
 | **Port 53 (UDP & TCP)** | The network port used by DNS. If a `NetworkPolicy` blocks egress to port `53`, Pods cannot look up *any* service name—even inside their own namespace. |
 | **Service (ClusterIP)** | A virtual, stable front-desk IP address for a group of Pods. The Service itself does not run code; `kube-proxy` forwards traffic to healthy Pod IPs. |
-| **Endpoints / EndpointSlices** | The live list of healthy Pod IPs sitting behind a `Service`. If `Endpoints` is `<none>` (empty), every request to that Service immediately fails. |
+| **EndpointSlices / Endpoints** | The live list of healthy Pod IPs sitting behind a `Service`. `Endpoints` is deprecated in K8s v1.33+ in favor of `EndpointSlices`; if `<none>` (empty), every request to that Service immediately fails. |
 | **targetPort** | The port *inside* the container where your app actually listens (e.g., `8080` for `ecommerce`, `8081` for `cybercheck`, `8082` for `shipping`). |
 | **502 Bad Gateway** | An Ingress or Gateway error meaning *"I reached the backend Pod, or tried to, but it closed the connection or spoke the wrong protocol."* Often caused by a wrong `targetPort`. |
 | **Connection Refused** | You reached the right IP address, but nothing is listening on that port inside the container (for example, `Service` sends to `80` while `ecommerce` listens on `8080`). |
@@ -50,10 +50,11 @@ Never guess at Kubernetes networking—test it layer by layer from the inside ou
 Before touching DNS or firewalls, run:
 
 ```bash
-kubectl get endpoints,endpointslices -n order-system
+kubectl get endpointslices -n order-system
+# Legacy (deprecated in K8s v1.33+): kubectl get endpoints -n order-system
 ```
 
-If `ENDPOINTS` shows `<none>` for `shipping-svc`, **stop looking at CoreDNS and NetworkPolicies**. An empty `Endpoints` list means one of two things:
+If `EndpointSlices` shows no endpoints for `shipping-svc`, <mark class="attn-highlight">empty EndpointSlices = selector mismatch or non-Ready Pods</mark>—**stop looking at CoreDNS and NetworkPolicies**:
 - **Label mismatch:** The `Service.spec.selector` (e.g., `app: shipping-v1`) does not match `Pod.metadata.labels` (e.g., `app: shipping`).
 - **Pods are not `Ready`:** If a Pod is `CrashLoopBackOff` or failing its `readinessProbe`, Kubernetes removes its IP from `EndpointSlices` so traffic is not sent to a broken Pod.
 
@@ -74,7 +75,7 @@ kubectl run net-test -n order-system --rm -it --restart=Never \
 If `nslookup` hangs and times out (`connection timed out; no servers could be reached`), check these four CoreDNS causes:
 1. **Are `coredns` Pods running and scaled above `0`?** Run `kubectl get deploy,pods -n kube-system -l k8s-app=kube-dns` and verify `kubectl get svc,ep kube-dns -n kube-system` has ready endpoints. If `coredns` was scaled to `0`, run `kubectl scale deploy coredns -n kube-system --replicas=2`.
 2. **Broken `Corefile` ConfigMap or forwarding loop:** Run `kubectl logs -n kube-system -l k8s-app=kube-dns`. If `coredns` is in `CrashLoopBackOff` with `plugin/loop: Loop ... detected` or a syntax error, inspect `kubectl get cm coredns -n kube-system -o yaml` and fix the invalid directive or `forward . /etc/resolv.conf` loop.
-3. **Is a `NetworkPolicy` blocking UDP/TCP port `53`?** Whenever you create an `Egress` `NetworkPolicy` in `order-system` (for example, locking down `cybercheck` so it only talks to `customer-db:5432`), Kubernetes immediately **blocks DNS** unless you explicitly allow `UDP` and `TCP` port `53` to `kube-system` (`k8s-app: kube-dns`)!
+3. **Is a `NetworkPolicy` blocking UDP/TCP port `53`?** Whenever you create an `Egress` `NetworkPolicy` in `order-system` (for example, locking down `cybercheck` so it only talks to `customer-db:5432`), Kubernetes immediately **blocks DNS** unless you explicitly allow <mark class="attn-highlight">UDP and TCP port `53` to `kube-system` (`k8s-app: kube-dns`)</mark>!
 4. **Is `kube-proxy` healthy?** If Pod-to-Pod IPs work but **every** `ClusterIP` Service (including `10.96.0.10` `kube-dns`) times out, inspect the `kube-proxy` DaemonSet (`kubectl get ds,pods -n kube-system -l k8s-app=kube-proxy` and `kubectl logs -n kube-system -l k8s-app=kube-proxy`). A crashing `kube-proxy` stops programming `iptables`/`IPVS` Service routing rules on that Node.
 
 ### 4. Layer 4: Distinguish `Connection Refused` vs. `Connection Timed Out`
@@ -210,7 +211,7 @@ An AI assistant generated `labs/day-23/ai-audit-broken/order-networking-ai.yaml`
 apiVersion: v1
 kind: Service
 metadata:
-  name: shipping
+  name: shipping-svc
   namespace: order-system
 spec:
   type: ClusterIP
@@ -258,9 +259,9 @@ spec:
 
 ### Audit Answer Key (3 Production Bugs Caught)
 
-1. **Bug 1 — Empty `EndpointSlices` on `shipping` Service (`selector` Typo):**
-   - **Where:** `shipping` Service uses `selector.app: shipping-service`, whereas the `shipping` Pods carry label `app: shipping`.
-   - **Why it breaks production:** `kubectl get endpoints shipping -n order-system` shows `<none>`. Every call from `ecommerce` to `http://shipping` fails immediately with `Connection refused`.
+1. **Bug 1 — Empty `EndpointSlices` on `shipping-svc` (`selector` Typo):**
+   - **Where:** `shipping-svc` uses `selector.app: shipping-service`, whereas the `shipping` Pods carry label `app: shipping`.
+   - **Why it breaks production:** `kubectl get endpointslices -n order-system -l kubernetes.io/service-name=shipping-svc` shows no endpoints. Every call from `ecommerce` to `http://shipping-svc` fails immediately with `Connection refused`.
    - **How to fix it:** Change `selector.app` to `shipping` so it matches the Pod template labels.
 
 2. **Bug 2 — `502 Bad Gateway` / `Connection Refused` on `ecommerce` (`targetPort` Mismatch):**
@@ -283,13 +284,13 @@ When debugging broken Services, Ingress `502`s, or `NetworkPolicy` black holes o
 
 | Goal | Command |
 |---|---|
-| Check Services and Endpoints together | `kubectl get svc,ep -n order-system` |
+| Check Services and EndpointSlices together | `kubectl get svc,endpointslices -n order-system` |
 | Inspect `EndpointSlice` ready state & target ports | `kubectl get endpointslices -n order-system -o wide` |
 | Verify Pod labels vs. Service selector | `kubectl get pods -n order-system --show-labels` |
 | Test DNS resolution inside `order-system` | `kubectl run dns-test -n order-system --rm -it --restart=Never --image=busybox:1.36 -- nslookup kubernetes.default` |
 | Test HTTP connectivity & headers (spot `502` / timeout) | `kubectl run curl-test -n order-system --rm -it --restart=Never --image=curlimages/curl:8.7.1 -- curl -v --max-time 5 http://ecommerce.order-system` |
 | Check CoreDNS Pods, ConfigMap, and logs in `kube-system` | `kubectl logs -n kube-system -l k8s-app=kube-dns --tail=30` |
-| Inspect CNI config on a Node (when Pods hang in `ContainerCreating`) | `ls -la /etc/cni/net.d/ && kubectl get pods -n kube-system` |
+| Inspect CNI config (on Node, when Pods hang in `ContainerCreating`) | `ls -la /etc/cni/net.d/` (on Node) && `kubectl get pods -n kube-system` |
 | Check `Gateway`, `HTTPRoute`, or `Ingress` status (`404`/`502`/`503`) | `kubectl describe gateway,httproute,ingress -n order-system` |
 | List all `NetworkPolicy` rules in `order-system` | `kubectl describe networkpolicy -n order-system` |
 
@@ -299,7 +300,7 @@ When debugging broken Services, Ingress `502`s, or `NetworkPolicy` black holes o
 alias k=kubectl
 
 # 1. Quickly patch a Service selector without editing YAML
-k patch svc shipping -n order-system -p '{"spec":{"selector":{"app":"shipping"}}}'
+k patch svc shipping-svc -n order-system -p '{"spec":{"selector":{"app":"shipping"}}}'
 
 # 2. Quickly fix a Service targetPort
 k patch svc ecommerce -n order-system --type='json' \
@@ -319,9 +320,9 @@ Practice fixing real Service, Endpoint, and `NetworkPolicy` failures inside `ord
 - **Namespace:** `order-system`
 - **Setup:** Ensure `ecommerce` (`:8080`) and `shipping` (`:8082`) Deployments are running, then apply `labs/day-23/ai-audit-broken/order-networking-ai.yaml`.
 - **Requirements:**
-  1. Diagnose why `shipping` has empty `Endpoints` and fix the `shipping` Service selector so its `Endpoints` populate with the `shipping` Pod IP.
+  1. Diagnose why `shipping-svc` has empty `EndpointSlices` and fix the `shipping-svc` selector so its `EndpointSlices` populate with the `shipping` Pod IP.
   2. Diagnose why `ecommerce` returns `Connection refused` / `502` and update its `targetPort` to `8080`.
-  3. Verify `kubectl get ep -n order-system` shows valid `<PodIP>:8080` for `ecommerce` and `<PodIP>:8082` for `shipping`.
+  3. Verify `kubectl get endpointslices -n order-system` shows valid `<PodIP>:8080` for `ecommerce` and `<PodIP>:8082` for `shipping-svc`.
 
 ### Task 2: Unblock CoreDNS (`:53`) on `cybercheck` Without Dropping Security (Target: 7 Minutes)
 - **Namespace:** `order-system`
@@ -338,18 +339,19 @@ Practice fixing real Service, Endpoint, and `NetworkPolicy` failures inside `ord
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Inspect empty endpoints and mismatched targetPort
-kubectl get svc,ep -n order-system
+# 1. Inspect empty EndpointSlices and mismatched targetPort
+kubectl get svc,endpointslices -n order-system
 
-# 2. Fix shipping Service selector (shipping-service -> shipping)
-kubectl patch svc shipping -n order-system -p '{"spec":{"selector":{"app":"shipping"}}}'
+# 2. Fix shipping-svc selector (shipping-service -> shipping)
+kubectl patch svc shipping-svc -n order-system \
+  -p '{"spec":{"selector":{"app":"shipping"}}}'
 
 # 3. Fix ecommerce Service targetPort (80 -> 8080)
 kubectl patch svc ecommerce -n order-system --type='json' \
   -p='[{"op":"replace","path":"/spec/ports/0/targetPort","value":8080}]'
 
-# 4. Verify Endpoints now show Pod IPs on 8080 and 8082
-kubectl get ep ecommerce shipping -n order-system
+# 4. Verify EndpointSlices now show Pod IPs on 8080 and 8082
+kubectl get endpointslices -n order-system
 ```
 </div>
 

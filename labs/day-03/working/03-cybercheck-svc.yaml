@@ -8,8 +8,8 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: cybercheck           # [CHAIN 2] Matches Pod template labels
+    app: cybercheck           # [CHAIN 1] Matches Pod template labels
   ports:
     - name: http
       port: 80                # Callers dial http://cybercheck-svc:80
-      targetPort: 8081        # [CHAIN 2] Matches containerPort: 8081
+      targetPort: 8081        # [CHAIN 1] Matches containerPort: 8081

@@ -10,24 +10,24 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: ecommerce          # [CHAIN 1] Must match template.metadata.labels
+      app: ecommerce          # [CHAIN 4] Must match template.metadata.labels
   template:
     metadata:
       labels:
-        app: ecommerce        # [CHAIN 1 & 2] Matched by Deployment & Service
+        app: ecommerce        # [CHAIN 1 & 4] Matched by Deployment & Service
         tier: frontend
     spec:
-      serviceAccountName: ecommerce-sa  # [CHAIN 1] Matches 01-ecommerce-sa.yaml
+      serviceAccountName: ecommerce-sa  # [CHAIN 4] Matches 01-ecommerce-sa.yaml
       containers:
         - name: ecommerce-api
           image: python:3.12-slim
           command: ["python3", "-m", "http.server", "8080"]
           ports:
             - name: http
-              containerPort: 8080       # [CHAIN 2] Matches Service targetPort
+              containerPort: 8080       # [CHAIN 1] Matches Service targetPort
           envFrom:
             - configMapRef:
-                name: ecommerce-config  # [CHAIN 3] Matches 02-ecommerce-config
+                name: ecommerce-config  # [CHAIN 2] Matches 02-ecommerce-config
           resources:
             requests:
               cpu: "100m"

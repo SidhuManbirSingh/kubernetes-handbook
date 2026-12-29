@@ -92,7 +92,7 @@ Two common CKA exam traps look like healthy or stalled Pods until you inspect th
   kubectl logs <pod> -n order-system -c wait-for-db --previous
   ```
 - **Failing Startup, Readiness, and Liveness Probes:**
-  - **Failing `readinessProbe`:** The Pod stays `Running` with `0/1 READY` and **0 restarts**. `kubectl describe pod` shows `Warning Unhealthy Readiness probe failed`, and Kubernetes removes the Pod IP from `EndpointSlices` (causing Service outages).
+  - **Failing `readinessProbe`:** The Pod stays `Running` with `0/1 READY` and **0 restarts**. `kubectl describe pod` shows `Warning Unhealthy Readiness probe failed`, and Kubernetes removes the Pod IP from `EndpointSlices` (<mark class="attn-highlight">0/1 READY with 0 restarts = failing readinessProbe</mark>, causing Service outages).
   - **Failing `livenessProbe` or `startupProbe`:** `kubelet` kills and restarts the container repeatedly (`RESTARTS` climbs, `Exit Code: 137` or `143`, Events show `Killing Container ... failed liveness probe`). Check whether the probe port/path matches the container (`8080` vs. `80`) or whether a slow-booting app needs a `startupProbe` (or larger `initialDelaySeconds`).
 
 ### 7. Debugging Minimal / Distroless Containers with `kubectl debug`
@@ -312,7 +312,7 @@ spec:
 
 1. **Bug 1 — `ecommerce` Immediately Hits `OOMKilled` (Exit Code 137):**
    - **Where:** `ecommerce` allocates a 64 MiB `bytearray`, while `resources.limits.memory` is set to `"32Mi"`.
-   - **Why it breaks production:** The Linux kernel OOM-kills the container within 1 second (`Reason: OOMKilled`, `Exit Code: 137`), putting `ecommerce` into `CrashLoopBackOff` and taking down the storefront.
+   - **Why it breaks production:** The Linux kernel OOM-kills the container within 1 second (<mark class="attn-highlight">Exit Code 137 = OOMKilled</mark>), putting `ecommerce` into `CrashLoopBackOff` and taking down the storefront.
    - **How to fix it:** Increase `resources.limits.memory` to `"256Mi"` (and `requests.memory` to `"128Mi"`) so the process has sufficient headroom.
 
 2. **Bug 2 — `shipping` Stalls in `ErrImagePull` / `ImagePullBackOff`:**
@@ -335,7 +335,7 @@ On the CKA exam, you do not have time to read 200 lines of `kubectl describe` ou
 
 | Goal | Command |
 |---|---|
-| List all non-Running Pods across all namespaces | `kubectl get pods -A --field-selector=status.phase!=Running` |
+| List all non-Running Pods across all namespaces | `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded` |
 | Sort events by timestamp in `order-system` | `kubectl get events -n order-system --sort-by='.lastTimestamp'` |
 | Jump straight to `Last State` / `Reason` / `Exit Code` | `kubectl get pod <pod> -n order-system -o jsonpath='{.status.containerStatuses[0].lastState}'` |
 | Read crashed container logs (before restart) | `kubectl logs <pod> -n order-system --previous` |

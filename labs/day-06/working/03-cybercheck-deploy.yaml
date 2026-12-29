@@ -9,17 +9,18 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: cybercheck         # [CHAIN 1]
+      app: cybercheck         # [CHAIN 4]
   template:
     metadata:
       labels:
-        app: cybercheck       # [CHAIN 1 & 2]
+        app: cybercheck       # [CHAIN 1 & 4]
     spec:
-      serviceAccountName: cybercheck-sa      # [CHAIN 1]
+      serviceAccountName: cybercheck-sa      # [CHAIN 4]
       automountServiceAccountToken: false    # Least privilege: no K8s API
       securityContext:
         runAsNonRoot: true                   # Never run as UID 0 (root)
         runAsUser: 10001
+        runAsGroup: 10001
         fsGroup: 10001
       containers:
         - name: cybercheck-api
@@ -27,14 +28,14 @@ spec:
           command: ["python3", "-m", "http.server", "8081"]
           ports:
             - name: http
-              containerPort: 8081            # [CHAIN 2]
+              containerPort: 8081            # [CHAIN 1]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true     # Immutable container rootfs
             capabilities:
               drop: ["ALL"]
           volumeMounts:
-            - name: cc-secret-vol            # [CHAIN 3] Secret as file!
+            - name: cc-secret-vol            # [CHAIN 2] Secret as file!
               mountPath: /etc/creds
               readOnly: true
             - name: tmp-scratch              # Writable /tmp for Python
@@ -47,9 +48,9 @@ spec:
               cpu: "250m"
               memory: "256Mi"
       volumes:
-        - name: cc-secret-vol                # [CHAIN 3] Matches 02-cc-api-creds
+        - name: cc-secret-vol                # [CHAIN 2] Matches 02-cc-api-creds
           secret:
             secretName: cc-api-creds
-            defaultMode: 0400                # Owner read-only permissions
+            defaultMode: 0440                # Owner & group read-only
         - name: tmp-scratch
           emptyDir: {}

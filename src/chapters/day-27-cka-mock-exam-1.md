@@ -13,7 +13,7 @@ Before you start the 120-minute timer, let us make sure every exam-day term is c
 |---|---|
 | **Passing Score (66%)** | You need 66 out of 100 points to pass the CKA exam. You do not need perfection; you need smart time management. |
 | **Question Weight (%)** | Each of the 17 tasks carries a point weight (typically 4% to 8%). High-weight tasks (`etcd`, troubleshooting) deserve extra care. |
-| **Context Switching (`use-context`)** | The CKA exam runs multiple clusters. Every question tells you which cluster context to use—run `kubectl config use-context <name>` first, every single time. |
+| **Context Switching (`use-context`)** | The CKA exam runs multiple clusters. Every question tells you which cluster context to use—<mark class="attn-highlight">run `kubectl config use-context <name>` first</mark>, every single time. |
 | **Imperative Command** | Creating YAML fast using `kubectl create` or `kubectl expose` with `--dry-run=client -o yaml > file.yaml` instead of typing YAML from scratch. |
 | **Triage (Flag & Skip)** | If a troubleshooting question takes more than 7 minutes with no clear lead, flag it in the exam UI, move on to easy points, and come back at the end. |
 | **Control Plane Node** | The brain of the cluster running `kube-apiserver`, `etcd`, `kube-scheduler`, and `kube-controller-manager` (usually as static Pods in `/etc/kubernetes/manifests/`). |
@@ -476,7 +476,7 @@ metadata:
   namespace: order-system
 subjects:
   - kind: ServiceAccount
-    name: order-auditor-sa            # BUG 1? Check ServiceAccount name!
+    name: order-auditor-sa
     namespace: order-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
@@ -490,7 +490,7 @@ metadata:
   namespace: order-system
 spec:
   accessModes:
-    - ReadWriteMany                   # BUG 2? Check local/block StorageClass mode!
+    - ReadWriteMany
   storageClassName: fast-ssd
   resources:
     requests:
@@ -514,12 +514,12 @@ spec:
               app: ecommerce
       ports:
         - protocol: TCP
-          port: 5433                  # BUG 3? Check PostgreSQL port!
+          port: 5433
 ```
 
 ### Audit Answer Key
 
-1. **Wrong `ServiceAccount` subject (`order-auditor-sa` vs `order-auditor`):** Kubernetes does not validate that a `ServiceAccount` exists when you create a `RoleBinding`. The binding silently points to a non-existent identity, so `order-auditor` gets `403 Forbidden`.
+1. **Wrong `ServiceAccount` subject (`order-auditor-sa` vs `order-auditor`):** <mark class="attn-highlight">RoleBinding does not validate that a ServiceAccount exists</mark>. The binding silently points to a non-existent identity, so `order-auditor` gets `403 Forbidden`.
 2. **Invalid `accessModes: [ReadWriteMany]`:** Block and local `fast-ssd` storage (`no-provisioner` or cloud SSDs) only supports `ReadWriteOnce` (`RWO`). Requesting `ReadWriteMany` leaves `inventory-db-pvc` stuck in `Pending` forever.
 3. **Wrong PostgreSQL port (`5433` instead of `5432`):** PostgreSQL in `customer-db` listens on `5432`. Allowing only `5433` causes `ecommerce` database connections to time out silently.
 

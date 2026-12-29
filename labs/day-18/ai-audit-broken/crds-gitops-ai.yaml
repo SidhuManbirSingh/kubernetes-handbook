@@ -1,10 +1,10 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: order-tls-cert
+  name: order-tls-cert-req
   namespace: order-system
 spec:
-  secretName: order-tls-secret
+  secretName: order-tls-cert
   dnsNames:
     - orders.example.com
   issuerRef:

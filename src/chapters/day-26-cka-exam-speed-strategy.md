@@ -60,7 +60,7 @@ set et ts=2 sw=2
 
 If you prefer `nano`, add `set tabsize 2` and `set tabstospaces` to `~/.nanorc` so pressing `Tab` always inserts two spaces instead of an illegal YAML tab character.
 
-Always check the context banner at the top of **every** question and run the exact `kubectl config use-context <context-name>` command provided. Also note if the question tells you to SSH into a specific node (`ssh <node>`), and remember to `exit` back to the base student node before starting the next question!
+Always check the context banner at the top of **every** question and run the exact <mark class="attn-highlight">`kubectl config use-context <context-name>`</mark> command provided. Also note if the question tells you to SSH into a specific node (`ssh <node>`), and remember to `exit` back to the base student node before starting the next question!
 
 ### 2. Imperative Generators (`$do`) for Every Common Resource
 Memorize these six one-liners using `$do` (`--dry-run=client -o yaml`):
@@ -68,7 +68,7 @@ Memorize these six one-liners using `$do` (`--dry-run=client -o yaml`):
 - **Secret:** `k create secret generic cc-api-creds -n order-system --from-literal=CC_API_KEY=demo $do > 01-secret.yaml`
 - **Deployment:** `k create deploy ecommerce -n order-system --image=nginx:1.27-alpine --replicas=2 --port=8080 $do > 02-deploy.yaml`
 - **Service (ClusterIP / NodePort):** `k expose deploy ecommerce -n order-system --port=80 --target-port=8080 $do > 03-svc.yaml`
-- **Job / CronJob:** `k create job db-check -n order-system --image=busybox:1.36 -- /bin/sh -c "echo ok" $do > 04-job.yaml`
+- **Job / CronJob:** `k create job db-check -n order-system --image=busybox:1.36 $do -- /bin/sh -c "echo ok" > 04-job.yaml` (<mark class="attn-highlight">always place `$do` before `--`</mark>)
 - **Role / RoleBinding:** `k create role pod-reader -n order-system --verb=get,list,watch --resource=pods $do > 05-role.yaml`
 
 Notice how `k expose deploy ecommerce` automatically reads `ecommerce`'s labels (`app: ecommerce`) and writes the matching `Service` selector for you—eliminating label-typo bugs!

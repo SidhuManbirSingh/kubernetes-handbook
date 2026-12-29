@@ -136,7 +136,7 @@ spec:
         runAsUser: 1000
       containers:
         - name: cybercheck
-          image: nginx:1.27
+          image: nginxinc/nginx-unprivileged:1.27
           ports:
             - containerPort: 8443     # [LINK B] Matches Service targetPort
           env:
@@ -205,7 +205,12 @@ spec:
           port: 8443                  # [LINK B] Matches containerPort 8443
   egress:
     - to:
-        - namespaceSelector: {}       # Allow CoreDNS in kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
       ports:
         - protocol: UDP
           port: 53                    # Required for DNS resolution!
@@ -258,7 +263,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    verbs: ["*"]                      # BUG 1? Over-privileged wildcard!
+    verbs: ["*"]
 ---
 apiVersion: v1
 kind: Service
@@ -271,7 +276,7 @@ spec:
   ports:
     - name: https
       port: 8443
-      targetPort: 8080                # BUG 2? Compare with containerPort 8443!
+      targetPort: 8080
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -299,14 +304,14 @@ spec:
             cidr: 0.0.0.0/0
       ports:
         - protocol: TCP
-          port: 443                   # BUG 3? Missing DNS UDP/TCP 53!
+          port: 443
 ```
 
 ### Audit Answer Key
 
-1. **Over-privileged `Role` (`verbs: ["*"]` with no `resourceNames`):** This lets `cybercheck` read, edit, or delete *every* Secret in `order-system` (including `customer-db` passwords). Scope it to `verbs: ["get"]` and `resourceNames: ["cc-api-secret"]`.
+1. **Over-privileged `Role` (`verbs: ["*"]` with no `resourceNames`):** <mark class="attn-highlight">Never merge RBAC `verbs: ["*"]` without `resourceNames`</mark>—this lets `cybercheck` read, edit, or delete *every* Secret in `order-system` (including `customer-db` passwords). Scope it to `verbs: ["get"]` and `resourceNames: ["cc-api-secret"]`.
 2. **Port mismatch (`targetPort: 8080` vs `containerPort: 8443`):** `cybercheck` listens on `8443`, so forwarding traffic to `8080` causes immediate `Connection Refused` errors for `ecommerce`.
-3. **Missing DNS egress rule (port `53`):** Because `policyTypes` includes `Egress` and only allows TCP `443`, CoreDNS lookups on UDP/TCP `53` are dropped—`cybercheck` can never resolve `api.creditcard.example.com`.
+3. **Missing DNS egress rule (port `53`):** Because `policyTypes` includes `Egress` and only allows TCP `443`, <mark class="attn-highlight">CoreDNS lookups on UDP/TCP `53` are dropped</mark>—`cybercheck` can never resolve `api.creditcard.example.com`.
 
 ---
 

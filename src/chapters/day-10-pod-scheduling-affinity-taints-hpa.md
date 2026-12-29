@@ -83,7 +83,7 @@ The three taint effects behave differently:
 - **`PreferNoSchedule`:** Soft version—scheduler tries to avoid `worker-3`, but places Pods there if no other node has room.
 - **`NoExecute`:** New Pods without a toleration are blocked **and** existing Pods without a toleration are evicted immediately (unless they set `tolerationSeconds`, which delays eviction for N seconds).
 
-**Critical Rule:** Taints repel *other* Pods from `worker-3`, but a Toleration on `customer-db` does **not** force `customer-db` onto `worker-3`! To dedicate `worker-3` exclusively to `customer-db`, combine:
+**Critical Rule:** Taints repel *other* Pods from `worker-3`, but <mark class="attn-highlight">a Toleration permits placement; it does not force it</mark>. To dedicate `worker-3` exclusively to `customer-db`, combine:
 1. **Taint** on `worker-3`: `workload=database:NoSchedule` (keeps `ecommerce` and `shipping` out).
 2. **Label** on `worker-3`: `disk=ssd`.
 3. **Toleration + `nodeAffinity`** on `customer-db`: tolerates `workload=database` AND requires `disk=ssd`.
@@ -101,7 +101,7 @@ Desired Replicas = ceil( Current Replicas × (Current Metric / Target Metric) )
 ```
 For example, if `ecommerce` has 2 replicas averaging `140%` CPU and `ecommerce-hpa` targets `70%`, HPA scales to `ceil(2 × 140 / 70) = 4` replicas (capped by `maxReplicas`).
 
-**Number-one HPA failure:** If `ecommerce` containers do **not** define `resources.requests.cpu`, HPA cannot compute a percentage and reports `<unknown>/70%`, refusing to scale!
+**Number-one HPA failure:** If `ecommerce` containers do **not** define `resources.requests.cpu`, <mark class="attn-highlight">HPA reports &lt;unknown&gt;/70% and refuses to scale</mark>.
 
 ### 7. VerticalPodAutoscaler (VPA) & Trade-Offs vs. HPA
 While `HPA` scales **horizontally** (adding or removing replicas), the **VerticalPodAutoscaler (`VPA`, `autoscaling.k8s.io/v1`)** scales **vertically**—automatically right-sizing container CPU and memory `requests` and `limits` based on historical usage.
@@ -292,27 +292,28 @@ spec:
 
 ### The 4 File-Connection Chains Map
 
-Trace how scheduling, autoscaling, and traffic rules connect across files:
+Trace how traffic, config/autoscaling, storage, and node placement connect across files using our 4 File-Connection Chains:
 
 ```text
-Chain 1 (HPA -> Deployment -> CPU Request):
+[1] Traffic (Service -> Ecommerce Pods & Spread):
+  [ecommerce-svc]                     [ecommerce Pods]
+    selector: app: ecommerce        ==[A]=> labels: app: ecommerce
+    targetPort: 8080                ==[B]=> containerPort: 8080
+  [podAntiAffinity.labelSelector]     [Pod template.metadata.labels]
+    key: app, values: ["ecommerce"] ==[A]=> app: ecommerce (per hostname)
+
+[2] Config/Secret (HPA -> Deployment -> CPU Request):
   [02-ecommerce-hpa.yaml]             [01-ecommerce-antiaffinity-deploy.yaml]
     scaleTargetRef.name: ecommerce ==[C]==> metadata.name: ecommerce
     metrics: cpu 70%                        containers[0].resources.requests.cpu: 100m
 
-Chain 2 (Pod Anti-Affinity -> Self Labels):
-  [podAntiAffinity.labelSelector]     [Pod template.metadata.labels]
-    key: app, values: ["ecommerce"] ==[A]=> app: ecommerce (per hostname)
-
-Chain 3 (Service -> Ecommerce Pods):
-  [ecommerce-svc]                     [ecommerce Pods]
-    selector: app: ecommerce        ==[A]=> labels: app: ecommerce
-    targetPort: 8080                ==[B]=> containerPort: 8080
-
-Chain 4 (Dedicated Node Placement -> Worker Node):
+[3] Storage (Dedicated SSD Node Placement -> Worker Node):
   [03-customer-db-dedicated-node.yaml]  [Target Worker Node]
     toleration: workload=database       ==[D]==> Taint: workload=database:NoSchedule
     nodeAffinity: disk In [ssd]         ==[D]==> Label: disk=ssd
+
+[4] Identity (Namespace Isolation):
+  [00-namespace.yaml] -> order-system (shared boundary for Deployments, HPA & STS)
 ```
 
 ---
@@ -432,7 +433,7 @@ Memorize these fast scheduling, taint, static Pod, and HPA commands for the CKA 
 | Remove a taint from a node (trailing `-`) | `kubectl taint node worker-1 workload=database:NoSchedule-` |
 | Inspect taints on all nodes in one line | `kubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints` |
 | See why a Pod is stuck `Pending` | `kubectl describe pod <pod> -n order-system \| tail -n 15` |
-| Create an HPA imperatively in 2 seconds | `kubectl autoscale deploy ecommerce -n order-system --min=2 --max=6 --cpu-percent=70` |
+| Create an HPA imperatively in 2 seconds | `kubectl autoscale deploy ecommerce -n order-system --min=2 --max=6 --cpu=70%` |
 | Watch HPA scaling and live CPU percentages | `kubectl get hpa -n order-system -w` |
 | Inspect VPA recommendations and update mode | `kubectl describe vpa customer-db-vpa -n order-system` |
 | Find where Static Pods live on a node (via SSH) | `grep staticPodPath /var/lib/kubelet/config.yaml` |
@@ -467,8 +468,10 @@ Try solving both tasks inside `order-system` on your practice cluster before che
 ```bash
 kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
 
-# 1. Pick a node, label it, and taint it
-NODE_NAME=$(kubectl get nodes --no-headers | awk 'NR==1{print $1}')
+# 1. Pick a Worker Node (excluding control-plane), label it, and taint it
+NODE_NAME=$(kubectl get nodes \
+  --selector='!node-role.kubernetes.io/control-plane' \
+  --no-headers | awk 'NR==1{print $1}')
 kubectl label node "$NODE_NAME" tier=payment --overwrite
 kubectl taint node "$NODE_NAME" dedicated=cybercheck:NoSchedule --overwrite
 
@@ -517,7 +520,7 @@ kubectl create deploy ecommerce -n order-system \
 
 # 2. Create HPA ecommerce-hpa imperatively
 kubectl autoscale deploy ecommerce -n order-system \
-  --name=ecommerce-hpa --min=2 --max=5 --cpu-percent=70
+  --name=ecommerce-hpa --min=2 --max=5 --cpu=70%
 
 # 3. Verify HPA configuration and target Deployment
 kubectl rollout status deploy/ecommerce -n order-system

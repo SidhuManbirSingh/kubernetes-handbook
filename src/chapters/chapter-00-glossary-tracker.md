@@ -6,9 +6,9 @@ In the AI-coding era, anyone can ask an AI assistant to spit out 200 lines of Ku
 
 The hard part is **reading** what the AI generated, **tracing** how five separate YAML files connect to each other, **catching** subtle bugs before they break production, and **debugging** a live cluster when something goes wrong at 2:00 AM.
 
-That is why this handbook uses the **70 / 30 Rule**:
+That is why this handbook uses the <mark class="attn-highlight">**70 / 30 Rule**</mark>:
 
-- **70% Reading, Tracing, Auditing & Debugging:** You will trace the **4 File-Connection Chains** (Traffic, Config/Secret, Storage, and Identity), spot hidden bugs in AI-generated pull requests, and inspect live clusters.
+- **70% Reading, Tracing, Auditing & Debugging:** You will trace the **4 File-Connection Chains** (`[1] Traffic`, `[2] Config/Secret`, `[3] Storage`, and `[4] Identity`), spot hidden bugs in AI-generated pull requests, and inspect live clusters. Always <mark class="attn-highlight">validate all 4 chains independently—never trust AI YAML just because `kubectl apply` succeeds</mark>.
 - **30% Fast Imperative CLI:** For the **Certified Kubernetes Administrator (CKA)** exam, typing YAML from scratch is too slow. You will master fast `kubectl` commands to generate, patch, and verify resources in seconds.
 
 Every single chapter connects back to one real-world project: the **Online Order System** running inside a namespace called `order-system`. Companion runnable and broken YAML files live in the `labs/` folder alongside this book.
@@ -31,7 +31,7 @@ Before we dive into Day 1, keep this plain-English cheat sheet handy. You alread
 | 3 | **Worker Node** | A server (VM or physical machine) that actually runs your containers. | A kitchen station with stoves and cooks. | Hosts the running `ecommerce`, `cybercheck`, and DB Pods. |
 | 4 | **Container** | A packaged app with its own code and libraries (like Docker). | A sealed meal-prep box with everything needed inside. | Runs the `ecommerce` API or PostgreSQL process. |
 | 5 | **Pod** | The smallest unit in Kubernetes; wraps one or more tightly coupled containers. | A delivery box holding 1 main dish (plus optional sauce cup). | One running instance of `ecommerce` or `customer-db`. |
-| 6 | **Namespace** | A virtual folder inside a cluster that separates teams or apps. | Separate rooms inside one office building. | `order-system` keeps our 7 microservices isolated. |
+| 6 | **Namespace** | A virtual folder inside a cluster that separates teams or apps. | Separate rooms inside one office building. | `order-system` isolates our 7 components (6 in Week 1 + Gateway/Ingress in Week 2). |
 | 7 | **Deployment** | A manager that keeps stateless Pods running and handles rolling updates. | A shift manager ensuring 3 cashiers are always at the counter. | Runs `ecommerce`, `cybercheck`, and `shipping`. |
 | 8 | **ReplicaSet** | The helper created by a Deployment to keep an exact count of identical Pods. | A headcount checker making sure 3 cashiers stay clocked in. | Replaces a crashed `ecommerce` Pod automatically. |
 | 9 | **StatefulSet** | A manager for apps that need fixed names and dedicated disks. | Assigned numbered lockers (Locker 0, Locker 1) that never swap. | Runs `customer-db` (`D1`) and `inventory-db` (`D2`). |

@@ -32,10 +32,11 @@ spec:
     - to:                       # Rule 3: External Credit Card API (:443)
         - ipBlock:
             cidr: 0.0.0.0/0
-            except:             # Block internal/private networks!
+            except:             # Block internal/private & link-local CIDRs!
               - 10.0.0.0/8
               - 172.16.0.0/12
               - 192.168.0.0/16
+              - 169.254.0.0/16
       ports:
         - protocol: TCP
           port: 443

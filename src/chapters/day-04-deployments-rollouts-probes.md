@@ -79,7 +79,7 @@ Knowing **which probe to use when** is a classic CKA and interview topic:
 | **`readinessProbe`** | Pod stays `Running`, **NOT killed**, but `Ready` becomes `False` (`0/1`) and IP is removed from `EndpointSlices`. | App is still booting, loading cache, or temporarily overloaded / lost DB connection. |
 | **`livenessProbe`** | `kubelet` kills the container and restarts it (`Restart` count increases). | App is deadlocked (process is running, but HTTP handler hangs forever). |
 
-**Critical rule:** Never point a `livenessProbe` at a downstream database check! If `inventory-db` goes down for 10 seconds and `shipping`'s `livenessProbe` checks `inventory-db`, `kubelet` will restart every `shipping` Pod in a loop, making the outage worse. Use `readinessProbe` for dependency checks, or keep `livenessProbe` focused on the local process health.
+**Critical rule:** <mark class="attn-highlight">Never point a `livenessProbe` at a downstream database check</mark>! If `inventory-db` goes down for 10 seconds and `shipping`'s `livenessProbe` checks `inventory-db`, `kubelet` will restart every `shipping` Pod in a loop, making the outage worse. Use `readinessProbe` for dependency checks, or keep `livenessProbe` focused on the local process health.
 
 ### 3. Tuning Probe Timing Fields
 Every probe has five timing knobs:
@@ -109,7 +109,7 @@ Let us inspect the four working YAML files for `shipping` ("Ship Order") inside 
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: shipping-sa           # [CHAIN 1] Linked by Deployment spec
+  name: shipping-sa           # [CHAIN 4] Linked by Deployment spec
   namespace: order-system
   labels:
     app: shipping
@@ -120,7 +120,7 @@ metadata:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: shipping-config       # [CHAIN 3] Linked by Deployment envFrom
+  name: shipping-config       # [CHAIN 2] Linked by Deployment envFrom
   namespace: order-system
   labels:
     app: shipping
@@ -148,27 +148,27 @@ spec:
       maxUnavailable: 0       # Never drop below 3 Ready Pods
   selector:
     matchLabels:
-      app: shipping           # [CHAIN 1] Matches template.metadata.labels
+      app: shipping           # [CHAIN 4] Matches template.metadata.labels
   template:
     metadata:
       labels:
-        app: shipping         # [CHAIN 1 & 2] Matched by Deploy & Service
+        app: shipping         # [CHAIN 1 & 4] Matched by Service & Deploy
     spec:
-      serviceAccountName: shipping-sa  # [CHAIN 1] Matches 00-shipping-sa
+      serviceAccountName: shipping-sa  # [CHAIN 4] Matches 00-shipping-sa
       containers:
         - name: shipping-api
           image: python:3.12-slim
           command: ["python3", "-m", "http.server", "8082"]
           ports:
             - name: http
-              containerPort: 8082      # [CHAIN 2] Matches probes & targetPort
+              containerPort: 8082      # [CHAIN 1] Matches probes & targetPort
           envFrom:
             - configMapRef:
-                name: shipping-config  # [CHAIN 3] Matches 01-shipping-config
+                name: shipping-config  # [CHAIN 2] Matches 01-shipping-config
           startupProbe:
             httpGet:
               path: /
-              port: 8082               # [CHAIN 2] Must match containerPort
+              port: 8082               # [CHAIN 1] Must match containerPort
             periodSeconds: 5
             failureThreshold: 6        # Up to 30s to finish booting
           readinessProbe:
@@ -204,11 +204,11 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: shipping             # [CHAIN 2] Matches Pod template labels
+    app: shipping             # [CHAIN 1] Matches Pod template labels
   ports:
     - name: http
       port: 80                # Callers dial http://shipping-svc:80
-      targetPort: 8082        # [CHAIN 2] Matches containerPort: 8082
+      targetPort: 8082        # [CHAIN 1] Matches containerPort: 8082
 ```
 
 ### Rollout & Probe Connection Map
@@ -280,7 +280,7 @@ spec:
 
 1. **Bug 1 — Total Downtime Strategy (`maxUnavailable: 100%`):**
    - **Where:** `spec.strategy.rollingUpdate.maxUnavailable: 100%` with `maxSurge: 0`.
-   - **Why it breaks production:** During every rollout, Kubernetes immediately terminates **all 3** healthy `shipping` Pods before creating the new ones—turning a rolling update into a full outage!
+   - **Why it breaks production:** <mark class="attn-highlight">`maxUnavailable: 100%` with `maxSurge: 0` turns a rolling update into a full outage</mark>—Kubernetes immediately terminates all 3 healthy `shipping` Pods before creating the new ones.
    - **How to catch it fast:** Always verify `maxUnavailable` is `0` (or a small number like `1`) and `maxSurge` is at least `1` when zero downtime is required.
 
 2. **Bug 2 — `readinessProbe` Targets Wrong Port (`8080` instead of `8082`):**
@@ -289,8 +289,8 @@ spec:
    - **How to catch it fast:** Run `kubectl describe pod <pod> -n order-system` and look under `Events` for `Readiness probe failed: dial tcp ...:8080: connect: connection refused`.
 
 3. **Bug 3 — Aggressive `livenessProbe` Causes Endless `CrashLoopBackOff`:**
-   - **Where:** The container takes 8 seconds to boot (`sleep 8`), but `livenessProbe` starts after `1s`, checks every `2s`, and kills the container on `failureThreshold: 1` (at 3 seconds!).
-   - **Why it breaks production:** `kubelet` kills the container 5 seconds before it can even finish booting, trapping `shipping` in `CrashLoopBackOff` forever.
+   - **Where:** The container takes 8 seconds to boot (`sleep 8`), but `livenessProbe` starts after `1s` (`initialDelaySeconds: 1`) and has `failureThreshold: 1`. With `timeoutSeconds: 1` (default), it kills the container on the very first failure at ~1–2 seconds—before `periodSeconds: 2` even repeats.
+   - **Why it breaks production:** `kubelet` kills the container ~6 seconds before it can even finish booting, trapping `shipping` in `CrashLoopBackOff` forever.
    - **How to catch it fast:** Add a `startupProbe` (or raise `initialDelaySeconds` / `failureThreshold`), and inspect `kubectl describe pod` for `Liveness probe failed` + `Killing container`.
 
 ---

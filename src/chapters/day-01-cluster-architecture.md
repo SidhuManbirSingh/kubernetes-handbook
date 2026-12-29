@@ -133,7 +133,7 @@ When you run `kubectl apply`, your CLI converts your YAML into JSON and sends an
 2. **Authorization (Are you allowed?):** Checks **RBAC** rules to verify you have permission to create Deployments in namespace `order-system`.
 3. **Admission Control (Is this safe and valid?):** Runs mutating plugins (which might inject defaults) and validating plugins (which reject malformed YAML or insecure Pods).
 
-Only after passing all three gates does `kube-apiserver` write your Deployment into **`etcd`**. Remember this rule for the CKA exam: **`kube-apiserver` is the ONLY component in the entire cluster that talks directly to `etcd`**.
+Only after passing all three gates does `kube-apiserver` write your Deployment into **`etcd`**. Remember this rule for the CKA exam: <mark class="attn-highlight">`kube-apiserver` is the ONLY component in the entire cluster that talks directly to `etcd`</mark>.
 
 ### Step 4–5: Controllers and the Scheduler
 Once `etcd` saves the Deployment, two Control Plane brains react almost immediately:
@@ -150,7 +150,7 @@ Every Worker Node runs **`kubelet`**, which watches `kube-apiserver` for Pods as
 - **CNI (e.g., Calico or Cilium):** Creates the Pod's virtual network interface and assigns a unique cluster IP (such as `10.244.1.5`).
 - **CSI:** Attaches and mounts any requested storage volumes (used heavily by `customer-db` and `inventory-db` starting on Day 5 and Day 8).
 
-Meanwhile, **`kube-proxy`** on every Worker Node watches Services and `EndpointSlices`, updating local `iptables` or `IPVS` rules so traffic hitting `ecommerce-svc` forwards to `10.244.1.5:8080`.
+Meanwhile, **`kube-proxy`** on every Worker Node watches Services and `EndpointSlices` (preferred over legacy `Endpoints` in Kubernetes 1.33+ for scalability), updating local `iptables` or `IPVS` rules so traffic hitting `ecommerce-svc` forwards to `10.244.1.5:80`.
 
 ### Static Pods: The Bootstrap Trick
 You might wonder: *"If `kubelet` watches `kube-apiserver`, how does `kube-apiserver` itself start when a cluster boots?"*
@@ -166,6 +166,8 @@ In `kubeadm` clusters (covered on Day 19 and tested heavily on the CKA), `kubele
 ## Section D: Multi-File Code Walkthrough & Connection Map
 
 In real projects, AI tools and platform teams split resources into separate files. Let us examine the three starter files for our `ecommerce` service inside `labs/day-01/working/`.
+
+> *Note:* Today we run `nginx:1.27-alpine` on `:80` for a quick Day 1 smoke test; starting in Day 2, `ecommerce` switches to `python:3.12-slim` on `:8080` (`ecommerce-svc` `80 -> 8080`).
 
 ### File 1: `00-namespace.yaml`
 ```yaml
@@ -294,7 +296,7 @@ spec:
 
 1. **Bug 1 — Traffic Chain Broken (`selector` vs `labels` mismatch):**
    - **Where:** `Service.spec.selector` says `app: ecommerce-web`, while the Deployment's `template.metadata.labels` says `app: ecommerce`.
-   - **Why it breaks production:** Both the Deployment and Service apply without any error! However, the Service finds **zero matching Pods**, so its `EndpointSlice` stays completely empty. Every order request to `ecommerce-svc` fails with `Connection refused` or `503`.
+   - **Why it breaks production:** <mark class="attn-highlight">Both the Deployment and Service apply without any error, yet the `EndpointSlice` stays empty</mark>. Every order request to `ecommerce-svc` fails with `Connection refused` or `503`.
    - **How to catch it fast:** Run `kubectl get endpointslices -n order-system` (or `kubectl describe svc ecommerce-svc -n order-system` and check the `Endpoints:` line). If it says `<none>`, your labels do not match.
 
 2. **Bug 2 — Traffic Chain Broken (`targetPort` vs `containerPort` mismatch):**

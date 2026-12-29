@@ -1,14 +1,14 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: customer-db-headless  # [CHAIN 2] Must match STS spec.serviceName!
+  name: customer-db-headless  # [CHAIN 1] Must match STS spec.serviceName!
   namespace: order-system
   labels:
     app: customer-db
 spec:
   clusterIP: None             # Headless! Returns direct Pod DNS records
   selector:
-    app: customer-db          # [CHAIN 2] Matches customer-db Pod labels
+    app: customer-db          # [CHAIN 1] Matches customer-db Pod labels
   ports:
     - name: postgres
       port: 5432
