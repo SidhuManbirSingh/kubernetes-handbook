@@ -370,160 +370,54 @@ Keep this unified Week 2 Networking & Storage troubleshooting matrix handy for f
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Solve both troubleshooting tasks in `order-system` before checking the solutions.
+Solve both troubleshooting tasks inside `order-system` before expanding the solutions.
 
-### Task 1: Fix Broken Storage, Scheduling Label & Service Port Wiring (Target: 9 Minutes)
-- **Context:** In `order-system`, `inventory-db` is stuck `Pending` because its PVC `inv-data` references `storageClassName: standard-hdd` instead of `fast-ssd`, `customer-db` is stuck `Pending` waiting for a node labeled `disk=ssd`, and `ecommerce-svc` forwards traffic to `targetPort: 80` instead of `8080`.
-- **Requirements:**
-  1. Recreate `inv-data` PVC in `order-system` using `storageClassName: fast-ssd` (`ReadWriteOnce`, `5Gi`)—remember <mark class="attn-highlight">spec.storageClassName is immutable on an existing PVC</mark>!
-  2. Label a schedulable node in your cluster with `disk=ssd` so `customer-db`'s `nodeAffinity` (`disk In [ssd]`) can schedule.
-  3. Patch `ecommerce-svc` in `order-system` so `targetPort` is `8080`.
-  4. Verify `inv-data` uses `fast-ssd`, your node shows `disk=ssd`, and `ecommerce-svc` shows `TargetPort: 8080/TCP`.
-
-### Task 2: Fix `order-httproute` Backend Port & Blocked `cybercheck` Zero-Trust Arrow (Target: 9 Minutes)
-- **Context:** External HTTPS requests to `orders.example.com` fail with `503` because `order-httproute` points `backendRefs[0].port` to `8080` instead of `ecommerce-svc` port `80`. At the same time, `cybercheck` (`app: cybercheck`) in `order-system` cannot resolve `customer-db-headless` or reach the external Credit Card Company API (`:443`) because `cybercheck-egress` is missing CoreDNS (`:53`) and `customer-db-ingress` only allows `app: shipping`.
-- **Requirements:**
-  1. Update `order-httproute` in `order-system` so `backendRefs[0]` routes `orders.example.com` (`/`, `PathPrefix`) to `ecommerce-svc` on port `80` (attaching to `order-gateway`, `sectionName: https`).
-  2. Update `cybercheck-egress` in `order-system` to allow `UDP` and `TCP` port `53` to `kube-system` Pods matching `k8s-app: kube-dns`, plus `TCP :5432` to `app: customer-db` and `TCP :443` to `0.0.0.0/0` (excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`).
-  3. Update `customer-db-ingress` in `order-system` so **both** `app: cybercheck` and `app: shipping` can reach `TCP :5432`.
-
----
+### Task 1: Fix a Stuck `Pending` Pod and Empty Service Endpoints (Target: 4 Minutes)
+- In `order-system`, Deployment `inventory-db` is `Pending` due to an unmatched `nodeSelector` (`disk=nvme`) while worker nodes carry `disk=ssd`.
+- Service `inventory-svc` has empty `EndpointSlices` because its selector points to `app=inv-db` instead of `app=inventory-db`.
+- Fix both so the Pod runs and `inventory-svc` has a ready endpoint.
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Replace inv-data PVC (storageClassName is immutable, so delete & recreate)
-kubectl delete pvc inv-data -n order-system --ignore-not-found
-kubectl apply -f - <<EOF
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: inv-data
-  namespace: order-system
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: fast-ssd
-  resources:
-    requests:
-      storage: 5Gi
-EOF
+kubectl edit deploy/inventory-db -n order-system
+# Change spec.template.spec.nodeSelector.disk from nvme to ssd
 
-# 2. Label a Worker Node (excluding control-plane) with disk=ssd
-NODE_NAME=$(kubectl get nodes \
-  --selector='!node-role.kubernetes.io/control-plane' \
-  --no-headers | awk 'NR==1{print $1}')
-kubectl label node "$NODE_NAME" disk=ssd --overwrite
+kubectl edit svc/inventory-svc -n order-system
+# Change spec.selector.app from inv-db to inventory-db
 
-# 3. Patch ecommerce-svc targetPort from 80 to 8080
-kubectl patch svc ecommerce-svc -n order-system --type='json' \
-  -p='[{"op": "replace", "path": "/spec/ports/0/targetPort", "value": 8080}]'
-
-# 4. Verify storage, node label, and Service wiring
-kubectl get pvc inv-data -n order-system
-kubectl get nodes -l disk=ssd
-kubectl describe svc ecommerce-svc -n order-system
+# Verify
+kubectl get pod,endpointslices -n order-system -l app=inventory-db
 ```
+
+**Tip:** Always check `kubectl describe pod` Events first for `Pending` pods and `kubectl get endpointslices` for dead Services.
+
 </div>
+
+### Task 2: Unblock DNS Egress & Fix `HTTPRoute` Backend Port (Target: 4 Minutes)
+- Pod `cybercheck` in `order-system` cannot resolve `inventory-svc` because its `NetworkPolicy` `cybercheck-egress` lacks port `53`.
+- `HTTPRoute` `order-httproute` points to `ecommerce-svc` on port `8080`, whereas `ecommerce-svc` listens on port `80`.
+- Update both resources and confirm healthy status.
+
+### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Fix order-httproute backendRefs port (8080 -> 80) + Zero-Trust NetPols
-kubectl apply -f - <<EOF
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: order-httproute
-  namespace: order-system
-spec:
-  parentRefs:
-    - name: order-gateway
-      sectionName: https
-  hostnames:
-    - "orders.example.com"
-  rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - name: ecommerce-svc
-          port: 80
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: cybercheck-egress
-  namespace: order-system
-spec:
-  podSelector:
-    matchLabels:
-      app: cybercheck
-  policyTypes:
-    - Egress
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
-    - to:
-        - podSelector:
-            matchLabels:
-              app: customer-db
-      ports:
-        - protocol: TCP
-          port: 5432
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 10.0.0.0/8
-              - 172.16.0.0/12
-              - 192.168.0.0/16
-              - 169.254.0.0/16
-      ports:
-        - protocol: TCP
-          port: 443
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: customer-db-ingress
-  namespace: order-system
-spec:
-  podSelector:
-    matchLabels:
-      app: customer-db
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app: cybercheck
-        - podSelector:
-            matchLabels:
-              app: shipping
-      ports:
-        - protocol: TCP
-          port: 5432
-EOF
+kubectl edit netpol cybercheck-egress -n order-system
+# Add an egress rule allowing UDP and TCP port 53
 
-# 2. Verify HTTPRoute and NetworkPolicies
+kubectl edit httproute order-httproute -n order-system
+# Change backendRefs[0].port from 8080 to 80
+
+# Verify
 kubectl describe httproute order-httproute -n order-system
-kubectl describe netpol cybercheck-egress customer-db-ingress -n order-system
 ```
+
+**Tip:** In multi-layer outages, trace bottom-up: Pod status → Service endpoints → NetworkPolicy (including DNS 53) → Gateway/Ingress route.
+
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q16`), **cka-004** (`Q15`), **cka-005** (`Q10`), or **cka-006** (`Q10`).

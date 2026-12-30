@@ -283,22 +283,18 @@ sudo journalctl -u kubelet -n 40 --no-pager
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in your practice cluster before checking the solutions.
+Complete both tasks on a `kubeadm` control-plane node before checking the solutions.
 
-### Task 1: Take and Verify an `etcd` Snapshot Backup (Target: 5 Minutes)
-- **Context:** Before a major maintenance window on `order-system`, capture a verified `etcd` backup.
-- **Requirements:**
-  1. Inspect `/etc/kubernetes/manifests/etcd.yaml` to confirm the exact `--cacert`, `--cert`, `--key`, and `--listen-client-urls` values.
-  2. Save a snapshot of `etcd` to `/opt/order-system-snapshot.db`.
-  3. Verify the snapshot status table and save the output to `/tmp/etcd-snapshot-status.txt`.
+### Task 1: Save & Verify an `etcd` Snapshot Backup (Target: 4 Minutes)
+- Inspect `/etc/kubernetes/manifests/etcd.yaml` for the TLS cert paths and client port.
+- Save a snapshot of the running `etcd` cluster to `/opt/etcd-backup.db`.
+- Verify the snapshot integrity with `etcdutl snapshot status`.
 
-### Task 2: Disaster Recovery Restore of `order-system` (Target: 8 Minutes)
-- **Context:** Simulate an accidental deletion of `order-backup-marker` in `order-system` after the snapshot was taken, then restore it.
-- **Requirements:**
-  0. *(Self-study simulation)* Apply `labs/day-20/working/order-system-state-marker.yaml` before Task 1's snapshot, then delete the marker (`kubectl delete configmap order-backup-marker -n order-system`) to simulate disaster.
-  1. Restore `/opt/order-system-snapshot.db` into `/var/lib/etcd-restored` using `etcdutl snapshot restore`.
-  2. Run `sudo grep -n "path:" /etc/kubernetes/manifests/etcd.yaml` to locate the exact `etcd-data` line, then update **only** `hostPath.path` to `/var/lib/etcd-restored` (keep `mountPath` and `--data-dir` as `/var/lib/etcd`).
-  3. Wait for `etcd` and `kube-apiserver` to restart cleanly, then verify `kubectl get configmap order-backup-marker -n order-system` is restored.
+### Task 2: Restore `etcd` Snapshot to a Fresh `--data-dir` (Target: 5 Minutes)
+- Restore `/opt/etcd-backup.db` offline into `/var/lib/etcd-restored` using `etcdutl`.
+- Edit `/etc/kubernetes/manifests/etcd.yaml` so **only** the `etcd-data` volume's
+  `hostPath.path` points to `/var/lib/etcd-restored`.
+- Confirm `etcd` and `kube-apiserver` restart cleanly and serve requests.
 
 ---
 
@@ -308,46 +304,37 @@ Complete both tasks in your practice cluster before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Confirm cert paths and endpoint
-sudo grep -E "listen-client-urls|trusted-ca-file|cert-file|key-file" \
-  /etc/kubernetes/manifests/etcd.yaml
-
-# 2. Save snapshot
 sudo ETCDCTL_API=3 etcdctl \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key \
-  snapshot save /opt/order-system-snapshot.db
+  snapshot save /opt/etcd-backup.db
 
-# 3. Verify snapshot status
-sudo etcdutl --write-out=table snapshot status \
-  /opt/order-system-snapshot.db > /tmp/etcd-snapshot-status.txt
-cat /tmp/etcd-snapshot-status.txt
+# Verify (expected: hash, revision, total keys, total size table)
+sudo etcdutl snapshot status /opt/etcd-backup.db --write-out=table
 ```
+
+**Tip:** Remember port `2379` is the `etcd` client port (snapshots & apiserver);
+port `2380` is peer-to-peer only—one of the most common CKA broken-cluster bugs.
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 0. Self-study simulation: delete the marker after taking Task 1's snapshot
-kubectl delete configmap order-backup-marker -n order-system
-
-# 1. Restore snapshot into new directory
-sudo etcdutl snapshot restore /opt/order-system-snapshot.db \
+sudo etcdutl snapshot restore /opt/etcd-backup.db \
   --data-dir=/var/lib/etcd-restored
+sudo vi /etc/kubernetes/manifests/etcd.yaml
+# Under spec.volumes (name: etcd-data), change hostPath.path to:
+#   /var/lib/etcd-restored   (keep mountPath & --data-dir as /var/lib/etcd)
 
-# 2. Inspect exact path: lines, then update ONLY hostPath.path
-sudo grep -n "path:" /etc/kubernetes/manifests/etcd.yaml
-# (Keep --data-dir and volumeMounts.mountPath as /var/lib/etcd!)
-sudo sed -i \
-  's|^\([[:space:]]*\)path: /var/lib/etcd$|\1path: /var/lib/etcd-restored|' \
-  /etc/kubernetes/manifests/etcd.yaml
-
-# 3. Watch container restart via crictl, then verify kube-apiserver & order-system
-sudo crictl ps | grep -E "etcd|kube-apiserver"
-kubectl get pods -n kube-system
-kubectl get configmap order-backup-marker -n order-system
+# Verify (expected: etcd & kube-apiserver Running; Nodes Ready)
+sudo crictl ps | grep -E "etcd|kube-apiserver" && kubectl get nodes
 ```
+
+**Tip:** Never overwrite `/var/lib/etcd` in place; restoring to a fresh directory
+lets `kubelet` safely swap `etcd` with zero risk of corrupting the old data.
 </div>
+
+> **Practice Live (Node-SSH Required):** `etcdutl` and `/etc/kubernetes/manifests/` cannot run inside k3d/CK-X; follow `CKA-2026-Practice-Bank/node-admin-drills/README.md` (Drills 3 & 4B) or **Handbook Part III Question Bank 4**.

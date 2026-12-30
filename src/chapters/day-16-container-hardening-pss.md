@@ -316,22 +316,22 @@ k apply --dry-run=server -f shipping.yaml
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Solve both tasks in your practice cluster before checking the solutions.
+Complete both tasks under exam time pressure before checking the solutions.
 
-### Task 1: Namespace Pod Security Standards Enforcement (Target: 6 Minutes)
-- **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Label `order-system` so Pod Security Admission **enforces** `restricted`, **audits** `restricted`, and **warns** `restricted`.
-  2. Attempt to create a Pod named `bad-root-pod` in `order-system` using `nginx:1.27-alpine` with no `securityContext`. Confirm that Admission Control rejects it.
-  3. Save the exact rejection error message to `/tmp/psa-error.txt`.
+### Task 1: Enforce `restricted` Pod Security Standard (Target: 3 Minutes)
+- **Namespace:** `secure-app` (create if missing).
+- Label `secure-app` to **enforce**, **audit**, and **warn** the `restricted` PSS profile.
+- Test with a bare `nginx:1.27-alpine` Pod named `bad-pod` and confirm Admission Control
+  rejects it with `Forbidden`.
 
-### Task 2: Hardened Non-Root Pod With Read-Only Filesystem (Target: 8 Minutes)
-- **Namespace:** `order-system` (with `restricted` PSS active).
-- **Requirements:**
-  1. Create a Pod named `hardened-shipping` in `order-system` using image `nginxinc/nginx-unprivileged:1.27-alpine` on port `8082`.
-  2. Configure Pod-level `securityContext`: `runAsNonRoot: true`, `runAsUser: 10001`, `runAsGroup: 10001`, `fsGroup: 10001`, and `seccompProfile.type: RuntimeDefault`.
-  3. Configure container-level `securityContext`: `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, and `capabilities.drop: ["ALL"]`.
-  4. Mount `emptyDir` volumes at `/tmp`, `/var/cache/nginx`, and `/var/run` so the Pod reaches `Running` (`1/1 Ready`).
+### Task 2: Deploy a `restricted`-Compliant Hardened Pod (Target: 5 Minutes)
+- **Namespace:** `secure-app`.
+- Create Pod `hardened-web` using `nginxinc/nginx-unprivileged:1.27-alpine` (port `8080`).
+- Set Pod `securityContext`: `runAsNonRoot: true`, `runAsUser: 10001`,
+  `seccompProfile.type: RuntimeDefault`.
+- Set container `securityContext`: `allowPrivilegeEscalation: false`,
+  `readOnlyRootFilesystem: true`, `capabilities.drop: ["ALL"]`, with writable `emptyDir`
+  mounts at `/tmp`, `/var/cache/nginx`, and `/var/run`.
 
 ---
 
@@ -341,19 +341,18 @@ Solve both tasks in your practice cluster before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl label ns order-system \
+kubectl create ns secure-app
+kubectl label ns secure-app \
   pod-security.kubernetes.io/enforce=restricted \
   pod-security.kubernetes.io/audit=restricted \
   pod-security.kubernetes.io/warn=restricted --overwrite
 
-# Attempt insecure Pod and capture the Admission Control rejection
-kubectl run bad-root-pod -n order-system \
-  --image=nginx:1.27-alpine 2> /tmp/psa-error.txt || true
-cat /tmp/psa-error.txt
-# Expected: Error from server (Forbidden): pods "bad-root-pod" is forbidden:
-# violates PodSecurity "restricted:latest"...
+# Verify (expected: Forbidden violating PodSecurity "restricted:latest")
+kubectl run bad-pod -n secure-app --image=nginx:1.27-alpine --dry-run=server
 ```
+
+**Tip:** Use `--dry-run=server` to test Pod Security Admission rules instantly without
+writing failed objects or cluttering your namespace.
 </div>
 
 <div class="callout-solution">
@@ -364,47 +363,40 @@ cat <<'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Pod
 metadata:
-  name: hardened-shipping
-  namespace: order-system
+  name: hardened-web
+  namespace: secure-app
 spec:
   securityContext:
     runAsNonRoot: true
     runAsUser: 10001
-    runAsGroup: 10001
-    fsGroup: 10001
     seccompProfile:
       type: RuntimeDefault
   containers:
-    - name: shipping
+    - name: web
       image: nginxinc/nginx-unprivileged:1.27-alpine
       ports:
-        - containerPort: 8082
+        - containerPort: 8080
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
         capabilities:
           drop: ["ALL"]
       volumeMounts:
-        - name: tmp
-          mountPath: /tmp
-        - name: cache
-          mountPath: /var/cache/nginx
-        - name: run
-          mountPath: /var/run
+        - { name: tmp, mountPath: /tmp }
+        - { name: cache, mountPath: /var/cache/nginx }
+        - { name: run, mountPath: /var/run }
   volumes:
-    - name: tmp
-      emptyDir: {}
-    - name: cache
-      emptyDir: {}
-    - name: run
-      emptyDir: {}
+    - { name: tmp, emptyDir: {} }
+    - { name: cache, emptyDir: {} }
+    - { name: run, emptyDir: {} }
 EOF
 
-# Verification
-kubectl wait --for=condition=Ready pod/hardened-shipping -n order-system --timeout=60s
-kubectl exec -n order-system hardened-shipping -- id
-# Expected: uid=10001 gid=10001 groups=10001
-kubectl exec -n order-system hardened-shipping -- touch /should-fail 2>&1 || true
-# Expected: touch: /should-fail: Read-only file system
+# Verify (expected: Running, 1/1 Ready)
+kubectl get pod hardened-web -n secure-app -w
 ```
+
+**Tip:** `restricted` PSS checks four fields every time: `runAsNonRoot: true`,
+`allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, and `seccompProfile`.
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and practice security hardening in **CKA 2026 Real-Exam Mock #1 (`cka-003`) Q14** (TLS config & hardening); also see `platformlab` Ex 20 (`M1-Q11`, `M2-Q13`) for PSS drills.

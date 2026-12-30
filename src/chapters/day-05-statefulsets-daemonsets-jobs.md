@@ -440,22 +440,21 @@ spec:
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in `order-system` before checking the solutions.
+Complete both timed tasks **before** checking the solutions.
 
-### Task 1: Create and Manually Trigger the `nightly-stock-audit` CronJob (Target: 7 Minutes)
+### Task 1: Headless Service & StatefulSet (Target: 5 Minutes)
+- **Namespace:** `order-system` (create it if missing).
+- **Requirements:**
+  1. Create a headless Service named `cache-svc` (`clusterIP: None`) selecting `app: cache` on port `6379`.
+  2. Create a StatefulSet named `cache` with `2` replicas, `serviceName: cache-svc`, and image `redis:7-alpine`.
+  3. Confirm Pods come up in order as `cache-0` and `cache-1`.
+
+### Task 2: One-Shot Batch Job (Target: 4 Minutes)
 - **Namespace:** `order-system`.
 - **Requirements:**
-  1. Create a CronJob named `nightly-stock-audit` using image `busybox:1.36` that runs every day at `02:00` (`0 2 * * *`) and executes `sh -c "echo 'Stock Audit OK' && date"`.
-  2. Set `concurrencyPolicy: Forbid` and `successfulJobsHistoryLimit: 3`.
-  3. Trigger a manual Job named `audit-now` directly from `cronjob/nightly-stock-audit` so you can verify it runs cleanly right now.
-  4. Save the output logs of `job/audit-now` to `/tmp/audit-now.log`.
-
-### Task 2: Deploy a Node-Wide Log Agent DaemonSet (Target: 7 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Create a DaemonSet named `node-log-agent` using image `busybox:1.36` running `sleep 3600`.
-  2. Label the Pods `app: node-log-agent`.
-  3. Verify that the number of `READY` DaemonSet Pods equals the number of schedulable Worker Nodes in your cluster.
+  1. Create a Job named `cleanup-job` using image `busybox:1.36`.
+  2. Run command `sh -c "echo cleanup complete"` with `completions: 1` and `backoffLimit: 3`.
+  3. Verify the Job reports `Complete` and inspect its Pod log.
 
 ---
 
@@ -465,65 +464,50 @@ Complete both tasks in `order-system` before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1-2. Generate CronJob YAML, add concurrencyPolicy & history limit, and apply
-cat <<'EOF' | kubectl apply -f -
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: nightly-stock-audit
-  namespace: order-system
+cat << 'EOF' | kubectl apply -f -
+apiVersion: v1
+kind: Service
+metadata: { name: cache-svc, namespace: order-system }
 spec:
-  schedule: "0 2 * * *"
-  concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 3
-  jobTemplate:
+  clusterIP: None
+  selector: { app: cache }
+  ports: [{ port: 6379, targetPort: 6379 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: cache, namespace: order-system }
+spec:
+  serviceName: cache-svc
+  replicas: 2
+  selector: { matchLabels: { app: cache } }
+  template:
+    metadata: { labels: { app: cache } }
     spec:
-      template:
-        spec:
-          restartPolicy: OnFailure
-          containers:
-            - name: stock-auditor
-              image: busybox:1.36
-              command: ["sh", "-c", "echo 'Stock Audit OK' && date"]
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports: [{ containerPort: 6379 }]
 EOF
-
-# 3. Trigger manual Job immediately
-kubectl create job --from=cronjob/nightly-stock-audit audit-now -n order-system
-kubectl wait --for=condition=complete job/audit-now -n order-system --timeout=60s
-
-# 4. Save logs to /tmp/audit-now.log
-kubectl logs job/audit-now -n order-system > /tmp/audit-now.log
-cat /tmp/audit-now.log
 ```
+
+Verify: `kubectl get sts,pods -n order-system -l app=cache`
+
+*Tip: Stable DNS names follow `<pod>.<service>.<namespace>.svc.cluster.local` (e.g., `cache-0.cache-svc.order-system.svc.cluster.local`).*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-cat <<'EOF' | kubectl apply -f -
-apiVersion: apps/v1
-kind: DaemonSet
-metadata:
-  name: node-log-agent
-  namespace: order-system
-spec:
-  selector:
-    matchLabels:
-      app: node-log-agent
-  template:
-    metadata:
-      labels:
-        app: node-log-agent
-    spec:
-      containers:
-        - name: agent
-          image: busybox:1.36
-          command: ["sleep", "3600"]
-EOF
-
-# Verify DESIRED == READY across Worker Nodes
-kubectl get ds node-log-agent -n order-system
-kubectl get pods -n order-system -l app=node-log-agent -o wide
+kubectl create job cleanup-job -n order-system --image=busybox:1.36 \
+  --dry-run=client -o yaml -- sh -c "echo cleanup complete" > /tmp/job.yaml
+# Add backoffLimit: 3 and completions: 1 under spec: in /tmp/job.yaml
+kubectl apply -f /tmp/job.yaml
 ```
+
+Verify: `kubectl get job cleanup-job -n order-system && kubectl logs job/cleanup-job -n order-system`
+
+*Tip: Generate Job YAML with `--dry-run=client -o yaml` first so `restartPolicy: Never` is pre-filled correctly.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-004 Q4** (Headless Service & StatefulSet), **cka-006 Q4** (`cache-svc` STS), and **cka-004 Q5** (`cleanup-job`).

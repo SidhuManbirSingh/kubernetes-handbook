@@ -308,22 +308,21 @@ spec:
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks inside `order-system` before checking the solutions.
+Complete both timed tasks **before** checking the solutions.
 
-### Task 1: Create and Volume-Mount a Secret Without `env` Exposure (Target: 8 Minutes)
-- **Namespace:** `order-system`.
+### Task 1: ConfigMap & Secret Injection via `envFrom` (Target: 4 Minutes)
+- **Namespace:** `q01-config` (create it if missing).
 - **Requirements:**
-  1. Imperatively create a Secret named `payment-token` with key `TOKEN=pay_secret_777`.
-  2. Create a Pod named `token-reader` using image `busybox:1.36` running `sleep 3600`.
-  3. Mount `payment-token` as a read-only volume at `/etc/pay` (do **not** expose it as an environment variable).
-  4. Verify `cat /etc/pay/TOKEN` prints `pay_secret_777` and `env` does **not** contain `pay_secret_777`.
+  1. Create ConfigMap `app-config` with `APP_MODE=prod`.
+  2. Create Secret `db-creds` with `DB_PASS=s3cr3t`.
+  3. Create Pod `cfg-pod` (`busybox:1.36`, `sleep 3600`) injecting both via `envFrom`.
 
-### Task 2: Harden a Pod with `securityContext` & `immutable` ConfigMap (Target: 7 Minutes)
-- **Namespace:** `order-system`.
+### Task 2: Hardened Non-Root Pod `securityContext` (Target: 5 Minutes)
+- **Namespace:** `order-system` (create it if missing).
 - **Requirements:**
-  1. Create an **immutable** ConfigMap named `hardened-cfg` with `MODE=strict`.
-  2. Create a Pod named `hardened-app` (`busybox:1.36`, `sleep 3600`) that injects `hardened-cfg` via `envFrom`, sets `automountServiceAccountToken: false`, runs as user `10001` (`runAsNonRoot: true`), and sets `allowPrivilegeEscalation: false` + `readOnlyRootFilesystem: true`.
-  3. Verify `id` inside `hardened-app` reports `uid=10001` and `ls /var/run/secrets` does not exist.
+  1. Create Pod `hardened-app` (`busybox:1.36`, `sleep 3600`) with `automountServiceAccountToken: false`.
+  2. Set Pod-level `runAsNonRoot: true` and `runAsUser: 10001`.
+  3. Set container-level `allowPrivilegeEscalation: false` and `readOnlyRootFilesystem: true`.
 
 ---
 
@@ -333,62 +332,37 @@ Complete both tasks inside `order-system` before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Create Secret imperatively
-kubectl create secret generic payment-token -n order-system \
-  --from-literal=TOKEN=pay_secret_777
-
-# 2-3. Create Pod mounting Secret as volume at /etc/pay
-cat <<'EOF' | kubectl apply -f -
+kubectl create ns q01-config
+kubectl create cm app-config -n q01-config --from-literal=APP_MODE=prod
+kubectl create secret generic db-creds -n q01-config --from-literal=DB_PASS=s3cr3t
+cat << 'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Pod
-metadata:
-  name: token-reader
-  namespace: order-system
+metadata: { name: cfg-pod, namespace: q01-config }
 spec:
   containers:
-    - name: reader
+    - name: app
       image: busybox:1.36
       command: ["sleep", "3600"]
-      volumeMounts:
-        - name: tok-vol
-          mountPath: /etc/pay
-          readOnly: true
-  volumes:
-    - name: tok-vol
-      secret:
-        secretName: payment-token
+      envFrom:
+        - configMapRef: { name: app-config }
+        - secretRef: { name: db-creds }
 EOF
-
-# 4. Verify file exists and env is clean
-kubectl wait --for=condition=Ready pod/token-reader -n order-system --timeout=60s
-kubectl exec token-reader -n order-system -- cat /etc/pay/TOKEN
-kubectl exec token-reader -n order-system -- env | grep -c pay_secret_777 || true
 ```
+
+Verify: `kubectl exec cfg-pod -n q01-config -- env | grep -E "APP_MODE|DB_PASS"`
+
+*Tip: Avoid hardcoding secret values in YAML files—always create Secrets imperatively with `--from-literal`.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create immutable ConfigMap
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: hardened-cfg
-  namespace: order-system
-immutable: true
-data:
-  MODE: strict
-EOF
-
-# 2. Create hardened Pod
-cat <<'EOF' | kubectl apply -f -
+cat << 'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Pod
-metadata:
-  name: hardened-app
-  namespace: order-system
+metadata: { name: hardened-app, namespace: order-system }
 spec:
   automountServiceAccountToken: false
   securityContext:
@@ -398,17 +372,15 @@ spec:
     - name: app
       image: busybox:1.36
       command: ["sleep", "3600"]
-      envFrom:
-        - configMapRef:
-            name: hardened-cfg
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
 EOF
-
-# 3. Verify UID 10001 and no mounted SA token
-kubectl wait --for=condition=Ready pod/hardened-app -n order-system --timeout=60s
-kubectl exec hardened-app -n order-system -- id
-kubectl exec hardened-app -n order-system -- ls /var/run/secrets 2>&1 || true
 ```
+
+Verify: `kubectl exec hardened-app -n order-system -- id`
+
+*Tip: Setting `readOnlyRootFilesystem: true` blocks runtime binary tampering—mount an `emptyDir` if the app needs `/tmp`.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-004 Q1** (ConfigMap/Secret), **cka-002 Q6** (Pod Security), and **cka-003 Q15** (RBAC).

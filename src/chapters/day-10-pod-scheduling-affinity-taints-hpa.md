@@ -442,89 +442,64 @@ Memorize these fast scheduling, taint, static Pod, and HPA commands for the CKA 
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Try solving both tasks inside `order-system` on your practice cluster before checking the solutions.
+Solve both tasks on your practice cluster before expanding the solutions.
 
-### Task 1: Taint, Label & Dedicated Node Scheduling (Target: 8 Minutes)
-- **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Pick one Worker Node in your cluster (check `kubectl get nodes`), label it `tier=payment`, and taint it with `dedicated=cybercheck:NoSchedule`. (If using a single-node `minikube` or `kind` cluster, use that node and remove the taint afterward so other labs keep scheduling.)
-  2. Deploy a Pod named `cybercheck-pod` in `order-system` using `nginx:1.27-alpine` (`containerPort: 8081`) that **tolerates** `dedicated=cybercheck:NoSchedule` AND uses **`nodeSelector`** `tier: payment` to land specifically on that node.
-  3. Verify `cybercheck-pod` is `Running` on the labeled node, then remove the taint from the node when done if on a single-node lab.
-
-### Task 2: Imperative `HPA` & `podAntiAffinity` Spread (Target: 7 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Create a Deployment named `ecommerce` in `order-system` with `2` replicas, image `nginx:1.27-alpine`, port `8080`, `requests.cpu=100m`, and `requests.memory=128Mi`.
-  2. Create a `HorizontalPodAutoscaler` named `ecommerce-hpa` targeting `Deployment/ecommerce` with `min=2`, `max=5`, and target CPU utilization `70%`.
-  3. Verify `kubectl get hpa ecommerce-hpa -n order-system` shows `TARGETS: <val>/70%` (or `<unknown>/70%` only if Metrics Server is not installed in your local cluster) and `MINPODS: 2`, `MAXPODS: 5`.
-
----
+### Task 1: Taint a Worker Node and Schedule a Tolerating Pod (Target: 4 Minutes)
+- Taint worker node `worker-01` with `dedicated=payments:NoSchedule`.
+- Create a Pod named `payments-pod` (`nginx:1.27-alpine`) in `order-system` with a matching toleration.
+- Confirm the Pod schedules onto `worker-01`.
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-
-# 1. Pick a Worker Node (excluding control-plane), label it, and taint it
-NODE_NAME=$(kubectl get nodes \
-  --selector='!node-role.kubernetes.io/control-plane' \
-  --no-headers | awk 'NR==1{print $1}')
-kubectl label node "$NODE_NAME" tier=payment --overwrite
-kubectl taint node "$NODE_NAME" dedicated=cybercheck:NoSchedule --overwrite
-
-# 2. Deploy cybercheck-pod with Toleration + nodeSelector
-cat <<'EOF' | kubectl apply -f -
+kubectl taint nodes worker-01 dedicated=payments:NoSchedule
+kubectl apply -f - <<'EOF'
 apiVersion: v1
 kind: Pod
 metadata:
-  name: cybercheck-pod
+  name: payments-pod
   namespace: order-system
 spec:
-  nodeSelector:
-    tier: payment
   tolerations:
-    - key: "dedicated"
-      operator: "Equal"
-      value: "cybercheck"
-      effect: "NoSchedule"
+    - key: dedicated
+      operator: Equal
+      value: payments
+      effect: NoSchedule
   containers:
-    - name: cybercheck-api
+    - name: nginx
       image: nginx:1.27-alpine
-      ports:
-        - containerPort: 8081
 EOF
 
-# 3. Verify Running & node placement
-kubectl wait --for=condition=Ready pod/cybercheck-pod -n order-system --timeout=60s
-kubectl get pod cybercheck-pod -n order-system -o wide
-
-# Clean up taint if testing on a single-node cluster:
-# kubectl taint node "$NODE_NAME" dedicated=cybercheck:NoSchedule-
+# Verify
+kubectl get pod payments-pod -n order-system -o wide
 ```
+
+**Tip:** A toleration *allows* scheduling on a tainted node—pair it with `nodeSelector` or `nodeAffinity` if you must *force* placement there.
+
 </div>
+
+### Task 2: Create an `autoscaling/v2` HorizontalPodAutoscaler (Target: 3 Minutes)
+- Ensure Deployment `ecommerce` in `order-system` has a CPU request (e.g., `100m`).
+- Create an HPA named `ecommerce-hpa` targeting `ecommerce` with `minReplicas: 2`, `maxReplicas: 5`, and target CPU utilization `70%`.
+- Verify the HPA object and target metrics status.
+
+### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create ecommerce Deployment with requests.cpu set (required by HPA!)
-kubectl create deploy ecommerce -n order-system \
-  --image=nginx:1.27-alpine --replicas=2 --port=8080 \
-  --dry-run=client -o yaml | \
-  kubectl set resources --local -f - \
-    --requests=cpu=100m,memory=128Mi -o yaml | \
-  kubectl apply -f -
-
-# 2. Create HPA ecommerce-hpa imperatively
-kubectl autoscale deploy ecommerce -n order-system \
+kubectl set resources deploy/ecommerce -n order-system --requests=cpu=100m
+kubectl autoscale deploy/ecommerce -n order-system \
   --name=ecommerce-hpa --min=2 --max=5 --cpu=70%
 
-# 3. Verify HPA configuration and target Deployment
-kubectl rollout status deploy/ecommerce -n order-system
+# Verify
 kubectl get hpa ecommerce-hpa -n order-system
-kubectl describe hpa ecommerce-hpa -n order-system
 ```
+
+**Tip:** `kubectl autoscale` generates a clean `autoscaling/v2` HPA directly; add `behavior.scaleDown` via `kubectl edit hpa` only if asked.
+
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q5`, `Q9`), **cka-004** (`Q7`), or **cka-006** (`Q7`, `Q9`).

@@ -412,36 +412,23 @@ k config use-context alice-order
 
 ---
 
-## Section G: End-of-Day CKA Practice Exam Questions (3 Tasks)
+## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete all three tasks in a practice cluster before checking the solutions.
+Complete both tasks under exam time pressure before checking the solutions.
 
-### Task 1: Least-Privilege ServiceAccount & Role Chain (Target: 6 Minutes)
+### Task 1: Namespace-Scoped RBAC for a ServiceAccount (Target: 4 Minutes)
+- **Namespace:** `audit-ops` (create if missing).
+- Create ServiceAccount `log-reader` in `audit-ops`.
+- Create Role `pod-log-reader` allowing `get` and `list` on `pods` and `get` on `pods/log`.
+- Bind `log-reader` to `pod-log-reader` with RoleBinding `log-reader-binding`.
+
+### Task 2: ClusterRole Scoped via RoleBinding vs ClusterRoleBinding (Target: 5 Minutes)
 - **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Create a Secret named `cc-api-creds` in `order-system` with key `API_KEY=test-secret-123`.
-  2. Create a ServiceAccount named `cybercheck-sa` in `order-system`.
-  3. Create a Role named `cc-reader` in `order-system` that allows **only** `get` on the Secret named `cc-api-creds`.
-  4. Create a RoleBinding named `cc-reader-binding` binding `cybercheck-sa` to `cc-reader`.
-  5. Verify with `kubectl auth can-i` that `cybercheck-sa` **can** `get secret/cc-api-creds` and **cannot** `list secrets` in `order-system`.
-
-### Task 2: Pod Identity Assignment & ClusterRole Inspection (Target: 7 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Create a ServiceAccount named `shipping-sa` in `order-system`.
-  2. Create a Pod named `shipping-probe` in `order-system` using image `nginx:1.27-alpine` that runs as `shipping-sa`.
-  3. Create a `ClusterRole` named `order-pod-inspector` allowing `get` and `list` on `pods`.
-  4. Bind `order-pod-inspector` to `shipping-sa` **only inside `order-system`** (do NOT use a `ClusterRoleBinding`).
-  5. Verify `shipping-sa` can `list pods` in `order-system` but **cannot** `list pods` in `default`.
-
-### Task 3: User CSR Approval, RBAC & Kubeconfig Context (Target: 8 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Generate a private key `/tmp/alice.key` and CSR `/tmp/alice.csr` with subject `/CN=alice/O=order-devs`.
-  2. Create a `CertificateSigningRequest` (`certificates.k8s.io/v1`) named `alice-csr` with `signerName: kubernetes.io/kube-apiserver-client` and `usages: ["client auth"]`, then approve it.
-  3. Decode the approved certificate to `/tmp/alice.crt`.
-  4. Grant user `alice` `get` and `list` permissions on `pods` in `order-system` via Role `alice-pod-reader` and RoleBinding `alice-pod-reader-binding`.
-  5. Add credentials for `alice` and a context named `alice-order` (with namespace `order-system`) to kubeconfig without permanently leaving your admin context, and verify with `kubectl auth can-i get pods -n order-system --as=alice`.
+- Create ServiceAccount `node-auditor` in `order-system`.
+- Create ClusterRole `node-viewer` allowing `get` and `list` on `nodes`, and bind it to
+  `node-auditor` with ClusterRoleBinding `node-auditor-global`.
+- Reuse ClusterRole `view` (built-in) by creating RoleBinding `order-view-binding` in
+  `order-system` for `node-auditor` so it can view `order-system` only (not `default`).
 
 ---
 
@@ -451,96 +438,45 @@ Complete all three tasks in a practice cluster before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl create secret generic cc-api-creds -n order-system \
-  --from-literal=API_KEY=test-secret-123
-kubectl create sa cybercheck-sa -n order-system
-kubectl create role cc-reader -n order-system \
-  --verb=get --resource=secrets --resource-name=cc-api-creds
-kubectl create rolebinding cc-reader-binding -n order-system \
-  --role=cc-reader --serviceaccount=order-system:cybercheck-sa
+kubectl create ns audit-ops
+kubectl create sa log-reader -n audit-ops
+kubectl create role pod-log-reader -n audit-ops \
+  --verb=get,list --resource=pods,pods/log
+kubectl create rolebinding log-reader-binding -n audit-ops \
+  --role=pod-log-reader --serviceaccount=audit-ops:log-reader
 
-# Verification
-kubectl auth can-i get secret/cc-api-creds -n order-system \
-  --as=system:serviceaccount:order-system:cybercheck-sa
-# Expected: yes
-kubectl auth can-i list secrets -n order-system \
-  --as=system:serviceaccount:order-system:cybercheck-sa
-# Expected: no
+# Verify (expected: yes, then no)
+kubectl auth can-i get pods/log -n audit-ops \
+  --as=system:serviceaccount:audit-ops:log-reader
 ```
+
+**Tip:** Pass `--resource=pods,pods/log` to create a subresource rule in one command,
+or tighten `pods/log` to `get` only with `kubectl edit role pod-log-reader -n audit-ops`.
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-kubectl create sa shipping-sa -n order-system
-kubectl run shipping-probe -n order-system --image=nginx:1.27-alpine \
-  --dry-run=client -o yaml \
-  --overrides='{"spec":{"serviceAccountName":"shipping-sa"}}' \
-  | kubectl apply -f -
+kubectl create ns order-system
+kubectl create sa node-auditor -n order-system
+kubectl create clusterrole node-viewer --verb=get,list --resource=nodes
+kubectl create clusterrolebinding node-auditor-global \
+  --clusterrole=node-viewer --serviceaccount=order-system:node-auditor
+kubectl create rolebinding order-view-binding -n order-system \
+  --clusterrole=view --serviceaccount=order-system:node-auditor
 
-kubectl create clusterrole order-pod-inspector --verb=get,list --resource=pods
-# Use RoleBinding (NOT ClusterRoleBinding) to scope a ClusterRole to 1 NS!
-kubectl create rolebinding shipping-pod-read -n order-system \
-  --clusterrole=order-pod-inspector --serviceaccount=order-system:shipping-sa
-
-# Verification
-kubectl get pod shipping-probe -n order-system \
-  -o jsonpath='{.spec.serviceAccountName}{"\n"}'
-# Expected: shipping-sa
+# Verify (expected: yes, yes, no)
+kubectl auth can-i list nodes \
+  --as=system:serviceaccount:order-system:node-auditor; \
 kubectl auth can-i list pods -n order-system \
-  --as=system:serviceaccount:order-system:shipping-sa
-# Expected: yes
+  --as=system:serviceaccount:order-system:node-auditor; \
 kubectl auth can-i list pods -n default \
-  --as=system:serviceaccount:order-system:shipping-sa
-# Expected: no
+  --as=system:serviceaccount:order-system:node-auditor
 ```
+
+**Tip:** A `RoleBinding` referencing a `ClusterRole` limits those permissions strictly
+to the `RoleBinding`'s namespace—never use a `ClusterRoleBinding` for single-namespace access.
 </div>
 
-<div class="callout-solution">
-<strong>Task 3 Solution & Verification:</strong>
-
-```bash
-# 1. Generate key & OpenSSL CSR
-openssl genrsa -out /tmp/alice.key 2048
-openssl req -new -key /tmp/alice.key -out /tmp/alice.csr \
-  -subj "/CN=alice/O=order-devs"
-
-# 2. Submit and approve Kubernetes CSR
-REQ_B64=$(base64 < /tmp/alice.csr | tr -d '\n')
-cat <<EOF | kubectl apply -f -
-apiVersion: certificates.k8s.io/v1
-kind: CertificateSigningRequest
-metadata:
-  name: alice-csr
-spec:
-  request: ${REQ_B64}
-  signerName: kubernetes.io/kube-apiserver-client
-  expirationSeconds: 86400
-  usages:
-    - client auth
-EOF
-kubectl certificate approve alice-csr
-
-# 3. Extract signed cert
-kubectl get csr alice-csr -o jsonpath='{.status.certificate}' \
-  | base64 -d > /tmp/alice.crt
-
-# 4. Bind least-privilege Role to user alice
-kubectl create role alice-pod-reader -n order-system \
-  --verb=get,list --resource=pods
-kubectl create rolebinding alice-pod-reader-binding -n order-system \
-  --role=alice-pod-reader --user=alice
-
-# 5. Add kubeconfig credentials & context, then verify
-CLUSTER=$(kubectl config view -o jsonpath='{.clusters[0].name}')
-kubectl config set-credentials alice \
-  --client-certificate=/tmp/alice.crt --client-key=/tmp/alice.key
-kubectl config set-context alice-order \
-  --cluster="${CLUSTER}" --user=alice --namespace=order-system
-kubectl config get-contexts
-kubectl auth can-i get pods -n order-system --as=alice
-# Expected: yes
-```
-</div>
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and run **CKA 2026 Real-Exam Mock #1 (`cka-003`) Q15** (namespace RBAC) and **Real-Exam Mock #2 (`cka-004`) Q8** (ClusterRole/ClusterRoleBinding).

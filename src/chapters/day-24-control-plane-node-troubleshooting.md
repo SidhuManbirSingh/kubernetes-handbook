@@ -329,21 +329,17 @@ sudo mv /tmp/k8s-manifests-bak/*.yaml /etc/kubernetes/manifests/
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Practice diagnosing and recovering a `NotReady` Node and a broken Control Plane Static Pod under exam time pressure.
+These two tasks are **`NODE-SSH-ONLY`**—the exact OS-level troubleshooting scenarios tested on real CKA exams.
 
-### Task 1: Recover a `NotReady` Worker Node Running `order-system` (Target: 7 Minutes)
-- **Context:** Worker Node `worker-01` is reporting `NotReady`, and `ecommerce` Pods cannot schedule onto it.
-- **Requirements:**
-  1. SSH into `worker-01`, inspect `systemctl status kubelet` and `journalctl -u kubelet`, and identify the configuration error in `/var/lib/kubelet/config.yaml` (e.g., wrong `cgroupDriver` or broken `staticPodPath`).
-  2. Fix `/var/lib/kubelet/config.yaml`, restart `kubelet`, and verify `kubelet` is `active (running)`.
-  3. Return to the main node and confirm `kubectl get nodes` shows `worker-01` as `Ready`.
+### Task 1: Recover a `NotReady` Worker Node (`worker-01`) (Target: 5 Minutes)
+- **Node:** `worker-01` (SSH access required).
+- Inspect `kubelet` status and recent logs to find the failing setting in `/var/lib/kubelet/config.yaml`.
+- Fix `cgroupDriver` (`cgroupfs` → `systemd`), enable/restart `kubelet`, and verify `worker-01` reports `Ready`.
 
-### Task 2: Fix Broken `kube-scheduler` Static Pod & Verify `order-system` Scheduling (Target: 7 Minutes)
-- **Context:** New Pods in `order-system` (such as `shipping-health-check`) are stuck in `Pending` because `kube-scheduler` is failing.
-- **Requirements:**
-  1. Inspect `kube-scheduler` in `kube-system` (or via `crictl ps -a` on the Control Plane node).
-  2. Fix the broken `--kubeconfig` path inside `/etc/kubernetes/manifests/kube-scheduler.yaml`.
-  3. Confirm `kube-scheduler` reaches `Running (1/1)` and deploy `labs/day-24/working/03-order-system-canary.yaml` to prove `shipping-health-check` schedules and reaches `Running` in `order-system`.
+### Task 2: Fix Broken Control Plane Static Pod (`:2380` → `:2379`) (Target: 5 Minutes)
+- **Node:** Control plane node (SSH access required; `kubectl` returns `connection refused` on `:6443`).
+- Use `crictl` to confirm `kube-apiserver` is crashing and inspect `/etc/kubernetes/manifests/kube-apiserver.yaml`.
+- Change `--etcd-servers` from peer port `2380` to client port `2379` and verify API readiness.
 
 ---
 
@@ -353,39 +349,28 @@ Practice diagnosing and recovering a `NotReady` Node and a broken Control Plane 
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# On the broken worker node (e.g., ssh worker-01):
-sudo systemctl status kubelet
-sudo journalctl -u kubelet -n 40 --no-pager
-
-# Fix /var/lib/kubelet/config.yaml (cgroupDriver & staticPodPath)
+# On worker-01:
+sudo journalctl -u kubelet -n 30 --no-pager
 sudo sed -i 's/cgroupDriver: cgroupfs/cgroupDriver: systemd/' /var/lib/kubelet/config.yaml
-sudo systemctl daemon-reload
-sudo systemctl restart kubelet
-sudo systemctl enable kubelet
-
-# Back on the control host:
+sudo systemctl daemon-reload && sudo systemctl enable --now kubelet
+# Back on control host:
 kubectl get nodes
-# Expected: worker-01   Ready   <none>   ...
 ```
+
+*Tip: Always check `sudo systemctl is-active kubelet` and the last 30 lines of `journalctl -u kubelet` before editing anything else.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Check kube-scheduler status
-kubectl get pods -n kube-system -l component=kube-scheduler
-kubectl describe pod -n kube-system -l component=kube-scheduler
-
-# 2. On the Control Plane node, fix kube-scheduler.yaml:
-sudo sed -i 's|scheduler.conf-missing|scheduler.conf|g' \
-  /etc/kubernetes/manifests/kube-scheduler.yaml
-
-# 3. Wait for kubelet to restart kube-scheduler, then test scheduling
-kubectl wait --for=condition=Ready pod -l component=kube-scheduler \
-  -n kube-system --timeout=60s
-kubectl apply -f labs/day-24/working/03-order-system-canary.yaml
-kubectl wait --for=condition=Ready pod/shipping-health-check -n order-system --timeout=60s
-kubectl get pod shipping-health-check -n order-system -o wide
+# On control-plane node:
+sudo crictl ps -a | grep kube-apiserver
+sudo sed -i 's/:2380/:2379/g' /etc/kubernetes/manifests/kube-apiserver.yaml
+kubectl get --raw='/readyz?verbose' | tail -n 5
 ```
+
+*Tip: Remember `2379` is the `etcd` **client** port and `2380` is the **peer** port—`kubelet` auto-restarts static Pods as soon as you save the manifest.*
 </div>
+
+> **Practice Live (`NODE-SSH-ONLY`):** CK-X runs in a managed cluster without node SSH. Practice both drills (plus `cri-dockerd`, `kubeadm` upgrade, `etcd` restore, and `kubeadm certs renew all`) in [`node-admin-drills/README.md`](file:///E:/cka-practice/CKA-2026-Practice-Bank/node-admin-drills/README.md) on Killer.sh, Killercoda, or a local VM.

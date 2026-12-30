@@ -356,22 +356,18 @@ k top pods -n order-system --containers
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Practice using `kubectl top`, `kubectl logs`, and `kubectl get events` inside `order-system` under exam time pressure.
+Use `kubectl top`, `kubectl logs`, and `kubectl get events` quickly inside `order-system`.
 
-### Task 1: Identify Top Resource Consumers & Warning Events (Target: 6 Minutes)
+### Task 1: Capture Top Resource Consumers & Warning Events (Target: 3 Minutes)
 - **Namespace:** `order-system`
-- **Requirements:**
-  1. Using `kubectl top`, find the Pod in `order-system` consuming the **most memory** and write only its Pod name to `/tmp/high-mem-pod.txt`.
-  2. Using `kubectl top nodes`, find the Node consuming the **most CPU** and write only its Node name to `/tmp/high-cpu-node.txt`.
-  3. Capture all `Warning` events in `order-system` sorted by `.lastTimestamp` into `/tmp/order-warnings.txt`.
+- Write only the highest-memory Pod name in `order-system` to `/tmp/high-mem-pod.txt`.
+- Write only the highest-CPU Node name to `/tmp/high-cpu-node.txt`.
+- Save all `Warning` events in `order-system` sorted by `.lastTimestamp` to `/tmp/order-warnings.txt`.
 
-### Task 2: Extract Multi-Container Sidecar Logs & Fix Scrape Annotation (Target: 7 Minutes)
-- **Namespace:** `order-system`
-- **Setup:** Apply `labs/day-25/ai-audit-broken/observability-ai.yaml`.
-- **Requirements:**
-  1. Read the logs of specifically the `metrics-exporter` container inside the `cybercheck` Pod and save the last 20 lines to `/tmp/exporter-logs.txt`.
-  2. Fix the `prometheus.io/port` annotation on the `cybercheck` Deployment so it matches the `metrics-exporter` port (`9113`).
-  3. Fix the `prometheus-cybercheck-scrape` ConfigMap so `kubernetes_sd_configs` watches `order-system` instead of `orders-prod`.
+### Task 2: Sidecar Log Extraction & Scrape Port Fix (Target: 5 Minutes)
+- **Namespace:** `order-system` (setup: `labs/day-25/ai-audit-broken/observability-ai.yaml`).
+- Save the last 20 log lines from container `metrics-exporter` in Pod `app=cybercheck` to `/tmp/exporter-logs.txt`.
+- Update annotation `prometheus.io/port` on `deploy/cybercheck` to `"9113"` and update `orders-prod` → `order-system` in `cm/prometheus-cybercheck-scrape`.
 
 ---
 
@@ -381,45 +377,32 @@ Practice using `kubectl top`, `kubectl logs`, and `kubectl get events` inside `o
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Highest-memory Pod in order-system
 kubectl top pods -n order-system --no-headers --sort-by=memory | \
-  head -n 1 | awk '{print $1}' > /tmp/high-mem-pod.txt
-cat /tmp/high-mem-pod.txt
-
-# 2. Highest-CPU Node in the cluster
+  awk 'NR==1 {print $1}' > /tmp/high-mem-pod.txt
 kubectl top nodes --no-headers --sort-by=cpu | \
-  head -n 1 | awk '{print $1}' > /tmp/high-cpu-node.txt
-cat /tmp/high-cpu-node.txt
-
-# 3. Sorted Warning events in order-system
+  awk 'NR==1 {print $1}' > /tmp/high-cpu-node.txt
 kubectl get events -n order-system --field-selector type=Warning \
   --sort-by='.lastTimestamp' > /tmp/order-warnings.txt
-cat /tmp/order-warnings.txt
+cat /tmp/high-mem-pod.txt /tmp/high-cpu-node.txt
 ```
+
+*Tip: `--sort-by=memory` and `--sort-by=cpu` require `metrics-server`; add `--no-headers` so `NR==1` is always the top consumer.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Read logs from the metrics-exporter sidecar container
-POD=$(kubectl get pods -n order-system -l app=cybercheck \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl logs "$POD" -n order-system -c metrics-exporter --tail=20 > /tmp/exporter-logs.txt
-
-# 2. Patch prometheus.io/port annotation on cybercheck Deployment (9999 -> 9113)
-kubectl patch deploy cybercheck -n order-system --type='json' \
-  -p='[{"op":"replace",
-  "path":"/spec/template/metadata/annotations/prometheus.io~1port",
-  "value":"9113"}]'
-
-# 3. Fix namespace in prometheus-cybercheck-scrape ConfigMap
+kubectl logs -n order-system -l app=cybercheck -c metrics-exporter \
+  --tail=20 > /tmp/exporter-logs.txt
+kubectl edit deploy/cybercheck -n order-system
+# Set spec.template.metadata.annotations["prometheus.io/port"]: "9113"
 kubectl get cm prometheus-cybercheck-scrape -n order-system -o yaml | \
   sed 's/orders-prod/order-system/g' | kubectl apply -f -
-
-# Verify both fixes
-kubectl get deploy cybercheck -n order-system \
-  -o jsonpath='{.spec.template.metadata.annotations}'; echo ""
 kubectl get cm prometheus-cybercheck-scrape -n order-system -o yaml | grep -A 2 "names:"
 ```
+
+*Tip: `kubectl logs -l app=cybercheck -c <sidecar>` skips the extra `jsonpath` lookup for the Pod name when only one Pod matches.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-004` Q16** (`q16-multicontainer-debug`) and **`cka-003` Q3** (`q03-sidecar`) for multi-container log and sidecar drills.

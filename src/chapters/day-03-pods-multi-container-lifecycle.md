@@ -356,25 +356,22 @@ Multi-container Pods require you to pass `-c <container-name>` on almost every `
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Solve both tasks inside `order-system` before checking the solutions.
+Complete both timed tasks **before** checking the solutions.
 
-### Task 1: Multi-Container Pod with Init Container & Shared `emptyDir` (Target: 8 Minutes)
-- **Namespace:** `order-system`.
+### Task 1: Multi-Container Sidecar Logging Pod (Target: 5 Minutes)
+- **Namespace:** `monitoring` (create it if missing).
 - **Requirements:**
-  1. Create a standalone Pod named `receipt-builder` in `order-system`.
-  2. Add an Init Container named `init-header` (`busybox:1.36`) that writes `"ORDER RECEIPT READY"` into `/work/status.txt` and exits `0`.
-  3. Add a main container named `app` (`busybox:1.36`) that sleeps for `3600` seconds (`sleep 3600`), and a sidecar container named `reader` (`busybox:1.36`) that runs `tail -F /data/status.txt`.
-  4. Share a single `emptyDir` volume named `work-vol` mounted at `/work` in `init-header` and `app`, and at `/data` (`readOnly: true`) in `reader`.
-  5. Verify `reader` logs display `"ORDER RECEIPT READY"`.
+  1. Create a Pod named `logger` with a shared `emptyDir` volume named `log-vol` mounted at `/var/log`.
+  2. Container `app` (`busybox:1.36`) writes a timestamped line to `/var/log/app.log` every 5 seconds.
+  3. Container `sidecar` (`busybox:1.36`) streams the file using `tail -n+1 -F /var/log/app.log`.
 
-### Task 2: Debug a `CrashLoopBackOff` Multi-Container Pod (Target: 7 Minutes)
+### Task 2: Diagnose a Failing Multi-Container Pod (Target: 4 Minutes)
 - **Namespace:** `order-system`.
-- **Setup:** Run:
-  `kubectl run broken-cc -n order-system --image=busybox:1.36 -- sh -c "echo 'missing API_KEY'; exit 1"`
+- **Context:** A multi-container Pod `log-processor` is stuck in `CrashLoopBackOff` or `Error`.
 - **Requirements:**
-  1. Inspect the Pod status, exit code, and previous logs to confirm why `broken-cc` entered `CrashLoopBackOff`.
-  2. Save the container's exact **Exit Code** and **Last State Reason** to `/tmp/broken-cc-report.txt`.
-  3. Replace `broken-cc` with a healthy Pod of the same name that runs `sleep 3600` and has `terminationGracePeriodSeconds: 5`.
+  1. Inspect container states and exit codes with `kubectl describe pod log-processor -n order-system`.
+  2. Check previous crash logs of the failing container with `kubectl logs -c <name> --previous`.
+  3. Fix the bad command or missing volume mount and verify both containers report `Running`.
 
 ---
 
@@ -384,75 +381,50 @@ Solve both tasks inside `order-system` before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-cat <<'EOF' | kubectl apply -f -
+kubectl create ns monitoring
+cat << 'EOF' | kubectl apply -f -
 apiVersion: v1
 kind: Pod
 metadata:
-  name: receipt-builder
-  namespace: order-system
+  name: logger
+  namespace: monitoring
 spec:
-  initContainers:
-    - name: init-header
-      image: busybox:1.36
-      command: ["sh", "-c", "echo 'ORDER RECEIPT READY' > /work/status.txt"]
-      volumeMounts:
-        - name: work-vol
-          mountPath: /work
+  volumes:
+    - name: log-vol
+      emptyDir: {}
   containers:
     - name: app
       image: busybox:1.36
-      command: ["sleep", "3600"]
+      command: ["sh", "-c", "while true; do date >> /var/log/app.log; sleep 5; done"]
       volumeMounts:
-        - name: work-vol
-          mountPath: /work
-    - name: reader
+        - { name: log-vol, mountPath: /var/log }
+    - name: sidecar
       image: busybox:1.36
-      command: ["tail", "-F", "/data/status.txt"]
+      command: ["tail", "-n+1", "-F", "/var/log/app.log"]
       volumeMounts:
-        - name: work-vol
-          mountPath: /data
-          readOnly: true
-  volumes:
-    - name: work-vol
-      emptyDir: {}
+        - { name: log-vol, mountPath: /var/log }
 EOF
-
-# Wait for 2/2 Running, then inspect sidecar logs
-kubectl wait --for=condition=Ready pod/receipt-builder -n order-system --timeout=60s
-kubectl logs receipt-builder -n order-system -c reader
 ```
+
+Verify: `kubectl logs logger -n monitoring -c sidecar --tail=5`
+
+*Tip: Use `-F` (follow by name) instead of `-f` so `tail` recovers cleanly even if the file does not exist yet at startup.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Inspect exit code and reason
-kubectl describe pod broken-cc -n order-system | grep -A 6 "Last State"
-kubectl logs broken-cc -n order-system --previous
-
-# 2. Save Exit Code and Reason to /tmp/broken-cc-report.txt
-FMT='Reason={.status.containerStatuses[0].lastState.terminated.reason}'
-FMT="$FMT ExitCode={.status.containerStatuses[0].lastState.terminated.exitCode}"
-kubectl get pod broken-cc -n order-system \
-  -o jsonpath="${FMT}{\"\n\"}" > /tmp/broken-cc-report.txt
-cat /tmp/broken-cc-report.txt
-
-# 3. Replace with healthy Pod with terminationGracePeriodSeconds: 5
-kubectl delete pod broken-cc -n order-system --force --grace-period=0
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: Pod
-metadata:
-  name: broken-cc
-  namespace: order-system
-spec:
-  terminationGracePeriodSeconds: 5
-  containers:
-    - name: broken-cc
-      image: busybox:1.36
-      command: ["sleep", "3600"]
-EOF
-kubectl get pod broken-cc -n order-system
+kubectl describe pod log-processor -n order-system
+kubectl logs log-processor -n order-system -c sidecar --previous
+kubectl get pod log-processor -n order-system -o yaml > /tmp/lp.yaml
+# Fix the broken command/mountPath in /tmp/lp.yaml, then recreate:
+# kubectl replace --force -f /tmp/lp.yaml
 ```
+
+Verify: `kubectl get pod log-processor -n order-system`
+
+*Tip: `kubectl replace --force` deletes and recreates a Pod in one step when editing immutable container fields.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-004 Q2** (`logger` sidecar Pod), **cka-006 Q5** (`log-pod` sidecar), and **cka-004 Q16** (multi-container debug).

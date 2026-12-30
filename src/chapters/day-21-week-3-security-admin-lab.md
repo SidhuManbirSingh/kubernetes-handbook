@@ -300,22 +300,21 @@ Use this Week 3 combined checklist to debug RBAC, PSS, PDBs, and `etcd` in secon
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Time yourself strictly (15 minutes total for both tasks) to simulate real CKA exam pressure.
+Complete both tasks strictly within 10 minutes to simulate real CKA exam pacing.
 
-### Task 1: Deploy & Verify Hardened `cybercheck` + Kustomize `shipping` Audit (Target: 8 Minutes)
-- **Context:** Prepare `order-system` with `restricted` PSS, `cybercheck-sa` RBAC, the hardened `cybercheck` Deployment, and audit the Day 17 Kustomize `shipping` overlay before deploying.
-- **Requirements:**
-  1. Apply `labs/day-21/working/order-system-pss-rbac.yaml`, `cybercheck-hardened-deploy.yaml`, and `customer-db-pdb.yaml`.
-  2. Create Secret `cc-api-creds` in `order-system` (`--from-literal=API_KEY=week3-secret`).
-  3. Verify `cybercheck` reaches `2/2` Ready under `restricted` PSS, and confirm `kubectl auth can-i` returns `yes` for `get secret/cc-api-creds` and `no` for `list secrets` as `cybercheck-sa`.
-  4. Render `labs/day-17/working/kustomize-shipping/overlays/prod` with `kubectl kustomize` and confirm the rendered `shipping` Deployment passes `restricted` PSS (`runAsNonRoot: true`, `RuntimeDefault`, `drop: ["ALL"]`).
+### Task 1: Hardened RBAC & Secret Access Check (Target: 5 Minutes)
+- **Namespace:** `order-system` (apply `labs/day-21/working/` or create manually).
+- Create Secret `cc-api-creds` (`API_KEY=week3-secret`) and confirm Deployment
+  `cybercheck` is `2/2` Ready under `restricted` PSS.
+- Verify `cybercheck-sa` can `get secret/cc-api-creds` (`yes`) and cannot
+  `list secrets` (`no`) in `order-system`.
 
-### Task 2: Pre-Maintenance `etcd` Backup, Cert Check & Safe Node Drain Drill (Target: 7 Minutes)
-- **Context:** A worker node needs maintenance while `order-system` stays online.
-- **Requirements:**
-  1. On a `kubeadm` control plane, take an `etcd` snapshot to `/opt/week3-pre-maint.db` (using certs from `/etc/kubernetes/manifests/etcd.yaml`), verify it with `etcdutl --write-out=table snapshot status`, and run `sudo kubeadm certs check-expiration`.
-  2. Verify `customer-db-pdb` exists in `order-system` with `minAvailable: 1` (if `customer-db` was removed earlier, re-apply `labs/day-19/working/customer-db-pdb.yaml` and wait for `2/2` Ready so `ALLOWED DISRUPTIONS` is `1`).
-  3. Cordon a worker node (`kubectl cordon <worker-node>`), drain it (`kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data`), then uncordon it (`kubectl uncordon <worker-node>`) and save `kubectl get nodes` output to `/tmp/week3-nodes-ready.txt`.
+### Task 2: PodDisruptionBudget & Safe Node Maintenance Audit (Target: 5 Minutes)
+- **Namespace:** `order-system`.
+- Create or verify `PodDisruptionBudget` `customer-db-pdb` (`minAvailable: 1`)
+  targeting `app: customer-db`.
+- Extract all node names with their `InternalIP` and `osImage` to
+  `/tmp/node-audit.txt` using `kubectl get nodes -o custom-columns`.
 
 ---
 
@@ -325,61 +324,46 @@ Time yourself strictly (15 minutes total for both tasks) to simulate real CKA ex
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Apply PSS, RBAC, hardened Deployment, and PDB
 kubectl apply -f labs/day-21/working/
-
-# 2. Create the target Secret
 kubectl create secret generic cc-api-creds -n order-system \
   --from-literal=API_KEY=week3-secret --dry-run=client -o yaml \
   | kubectl apply -f -
 
-# 3. Verify Deployment is 2/2 Ready under restricted PSS
-kubectl rollout status deployment/cybercheck -n order-system
-kubectl get pods -n order-system -l app=cybercheck
-
-# 4. Verify least-privilege RBAC
+# Verify (expected: 2/2 Ready, yes, then no)
 kubectl auth can-i get secret/cc-api-creds -n order-system \
-  --as=system:serviceaccount:order-system:cybercheck-sa
-# Expected: yes
-
+  --as=system:serviceaccount:order-system:cybercheck-sa; \
 kubectl auth can-i list secrets -n order-system \
   --as=system:serviceaccount:order-system:cybercheck-sa
-# Expected: no
-
-# 5. Audit Day 17 Kustomize shipping overlay for restricted PSS fields
-kubectl kustomize labs/day-17/working/kustomize-shipping/overlays/prod \
-  | grep -E "namespace:|runAsNonRoot:|RuntimeDefault|ALL"
 ```
+
+**Tip:** Pair `--dry-run=client -o yaml | kubectl apply -f -` with imperative
+`create secret` so re-running commands never fails with `AlreadyExists`.
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Pre-maintenance etcd snapshot & kubeadm cert check (on control plane)
-sudo ETCDCTL_API=3 etcdctl \
-  --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
-  --cert=/etc/kubernetes/pki/etcd/server.crt \
-  --key=/etc/kubernetes/pki/etcd/server.key \
-  snapshot save /opt/week3-pre-maint.db
-sudo etcdutl --write-out=table snapshot status /opt/week3-pre-maint.db
-sudo kubeadm certs check-expiration
+cat <<'EOF' | kubectl apply -f -
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: customer-db-pdb, namespace: order-system }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: customer-db }
+EOF
+kubectl get nodes -o custom-columns=\
+NAME:.metadata.name,\
+IP:.status.addresses[0].address,\
+OS:.status.nodeInfo.osImage > /tmp/node-audit.txt
 
-# 2. Confirm customer-db & PDB in order-system (re-apply Day 19 file if needed)
-kubectl get statefulset customer-db -n order-system \
-  || kubectl apply -f labs/day-19/working/customer-db-pdb.yaml
-kubectl rollout status statefulset/customer-db -n order-system
-kubectl get pdb customer-db-pdb -n order-system
-
-# 3. Cordon and drain target worker node (replace <worker-node>)
-kubectl cordon <worker-node>
-kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data
-kubectl get nodes
-
-# 4. Uncordon and record final node state
-kubectl uncordon <worker-node>
-kubectl get nodes > /tmp/week3-nodes-ready.txt
-cat /tmp/week3-nodes-ready.txt
+# Verify (expected: PDB minAvailable 1 and populated audit table)
+kubectl get pdb -n order-system && cat /tmp/node-audit.txt
 ```
+
+**Tip:** Use `-o custom-columns` whenever an exam asks for tabular node or Pod
+metadata—it is faster and less error-prone than complex JSONPath loops.
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and combine **Mock #1 (`cka-003`) Q14–Q15** with **Mock #2 (`cka-004`) Q6, Q8 & Q10** (PDB, ClusterRole, and node audit).

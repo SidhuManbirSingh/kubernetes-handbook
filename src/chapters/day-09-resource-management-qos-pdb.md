@@ -382,100 +382,53 @@ Use these fast commands to inspect resource usage, quotas, QoS classes, and PDBs
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Solve both tasks inside `order-system` on your practice cluster before viewing the solutions.
+Solve both tasks inside `order-system` before expanding the solutions.
 
-### Task 1: Namespace Guardrails, QoS Verification & `OOMKilled` Fix (Target: 8 Minutes)
-- **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Create a `LimitRange` named `order-defaults` in `order-system` for `Container` with `default` (`cpu: 200m`, `memory: 128Mi`) and `defaultRequest` (`cpu: 100m`, `memory: 64Mi`).
-  2. Create a `ResourceQuota` named `order-quota` in `order-system` with `hard` limits: `pods: "10"`, `requests.cpu: "2"`, `requests.memory: "2Gi"`.
-  3. Deploy a Pod named `shipping-worker` in `order-system` using `nginx:1.27-alpine` **without** specifying `resources` in the Pod YAML. Verify it gets created and check its inherited `resources` and `status.qosClass`.
-  4. Create a second Pod named `db-guaranteed` using `busybox:1.36` (`sleep 3600`) that achieves QoS class **`Guaranteed`** with `100m` CPU and `64Mi` memory.
-
-### Task 2: Protect `ecommerce` with a `PodDisruptionBudget` (Target: 6 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Create a Deployment named `ecommerce` in `order-system` with `3` replicas, image `nginx:1.27-alpine`, label `app: ecommerce`, and container port `8080`.
-  2. Create a `PodDisruptionBudget` named `ecommerce-pdb` in `order-system` that targets `app: ecommerce` and ensures at least `2` Pods remain available during voluntary disruptions.
-  3. Verify `kubectl get pdb ecommerce-pdb -n order-system` shows `MIN AVAILABLE: 2` and `ALLOWED DISRUPTIONS: 1`.
-
----
+### Task 1: Assign a `PriorityClass` to a Critical Deployment (Target: 3 Minutes)
+- Create a `PriorityClass` named `order-critical` with value `1000` and `globalDefault: false`.
+- Update Deployment `ecommerce` in namespace `order-system` to use `priorityClassName: order-critical`.
+- Confirm the rollout completes cleanly.
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
+kubectl create priorityclass order-critical --value=1000 --description="Order tier"
+kubectl edit deploy/ecommerce -n order-system
+# Under spec.template.spec, add:
+#   priorityClassName: order-critical
 
-# 1. Create LimitRange order-defaults
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: LimitRange
-metadata:
-  name: order-defaults
-  namespace: order-system
-spec:
-  limits:
-    - type: Container
-      default:
-        cpu: "200m"
-        memory: "128Mi"
-      defaultRequest:
-        cpu: "100m"
-        memory: "64Mi"
-EOF
-
-# 2. Create ResourceQuota order-quota
-kubectl create quota order-quota -n order-system \
-  --hard=pods=10,requests.cpu=2,requests.memory=2Gi
-
-# 3. Create shipping-worker without resources and inspect inherited QoS (Burstable)
-kubectl run shipping-worker -n order-system --image=nginx:1.27-alpine
-kubectl get pod shipping-worker -n order-system -o jsonpath='{.status.qosClass}{"\n"}'
-kubectl describe resourcequota order-quota -n order-system
-
-# 4. Create db-guaranteed with requests == limits
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: Pod
-metadata:
-  name: db-guaranteed
-  namespace: order-system
-spec:
-  containers:
-    - name: db
-      image: busybox:1.36
-      command: ["sh", "-c", "sleep 3600"]
-      resources:
-        requests:
-          cpu: "100m"
-          memory: "64Mi"
-        limits:
-          cpu: "100m"
-          memory: "64Mi"
-EOF
-kubectl get pod db-guaranteed -n order-system -o jsonpath='{.status.qosClass}{"\n"}'
-# Expected: Guaranteed
+# Verify
+kubectl rollout status deploy/ecommerce -n order-system
 ```
+
+**Tip:** Check existing user-defined classes with `kubectl get pc` first so your value is strictly below `system-*` classes.
+
 </div>
+
+### Task 2: Configure `Guaranteed` QoS and a `PodDisruptionBudget` (Target: 4 Minutes)
+- Update Deployment `api-worker` in `order-system` so its container requests and limits are both `cpu: 100m` and `memory: 128Mi`.
+- Create a `PodDisruptionBudget` named `api-worker-pdb` matching `app=api-worker` with `--min-available=1`.
+- Verify the Pod's `qosClass` is `Guaranteed`.
+
+### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create ecommerce Deployment with 3 replicas
-kubectl create deploy ecommerce -n order-system \
-  --image=nginx:1.27-alpine --replicas=3 --port=8080
+kubectl set resources deploy/api-worker -n order-system \
+  --requests=cpu=100m,memory=128Mi --limits=cpu=100m,memory=128Mi
+kubectl create pdb api-worker-pdb -n order-system \
+  --selector=app=api-worker --min-available=1
 
-# 2. Create PDB ecommerce-pdb imperatively
-kubectl create pdb ecommerce-pdb -n order-system \
-  --selector=app=ecommerce --min-available=2
-
-# 3. Wait for Pods and verify PDB status
-kubectl rollout status deploy/ecommerce -n order-system
-kubectl get pdb ecommerce-pdb -n order-system
-# Expected: MIN AVAILABLE = 2, ALLOWED DISRUPTIONS = 1
+# Verify
+kubectl get pod -n order-system -l app=api-worker \
+  -o jsonpath='{.items[0].status.qosClass}'
 ```
+
+**Tip:** `kubectl set resources` updates requests and limits in one shot without hand-editing nested YAML indentation.
+
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q4`, `Q7`), **cka-004** (`Q6`), or **cka-006** (`Q6`, `Q8`).

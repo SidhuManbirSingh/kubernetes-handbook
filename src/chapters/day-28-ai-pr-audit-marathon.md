@@ -338,21 +338,19 @@ kubectl get events -n order-system --field-selector type=Warning --sort-by=.last
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both weak-area drill tasks in your practice cluster before checking the solutions.
+Audit and harden two common AI-generated configurations inside namespace `order-system` before checking the solutions.
 
-### Task 1: Fix & Harden a Broken AI Service + PDB (Target: 6 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Create a Deployment named `ecommerce-v2` with `2` replicas (`nginx:1.27`), containerPort `8080`, label `app=ecommerce-v2`, and CPU request `50m`.
-  2. Create a Service named `ecommerce-v2-svc` exposing port `80` targeting `targetPort: 8080` for `app=ecommerce-v2`.
-  3. Create a `PodDisruptionBudget` named `ecommerce-v2-pdb` with `minAvailable: 1` for `app=ecommerce-v2`.
+### Task 1: Harden Service Exposure & Disruption Budget for `ecommerce-v2` (Target: 4 Minutes)
+- **Namespace:** `order-system`
+- Create Deployment `ecommerce-v2` with `2` replicas (`nginx:1.27`), port `8080`, label `app=ecommerce-v2`, and CPU request `50m`.
+- Expose it as Service `ecommerce-v2-svc` on port `80` targeting `targetPort: 8080`.
+- Create `PodDisruptionBudget` `ecommerce-v2-pdb` with `minAvailable: 1` selecting `app=ecommerce-v2`.
 
-### Task 2: NetworkPolicy Egress with DNS Allowance (Target: 6 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Create a `NetworkPolicy` named `shipping-egress-allow` applying to Pods labeled `app=shipping`.
-  2. Set `policyTypes: ["Egress"]`.
-  3. Allow egress on UDP/TCP port `53` (for DNS) and TCP port `5432` to Pods labeled `app=inventory-db`.
+### Task 2: Least-Privilege Egress `NetworkPolicy` with DNS (Target: 5 Minutes)
+- **Namespace:** `order-system`
+- Create `NetworkPolicy` `shipping-egress-allow` targeting Pods labeled `app=shipping` with `policyTypes: ["Egress"]`.
+- Allow egress on UDP/TCP port `53` for CoreDNS resolution.
+- Allow egress on TCP port `5432` **only** to Pods labeled `app=inventory-db`.
 
 ---
 
@@ -362,50 +360,24 @@ Complete both weak-area drill tasks in your practice cluster before checking the
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-
-cat <<'EOF' | kubectl apply -f -
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: ecommerce-v2
-  namespace: order-system
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: ecommerce-v2
-  template:
-    metadata:
-      labels:
-        app: ecommerce-v2
-    spec:
-      containers:
-        - name: nginx
-          image: nginx:1.27
-          ports:
-            - containerPort: 8080
-          resources:
-            requests:
-              cpu: 50m
-EOF
-
+kubectl create deploy ecommerce-v2 -n order-system \
+  --image=nginx:1.27 --replicas=2 --port=8080
+kubectl set resources deploy/ecommerce-v2 -n order-system --requests=cpu=50m
 kubectl expose deploy ecommerce-v2 -n order-system \
   --name=ecommerce-v2-svc --port=80 --target-port=8080
 kubectl create pdb ecommerce-v2-pdb -n order-system \
   --selector=app=ecommerce-v2 --min-available=1
-
-# Verification
-kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-v2-svc
-kubectl get pdb ecommerce-v2-pdb -n order-system
+kubectl get endpointslices,pdb -n order-system
 ```
+
+*Tip: When reviewing AI-generated manifests, always verify that `Service.targetPort` matches `containerPort` and that `PDB.selector` matches the Deployment's Pod labels.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-cat <<'EOF' | kubectl apply -f -
+kubectl apply -f - <<'EOF'
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -431,8 +403,10 @@ spec:
         - protocol: TCP
           port: 5432
 EOF
-
-# Verification
 kubectl describe netpol shipping-egress-allow -n order-system
 ```
+
+*Tip: Omitting `UDP/TCP 53` from an `Egress` policy silently breaks service-name resolution—always audit DNS rules first when reviewing AI-authored policies.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-003` Q8** (`q08-netpol`, choose the least-privilege YAML) and **`cka-004` Q6** (`q06-quotas`, PDB & quotas).

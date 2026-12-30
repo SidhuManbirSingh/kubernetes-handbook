@@ -302,20 +302,18 @@ When you *do* open `kubernetes.io/docs` inside the exam browser:
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Time yourself strictly on both tasks—aim to finish **both** in under 10 minutes total.
+Time yourself strictly—finish **both** imperative speed tasks in under 8 minutes total.
 
-### Task 1: Imperative Speed-Build in `order-system` (Target: 5 Minutes)
+### Task 1: Imperative ConfigMap + Deployment + Service Build (Target: 4 Minutes)
 - **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Using imperative commands (`--dry-run=client -o yaml`), create a `ConfigMap` named `shipping-config` in `order-system` with `LOG_LEVEL=info` and `PORT=8082`.
-  2. Create a `Deployment` named `shipping` in `order-system` with `2` replicas, image `nginx:1.27-alpine`, container port `8082`, and `envFrom` referencing `shipping-config`.
-  3. Expose `shipping` as a `ClusterIP` Service named `shipping` on port `80` targeting `8082`.
+- Create ConfigMap `shipping-config` with `LOG_LEVEL=info` and `PORT=8082`.
+- Create Deployment `shipping` (`nginx:1.27-alpine`, `2` replicas, port `8082`) wired to `shipping-config` via `envFrom`.
+- Expose `shipping` as a `ClusterIP` Service on port `80` targeting `8082`.
 
-### Task 2: `jsonpath` Extraction & `Job` Repair (Target: 5 Minutes)
+### Task 2: Imperative Job & `jsonpath` Export (Target: 4 Minutes)
 - **Namespace:** `order-system`
-- **Requirements:**
-  1. Fix the `Job/order-check` definition from `labs/day-26/ai-audit-broken/cka-speed-ai.yaml` (or create it imperatively) in `order-system` so it runs `echo order-system-ok` with `restartPolicy: Never` and completes (`1/1`).
-  2. Using `kubectl get pods` with `-o jsonpath` (or `-o custom-columns`), write the **Pod name and Pod IP** of every `app=shipping` Pod in `order-system` (one per line) to `/tmp/shipping-endpoints.txt`.
+- Create Job `order-check` (`busybox:1.36`) running `echo order-system-ok` and confirm it completes (`1/1`).
+- Export `<pod-name> <pod-ip>` for every `app=shipping` Pod to `/tmp/shipping-endpoints.txt`.
 
 ---
 
@@ -325,41 +323,32 @@ Time yourself strictly on both tasks—aim to finish **both** in under 10 minute
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-alias k=kubectl
-export do="--dry-run=client -o yaml"
-
-k create ns order-system $do | k apply -f -
-k create cm shipping-config -n order-system \
-  --from-literal=LOG_LEVEL=info --from-literal=PORT=8082 $do | k apply -f -
-
-k create deploy shipping -n order-system \
-  --image=nginx:1.27-alpine --replicas=2 --port=8082 $do > /tmp/shipping-deploy.yaml
-# Add envFrom referencing shipping-config (or use kubectl set env)
-k apply -f /tmp/shipping-deploy.yaml
-k set env deploy/shipping -n order-system --from=configmap/shipping-config
-
-k expose deploy shipping -n order-system --port=80 --target-port=8082 $do | k apply -f -
-
-# Verification
-k rollout status deploy/shipping -n order-system --timeout=60s
-k get deploy,svc,ep,cm -n order-system
+kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
+kubectl create cm shipping-config -n order-system \
+  --from-literal=LOG_LEVEL=info --from-literal=PORT=8082
+kubectl create deploy shipping -n order-system \
+  --image=nginx:1.27-alpine --replicas=2 --port=8082
+kubectl set env deploy/shipping -n order-system --from=configmap/shipping-config
+kubectl expose deploy shipping -n order-system --port=80 --target-port=8082
+kubectl get deploy,svc,endpointslices,cm -n order-system
 ```
+
+*Tip: Chaining `kubectl create deploy` with `kubectl set env --from=configmap/...` is faster and less error-prone than hand-editing `envFrom` YAML.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create and verify the Job imperatively
 kubectl create job order-check -n order-system --image=busybox:1.36 -- \
-  /bin/sh -c "echo order-system-ok"
-kubectl wait --for=condition=complete job/order-check -n order-system --timeout=60s
-kubectl logs job/order-check -n order-system
-
-# 2. Extract shipping Pod names and Pod IPs with jsonpath
+  sh -c "echo order-system-ok"
 kubectl get pods -n order-system -l app=shipping \
   -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.podIP}{"\n"}{end}' \
   > /tmp/shipping-endpoints.txt
-cat /tmp/shipping-endpoints.txt
+kubectl logs job/order-check -n order-system && cat /tmp/shipping-endpoints.txt
 ```
+
+*Tip: Keep `jsonpath` simple—for tabular audits, `-o custom-columns=NAME:.metadata.name,IP:.status.podIP --no-headers` is even quicker to type.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-004` Q1** (`q01-config`), **`cka-004` Q5** (`q05-jobs`), and **`cka-004` Q10** (`q10-node-audit`).

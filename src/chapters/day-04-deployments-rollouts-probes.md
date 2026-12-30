@@ -314,23 +314,21 @@ spec:
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks inside `order-system` before checking the solutions.
+Complete both timed tasks **before** checking the solutions.
 
-### Task 1: Rolling Update, Pause/Resume & Rollback Drill (Target: 8 Minutes)
-- **Namespace:** `order-system`.
-- **Prerequisites:** Apply `labs/day-04/working/` so `shipping` is running with `3` replicas.
+### Task 1: Rolling Update & Instant Rollback (Target: 4 Minutes)
+- **Namespace:** `q03-rollout` (create it if missing).
 - **Requirements:**
-  1. Record the current revision count of Deployment `shipping` using `kubectl rollout history`.
-  2. Update `shipping-api` image to a broken tag `python:3.99-nonexistent` (or `busybox:does-not-exist`) and observe how `maxUnavailable: 0` protects your 3 existing Ready Pods.
-  3. Roll back `shipping` to the previous working revision and verify `3/3` Pods are Ready.
-  4. Scale `shipping` to `4` replicas and save the current ReplicaSet names in `order-system` to `/tmp/shipping-rs.txt`.
+  1. Create a Deployment named `webapp` with `3` replicas using `nginx:1.26`.
+  2. Update the container image to `nginx:1.27-alpine` and wait for the rollout to complete.
+  3. Roll `webapp` back to revision `1` and confirm it runs `nginx:1.26` again.
 
-### Task 2: Add a `readinessProbe` & `livenessProbe` to Fix a Broken Deployment (Target: 7 Minutes)
+### Task 2: Configure HTTP Readiness & Liveness Probes (Target: 5 Minutes)
 - **Namespace:** `order-system`.
 - **Requirements:**
-  1. Create a Deployment named `label-printer` with `2` replicas using image `nginx:1.27-alpine` on container port `80`.
-  2. Configure a `readinessProbe` (`httpGet` path `/` on port `80`, `periodSeconds: 5`) and a `livenessProbe` (`tcpSocket` on port `80`, `initialDelaySeconds: 5`, `periodSeconds: 10`).
-  3. Verify both Pods reach `1/1 Running` with zero restarts.
+  1. Edit Deployment `ecommerce` (`nginx:1.27-alpine`, port `80`) to add both a `readinessProbe` and `livenessProbe`.
+  2. Configure each probe with `httpGet` on path `/` and port `80` (`initialDelaySeconds: 5`, `periodSeconds: 10`).
+  3. Confirm all replicas remain `Running` and `Ready` after the rollout.
 
 ---
 
@@ -340,66 +338,38 @@ Complete both tasks inside `order-system` before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Apply working manifests & check initial rollout history
-kubectl apply -f labs/day-04/working/
-kubectl rollout status deploy/shipping -n order-system
-kubectl rollout history deploy/shipping -n order-system
-
-# 2. Trigger a bad image update and watch maxUnavailable: 0 protect traffic
-kubectl set image deploy/shipping shipping-api=python:3.99-nonexistent -n order-system
-kubectl get pods -n order-system -l app=shipping
-# Expected: 3 old Pods remain 1/1 Running; only 1 new Pod is stuck in ImagePullBackOff!
-
-# 3. Roll back immediately and verify 3/3 Ready
-kubectl rollout undo deploy/shipping -n order-system
-kubectl rollout status deploy/shipping -n order-system
-
-# 4. Scale to 4 and save ReplicaSet names
-kubectl scale deploy/shipping -n order-system --replicas=4
-kubectl get rs -n order-system -l app=shipping --no-headers \
-  -o custom-columns=NAME:.metadata.name > /tmp/shipping-rs.txt
-cat /tmp/shipping-rs.txt
+kubectl create ns q03-rollout
+kubectl create deploy webapp -n q03-rollout --image=nginx:1.26 --replicas=3
+kubectl set image deploy/webapp -n q03-rollout nginx=nginx:1.27-alpine
+kubectl rollout status deploy/webapp -n q03-rollout
+kubectl rollout undo deploy/webapp -n q03-rollout --to-revision=1
 ```
+
+Verify: `kubectl rollout history deploy/webapp -n q03-rollout && kubectl get deploy webapp -n q03-rollout -o wide`
+
+*Tip: Check the exact container name first with `kubectl get deploy webapp -o jsonpath='{.spec.template.spec.containers[0].name}'` before running `set image`.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-cat <<'EOF' | kubectl apply -f -
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: label-printer
-  namespace: order-system
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: label-printer
-  template:
-    metadata:
-      labels:
-        app: label-printer
-    spec:
-      containers:
-        - name: nginx
-          image: nginx:1.27-alpine
-          ports:
-            - containerPort: 80
-          readinessProbe:
-            httpGet:
-              path: /
-              port: 80
-            periodSeconds: 5
-          livenessProbe:
-            tcpSocket:
-              port: 80
-            initialDelaySeconds: 5
-            periodSeconds: 10
-EOF
-
-kubectl rollout status deploy/label-printer -n order-system
-kubectl get pods -n order-system -l app=label-printer
+kubectl edit deploy ecommerce -n order-system
+# Under spec.template.spec.containers[0], add:
+# readinessProbe:
+#   httpGet: { path: /, port: 80 }
+#   initialDelaySeconds: 5
+#   periodSeconds: 10
+# livenessProbe:
+#   httpGet: { path: /, port: 80 }
+#   initialDelaySeconds: 5
+#   periodSeconds: 10
+kubectl rollout status deploy/ecommerce -n order-system
 ```
+
+Verify: `kubectl describe deploy ecommerce -n order-system | grep -E "Liveness|Readiness"`
+
+*Tip: Always test readiness probes before aggressive liveness probes so a slow start never triggers a crash loop.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-004 Q3** (Deployment rollout & rollback) and **cka-004 Q14** (probes & crashing Deployment).

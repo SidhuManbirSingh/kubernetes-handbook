@@ -554,21 +554,19 @@ k explain networkpolicy.spec.ingress.from
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in your practice cluster before checking the solutions.
+Complete both mock-exam sprint tasks in `order-system` before checking the solutions.
 
-### Task 1: Fast-Track Pod + PDB + HPA Setup (Target: 6 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Create a Deployment named `shipping` with `2` replicas using image `nginx:1.27`, containerPort `8080`, and CPU request `50m`.
-  2. Create a `PodDisruptionBudget` named `shipping-pdb` with `minAvailable: 1` targeting `app=shipping`.
-  3. Create an `HorizontalPodAutoscaler` named `shipping-hpa` targeting `shipping` (`--min=2`, `--max=5`, `--cpu-percent=80`).
+### Task 1: Deployment + `PodDisruptionBudget` + `HPA` (Target: 5 Minutes)
+- **Namespace:** `order-system`
+- Create Deployment `shipping` (`nginx:1.27`, `2` replicas, port `8080`, CPU request `50m`).
+- Create `PodDisruptionBudget` `shipping-pdb` with `minAvailable: 1` for `app=shipping`.
+- Create `HPA` `shipping-hpa` targeting `shipping` (`--min=2`, `--max=5`, `--cpu-percent=80`).
 
-### Task 2: RBAC & JSONPath Verification (Target: 5 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Create a `ServiceAccount` named `shipping-reader` in `order-system`.
-  2. Create a `Role` named `shipping-deploy-viewer` allowing `get` and `list` on `deployments` (`apps` API group), and bind it to `shipping-reader` via `RoleBinding` `shipping-reader-bind`.
-  3. Save the output of `kubectl auth can-i list deployments.apps --as=system:serviceaccount:order-system:shipping-reader -n order-system` to `/tmp/shipping-can-i.txt`.
+### Task 2: Namespace-Scoped RBAC & `can-i` Check (Target: 4 Minutes)
+- **Namespace:** `order-system`
+- Create ServiceAccount `shipping-reader`.
+- Create Role `shipping-deploy-viewer` (`get`, `list` on `deployments.apps`) and bind it via RoleBinding `shipping-reader-bind`.
+- Save the `kubectl auth can-i list deployments.apps` check result to `/tmp/shipping-can-i.txt`.
 
 ---
 
@@ -578,41 +576,15 @@ Complete both tasks in your practice cluster before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-
-cat <<'EOF' | kubectl apply -f -
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: shipping
-  namespace: order-system
-spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: shipping
-  template:
-    metadata:
-      labels:
-        app: shipping
-    spec:
-      containers:
-        - name: shipping
-          image: nginx:1.27
-          ports:
-            - containerPort: 8080
-          resources:
-            requests:
-              cpu: 50m
-EOF
-
+kubectl create deploy shipping -n order-system --image=nginx:1.27 --replicas=2 --port=8080
+kubectl set resources deploy/shipping -n order-system --requests=cpu=50m
 kubectl create pdb shipping-pdb -n order-system --selector=app=shipping --min-available=1
 kubectl autoscale deploy shipping -n order-system --name=shipping-hpa \
   --min=2 --max=5 --cpu-percent=80
-
-# Verification
 kubectl get deploy,pdb,hpa -n order-system
 ```
+
+*Tip: `kubectl autoscale` creates the HPA in one line, and `kubectl set resources` avoids writing Deployment YAML from scratch.*
 </div>
 
 <div class="callout-solution">
@@ -624,11 +596,12 @@ kubectl create role shipping-deploy-viewer -n order-system \
   --verb=get,list --resource=deployments.apps
 kubectl create rolebinding shipping-reader-bind -n order-system \
   --role=shipping-deploy-viewer --serviceaccount=order-system:shipping-reader
-
 kubectl auth can-i list deployments.apps \
   --as=system:serviceaccount:order-system:shipping-reader \
-  -n order-system > /tmp/shipping-can-i.txt
-cat /tmp/shipping-can-i.txt
-# Expected: yes
+  -n order-system > /tmp/shipping-can-i.txt && cat /tmp/shipping-can-i.txt
 ```
+
+*Tip: Always include the API group (`deployments.apps`) when testing or creating Roles for non-core resources.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-003` (`CKA 2026 Real-Exam Mock #1`, 16 questions / 120 min)** — see **Q5** (`q05-hpa`) and **Q15** (`q15-rbac`).

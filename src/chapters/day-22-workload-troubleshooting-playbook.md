@@ -364,22 +364,19 @@ k set resources deploy/ecommerce -n order-system \
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Practice diagnosing and fixing real workload failures inside `order-system` under exam time pressure.
+Diagnose and repair realistic workload failures in namespace `order-system` within 10 minutes total.
 
-### Task 1: Fix `OOMKilled` (Exit Code 137) on `ecommerce` (Target: 6 Minutes)
-- **Namespace:** `order-system`
-- **Setup:** Apply `labs/day-22/ai-audit-broken/order-workloads-ai.yaml` (after ensuring `order-system` and `cc-api-creds` exist).
-- **Requirements:**
-  1. Identify why `ecommerce` is restarting and verify its `Exit Code` and `Reason` in `/tmp/ecommerce-oom.txt`.
-  2. Update the `ecommerce` Deployment so `resources.requests.memory` is `128Mi` and `resources.limits.memory` is `256Mi`.
-  3. Confirm `ecommerce` reaches `Running (1/1 Ready)` with zero new restarts.
+### Task 1: Fix `OOMKilled` (Exit Code 137) on `ecommerce` (Target: 4 Minutes)
+- **Namespace:** `order-system` (setup: `labs/day-22/ai-audit-broken/order-workloads-ai.yaml`).
+- Record the failing container's `Reason` and `Exit Code` in `/tmp/ecommerce-oom.txt`.
+- Update `deploy/ecommerce` so memory `requests` = `128Mi` and memory `limits` = `256Mi`.
+- Confirm `deploy/ecommerce` rolls out to `1/1 Ready` with no new OOM restarts.
 
-### Task 2: Fix `ImagePullBackOff` on `shipping` & `CreateContainerConfigError` on `cybercheck` (Target: 7 Minutes)
+### Task 2: Fix `ImagePullBackOff` & Missing Secret Reference (Target: 5 Minutes)
 - **Namespace:** `order-system`
-- **Requirements:**
-  1. Diagnose why `shipping` cannot pull its image, then update its container image to `nginx:1.27-alpine`.
-  2. Diagnose why `cybercheck` is stuck in `CreateContainerConfigError`, then fix its `secretRef` to point to `cc-api-creds`.
-  3. Verify all three Deployments (`ecommerce`, `shipping`, `cybercheck`) show `1/1` Ready in `order-system`.
+- Identify the bad image on `deploy/shipping` and update container `shipping-api` to `nginx:1.27-alpine`.
+- Fix `deploy/cybercheck` so its `envFrom` `secretRef` points to `cc-api-creds` instead of the typo.
+- Confirm `ecommerce`, `shipping`, and `cybercheck` are all `1/1 Ready`.
 
 ---
 
@@ -389,41 +386,27 @@ Practice diagnosing and fixing real workload failures inside `order-system` unde
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Inspect the crashing Pod and record Reason + Exit Code
-POD=$(kubectl get pods -n order-system -l app=ecommerce \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl describe pod "$POD" -n order-system | \
+kubectl describe pod -n order-system -l app=ecommerce | \
   grep -E "Reason:|Exit Code:" > /tmp/ecommerce-oom.txt
-cat /tmp/ecommerce-oom.txt
-# Expected: Reason: OOMKilled / Exit Code: 137
-
-# 2. Fix memory requests and limits
 kubectl set resources deploy/ecommerce -n order-system \
   --requests=memory=128Mi --limits=memory=256Mi
-
-# 3. Verify rollout succeeds
 kubectl rollout status deploy/ecommerce -n order-system --timeout=60s
-kubectl get pods -n order-system -l app=ecommerce
 ```
+
+*Tip: Always check `Last State` in `kubectl describe pod`—a `Running` Pod that restarted still shows `OOMKilled` and `Exit Code: 137` there.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Fix shipping image
-kubectl describe pods -n order-system -l app=shipping | grep -i "Failed to pull"
 kubectl set image deploy/shipping shipping-api=nginx:1.27-alpine -n order-system
-
-# 2. Fix cybercheck secretRef typo (cc-api-creds-typo -> cc-api-creds)
-kubectl describe pods -n order-system -l app=cybercheck | grep -i "secret"
-kubectl patch deploy cybercheck -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/template/spec/containers/0/envFrom/0/secretRef/name",
-  "value":"cc-api-creds"}]'
-
-# 3. Verify all three workloads are 1/1 Ready
-kubectl rollout status deploy/shipping -n order-system --timeout=60s
-kubectl rollout status deploy/cybercheck -n order-system --timeout=60s
+kubectl edit deploy/cybercheck -n order-system
+# Change secretRef.name: cc-api-creds-typo -> cc-api-creds, save and exit
 kubectl get deploy,pods -n order-system
 ```
+
+*Tip: Use `kubectl edit` instead of brittle JSON patches for nested `envFrom` fixes—it validates YAML syntax on save and is much faster to verify.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-006` Q10** (`d10-debug`), **`cka-004` Q14** (`q14-probes-oom`), and **`cka-003` Q16** (`q16-troubleshoot`) for auto-graded workload troubleshooting drills.

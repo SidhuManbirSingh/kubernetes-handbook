@@ -468,20 +468,17 @@ kubectl run net-probe --rm -it --image=busybox:1.36 -n order-system --restart=Ne
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both hard-mode tasks in your practice cluster before checking the solutions.
+Complete both hard-mode exam tasks in `order-system` before checking the solutions.
 
-### Task 1: Multi-Layer `Service` + `NetworkPolicy` Repair (Target: 7 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Create a Deployment `customer-db` (`postgres:16-alpine`, 1 replica, label `app=customer-db`, containerPort `5432`, env `POSTGRES_PASSWORD=demo`).
-  2. Create a Service `customer-db-svc` exposing port `5432` targeting `5432` for `app=customer-db`.
-  3. Apply `default-deny-all` and `allow-order-flows` so only `app=ecommerce` can reach `customer-db` on TCP `5432`.
+### Task 1: Zero-Trust `customer-db` Service & `NetworkPolicy` (Target: 5 Minutes)
+- **Namespace:** `order-system`
+- Deploy `customer-db` (`postgres:16-alpine`, 1 replica, port `5432`, env `POSTGRES_PASSWORD=demo`) and expose it as `customer-db-svc` on port `5432`.
+- Apply `labs/day-29/working/02-order-default-deny-netpol.yaml` and `03-order-allow-flows-netpol.yaml` so only `app=ecommerce` reaches TCP `5432`.
 
-### Task 2: `HTTPRoute` Canary Validation (Target: 5 Minutes)
-- **Context:** Namespace `order-system` (if Gateway API CRDs are installed, validate with `kubectl apply`; otherwise validate YAML syntax with `--dry-run=client`).
-- **Requirements:**
-  1. Create `00-order-gateway.yaml` and `01-order-httproute.yaml` with a `90/10` split between `ecommerce-svc:8080` and `ecommerce-canary-svc:8080`.
-  2. Write the `backendRefs` names and weights to `/tmp/canary-split.txt`.
+### Task 2: Gateway API `HTTPRoute` Canary Validation (Target: 4 Minutes)
+- **Namespace:** `order-system`
+- Validate `00-order-gateway.yaml` and `01-order-httproute.yaml` (`90/10` split between `ecommerce-svc:8080` and `ecommerce-canary-svc:8080`).
+- Write the `backendRefs` names and weights to `/tmp/canary-split.txt`.
 
 ---
 
@@ -491,57 +488,30 @@ Complete both hard-mode tasks in your practice cluster before checking the solut
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-
-cat <<'EOF' | kubectl apply -f -
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: customer-db
-  namespace: order-system
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: customer-db
-  template:
-    metadata:
-      labels:
-        app: customer-db
-    spec:
-      containers:
-        - name: postgres
-          image: postgres:16-alpine
-          ports:
-            - containerPort: 5432
-          env:
-            - name: POSTGRES_PASSWORD
-              value: demo
-EOF
-
+kubectl create deploy customer-db -n order-system --image=postgres:16-alpine --port=5432
+kubectl set env deploy/customer-db -n order-system POSTGRES_PASSWORD=demo
 kubectl expose deploy customer-db -n order-system \
   --name=customer-db-svc --port=5432 --target-port=5432
-kubectl apply -f labs/day-29/working/02-order-default-deny-netpol.yaml
-kubectl apply -f labs/day-29/working/03-order-allow-flows-netpol.yaml
-
-# Verification
-kubectl get endpointslices -n order-system -l kubernetes.io/service-name=customer-db-svc
-kubectl get netpol -n order-system
+kubectl apply -f labs/day-29/working/02-order-default-deny-netpol.yaml \
+  -f labs/day-29/working/03-order-allow-flows-netpol.yaml
+kubectl get endpointslices,netpol -n order-system
 ```
+
+*Tip: Combine `kubectl create deploy` with `kubectl set env` to stay under the clock on quick database mocks.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# Validate Gateway & HTTPRoute (use --dry-run=client if Gateway CRDs are not installed)
-kubectl apply --dry-run=client -f labs/day-29/working/00-order-gateway.yaml
-kubectl apply --dry-run=client -f labs/day-29/working/01-order-httproute.yaml
-
-cat <<'EOF' > /tmp/canary-split.txt
-ecommerce-svc:8080 weight=90
-ecommerce-canary-svc:8080 weight=10
-EOF
+kubectl apply --dry-run=client -f labs/day-29/working/00-order-gateway.yaml \
+  -f labs/day-29/working/01-order-httproute.yaml
+printf "ecommerce-svc:8080 weight=90\necommerce-canary-svc:8080 weight=10\n" \
+  > /tmp/canary-split.txt
 cat /tmp/canary-split.txt
 ```
+
+*Tip: On Gateway API tasks, always confirm `parentRefs` name, `namespace`, and `backendRefs` weights match the prompt exactly.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-004` (`CKA 2026 Real-Exam Mock #2`, 16 questions / 120 min)** — see **Q12** (`q12-gw-routing`) and **Q13** (`q13-zero-trust`).

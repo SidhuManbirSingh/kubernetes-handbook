@@ -352,22 +352,21 @@ k expose deploy ecommerce --name=ecommerce-svc \
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Try solving both tasks on a local cluster (`kind`, `minikube`, `k3s`, or killer.sh) **before** reading the solutions.
+Try solving both timed tasks on your cluster **before** opening the solutions.
 
-### Task 1: Control Plane & Worker Node Architecture Audit (Target: 6 Minutes)
-- **Context:** General cluster inspection (no changes to cluster state).
+### Task 1: Cluster Node & Control Plane Static Pod Audit (Target: 4 Minutes)
+- **Context:** Read-only cluster inspection (no resource changes).
 - **Requirements:**
-  1. List all nodes in your cluster and write the **name** and **Container Runtime** version of every node to `/tmp/node-runtime.txt` (one node per line).
-  2. Identify the Control Plane Pod responsible for storing cluster state (`etcd` or equivalent in your lab) in `kube-system` and save its Pod name to `/tmp/state-pod.txt`.
-  3. Find out which directory on a Control Plane node `kubeadm` uses to launch Control Plane components as Static Pods (hint: check `kubelet` config or inspect the `kube-apiserver` Pod annotations/ownerReferences).
+  1. Write every node's **name** and **Ready status** (one per line, no headers) to `/tmp/node-status.txt`.
+  2. Identify the `etcd` Static Pod in `kube-system` and save its name to `/tmp/etcd-pod.txt`.
+  3. Confirm its `ownerReferences` kind is `Node` (the hallmark of a kubeadm Static Pod).
 
-### Task 2: Rapid Imperative Deployment, Service Wiring & Self-Healing Test (Target: 8 Minutes)
-- **Namespace:** `order-system` (create it if it does not exist).
+### Task 2: Rapid Imperative Deployment & Service Exposure (Target: 4 Minutes)
+- **Namespace:** `order-system` (create it if missing).
 - **Requirements:**
-  1. Using imperative `kubectl` commands, create a Deployment named `ecommerce` in `order-system` using image `nginx:1.27-alpine`, with `3` replicas and container port `80`.
-  2. Expose `ecommerce` with a ClusterIP Service named `ecommerce-svc` on port `80` targeting `80`.
-  3. Verify that the `EndpointSlice` for `ecommerce-svc` lists **3** ready IP addresses.
-  4. Delete one `ecommerce` Pod and verify that the Reconciliation Loop immediately creates a replacement Pod so 3 are running again.
+  1. Create a Deployment named `ecommerce` with image `nginx:1.27-alpine`, `3` replicas, and container port `80`.
+  2. Expose `ecommerce` as a ClusterIP Service named `ecommerce-svc` on port `80` targeting `80`.
+  3. Verify `ecommerce-svc` has `3` ready endpoints in its `EndpointSlice`.
 
 ---
 
@@ -377,46 +376,34 @@ Try solving both tasks on a local cluster (`kind`, `minikube`, `k3s`, or killer.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Record node names and container runtime versions
 kubectl get nodes --no-headers \
-  -o custom-columns=NAME:.metadata.name,RUNTIME:.status.nodeInfo.containerRuntimeVersion \
-  > /tmp/node-runtime.txt
-cat /tmp/node-runtime.txt
-
-# 2. Find the etcd Pod in kube-system
+  -o custom-columns=NAME:.metadata.name,READY:.status.conditions[-1].status \
+  > /tmp/node-status.txt
 kubectl get pods -n kube-system -l component=etcd \
-  -o jsonpath='{.items[0].metadata.name}' > /tmp/state-pod.txt
-cat /tmp/state-pod.txt
-
-# 3. Verify Static Pod owner (ownerReferences kind: Node)
-kubectl describe pod -n kube-system "$(cat /tmp/state-pod.txt)" \
-  | grep -E "Controlled By|kubernetes.io/config.source"
-# In kubeadm clusters, static Pod manifests live in /etc/kubernetes/manifests/
+  -o jsonpath='{.items[0].metadata.name}' > /tmp/etcd-pod.txt
+kubectl get pod -n kube-system "$(cat /tmp/etcd-pod.txt)" \
+  -o jsonpath='{.metadata.ownerReferences[0].kind}{"\n"}'
 ```
+
+Verify: `cat /tmp/node-status.txt && cat /tmp/etcd-pod.txt`
+
+*Tip: On kubeadm nodes, Static Pod manifests live in `/etc/kubernetes/manifests/` and are reconciled directly by `kubelet`.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create namespace and Deployment imperatively
 kubectl create ns order-system
 kubectl create deploy ecommerce -n order-system \
   --image=nginx:1.27-alpine --replicas=3 --port=80
-
-# 2. Expose Deployment as ecommerce-svc
 kubectl expose deploy ecommerce -n order-system \
   --name=ecommerce-svc --port=80 --target-port=80
-
-# 3. Verify 3 Ready endpoints exist
-kubectl get pods -n order-system -l app=ecommerce
-kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-svc
-
-# 4. Trigger and observe the Reconciliation Loop self-healing
-POD_TO_KILL=$(kubectl get pods -n order-system -l app=ecommerce \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl delete pod "$POD_TO_KILL" -n order-system
-kubectl get pods -n order-system -l app=ecommerce
-# Expected: A brand-new ecommerce-* Pod is created immediately, keeping 3/3 Running.
 ```
+
+Verify: `kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-svc`
+
+*Tip: Delete one `ecommerce-*` Pod to watch the ReplicaSet immediately reconcile back to `3/3` Ready.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-004 Q10** (node Ready audit), **cka-001 Q2** (static Pod), and **cka-001 Q7** (Deployment).

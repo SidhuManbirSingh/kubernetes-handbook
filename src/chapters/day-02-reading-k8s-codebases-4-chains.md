@@ -321,20 +321,22 @@ Use these commands to trace all 4 File Connection Chains in seconds during debug
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in `order-system` before checking the solutions.
+Complete both timed tasks **before** checking the solutions.
 
-### Task 1: Trace and Fix a Broken Multi-File Deployment (Target: 7 Minutes)
-- **Context:** Apply `labs/day-02/ai-audit-broken/order-service-ai-pr.yaml` into a fresh `order-system` namespace (ensure `order-system` exists first).
+### Task 1: Imperative ServiceAccount, ConfigMap & Label Audit (Target: 4 Minutes)
+- **Namespace:** `order-system` (create it if missing).
 - **Requirements:**
-  1. Do not delete and recreate from `working/`. Instead, diagnose each failure live using `kubectl describe` and `kubectl get`.
-  2. Fix the broken `ServiceAccount` reference, the broken `ConfigMap` reference, and the broken `Service` `targetPort` so that `ecommerce` reaches `2/2` Ready and `ecommerce-svc` routes port `80` to `8080`.
-  3. Verify from inside a temporary Pod or `kubectl exec` that `DB_HOST` equals `customer-db-headless`.
+  1. Create a ServiceAccount named `shipping-sa`.
+  2. Create a ConfigMap named `shipping-config` with key `CARRIER_MODE=express`.
+  3. Save all Pod names carrying label `tier=frontend` in `order-system` to `/tmp/frontend-pods.txt` (one per line, no headers).
 
-### Task 2: Imperative ConfigMap & Label Audit (Target: 5 Minutes)
+### Task 2: Fix a Service with Empty EndpointSlices (Target: 5 Minutes)
 - **Namespace:** `order-system`.
+- **Context:** Service `catalog-svc` returns connection refused because its `EndpointSlice` has no ready addresses.
 - **Requirements:**
-  1. Create a `ServiceAccount` named `shipping-sa` and a `ConfigMap` named `shipping-config` with key `CARRIER_MODE=express` using imperative `kubectl` commands.
-  2. Save the list of all Pod names in `order-system` that carry label `tier=frontend` to `/tmp/frontend-pods.txt` (one name per line, no headers).
+  1. Compare `kubectl get svc catalog-svc -n order-system -o yaml` with the target Deployment's Pod labels and container port.
+  2. Fix the mismatched `selector` or `targetPort` using `kubectl edit svc`.
+  3. Confirm at least one ready endpoint appears in `EndpointSlices`.
 
 ---
 
@@ -344,47 +346,30 @@ Complete both tasks in `order-system` before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Create namespace and apply the broken manifest
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f labs/day-02/ai-audit-broken/order-service-ai-pr.yaml
-
-# 2. Diagnose ReplicaSet event (missing ServiceAccount)
-kubectl describe rs -n order-system
-# Fix Deployment serviceAccountName -> ecommerce-sa
-kubectl patch deploy ecommerce -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/template/spec/serviceAccountName",
-        "value":"ecommerce-sa"}]'
-
-# 3. Diagnose Pod CreateContainerConfigError (missing ConfigMap ecommerce-cfg)
-kubectl get pods -n order-system
-kubectl patch deploy ecommerce -n order-system --type='json' \
-  -p='[{"op":"replace",
-        "path":"/spec/template/spec/containers/0/envFrom/0/configMapRef/name",
-        "value":"ecommerce-config"}]'
-
-# 4. Fix Service targetPort 80 -> 8080
-kubectl patch svc ecommerce-svc -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/ports/0/targetPort","value":8080}]'
-
-# 5. Verify 2/2 Ready, EndpointSlice port 8080, and env var DB_HOST
-kubectl rollout status deploy/ecommerce -n order-system
-kubectl get endpointslices -n order-system -l kubernetes.io/service-name=ecommerce-svc
-kubectl exec -n order-system deploy/ecommerce -- env | grep DB_HOST
+kubectl create sa shipping-sa -n order-system
+kubectl create cm shipping-config -n order-system --from-literal=CARRIER_MODE=express
+kubectl get pods -n order-system -l tier=frontend \
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' > /tmp/frontend-pods.txt
 ```
+
+Verify: `kubectl get sa,cm -n order-system && cat /tmp/frontend-pods.txt`
+
+*Tip: Use `--no-headers -o custom-columns=:metadata.name` as a faster alternative to `jsonpath` during the exam.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create shipping-sa and shipping-config imperatively
-kubectl create sa shipping-sa -n order-system
-kubectl create configmap shipping-config -n order-system \
-  --from-literal=CARRIER_MODE=express
-
-# 2. Save tier=frontend Pod names without headers
-kubectl get pods -n order-system -l tier=frontend --no-headers \
-  -o custom-columns=NAME:.metadata.name > /tmp/frontend-pods.txt
-cat /tmp/frontend-pods.txt
+kubectl get pods -n order-system --show-labels
+kubectl get svc catalog-svc -n order-system -o wide
+kubectl edit svc catalog-svc -n order-system
+# Align spec.selector and spec.ports[0].targetPort with the running Pods.
 ```
+
+Verify: `kubectl get endpointslices -n order-system -l kubernetes.io/service-name=catalog-svc`
+
+*Tip: An empty `EndpointSlice` almost always means a typo in `spec.selector` or a Pod failing its readiness probe.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-004 Q15** (Service with empty EndpointSlices) and **cka-004 Q1** (ConfigMap creation).

@@ -314,22 +314,18 @@ k logs -n kube-system -l k8s-app=kube-proxy --tail=30
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Practice fixing real Service, Endpoint, and `NetworkPolicy` failures inside `order-system` under exam time pressure.
+Fix broken Services and least-privilege `NetworkPolicy` DNS egress in `order-system` under exam time pressure.
 
-### Task 1: Fix Empty Endpoints & `502` `targetPort` Mismatch (Target: 6 Minutes)
-- **Namespace:** `order-system`
-- **Setup:** Ensure `ecommerce` (`:8080`) and `shipping` (`:8082`) Deployments are running, then apply `labs/day-23/ai-audit-broken/order-networking-ai.yaml`.
-- **Requirements:**
-  1. Diagnose why `shipping-svc` has empty `EndpointSlices` and fix the `shipping-svc` selector so its `EndpointSlices` populate with the `shipping` Pod IP.
-  2. Diagnose why `ecommerce` returns `Connection refused` / `502` and update its `targetPort` to `8080`.
-  3. Verify `kubectl get endpointslices -n order-system` shows valid `<PodIP>:8080` for `ecommerce` and `<PodIP>:8082` for `shipping-svc`.
+### Task 1: Fix Empty `EndpointSlices` & `targetPort` Mismatch (Target: 4 Minutes)
+- **Namespace:** `order-system` (setup: `labs/day-23/ai-audit-broken/order-networking-ai.yaml`).
+- Update `svc/shipping-svc` selector to `app: shipping` so its `EndpointSlices` populate.
+- Update `svc/ecommerce` so `targetPort` is `8080` instead of `80`.
+- Verify both Services show valid Pod IPs in `EndpointSlices`.
 
-### Task 2: Unblock CoreDNS (`:53`) on `cybercheck` Without Dropping Security (Target: 7 Minutes)
+### Task 2: Unblock CoreDNS (`:53`) on `cybercheck-lockdown` (Target: 5 Minutes)
 - **Namespace:** `order-system`
-- **Requirements:**
-  1. Confirm that `cybercheck-lockdown` blocks DNS queries from `app=cybercheck` Pods.
-  2. Update `cybercheck-lockdown` so `cybercheck` Pods **keep** their `customer-db:5432` restriction **and** are allowed to query CoreDNS (`k8s-app: kube-dns` in `kube-system`) over both `UDP` and `TCP` port `53`.
-  3. Verify DNS lookup succeeds from a Pod labeled `app=cybercheck` and save the `nslookup` output to `/tmp/cybercheck-dns.txt`.
+- Update `netpol/cybercheck-lockdown` to keep egress to `app: customer-db` on TCP `5432` **and** allow CoreDNS (`k8s-app: kube-dns` in `kube-system`) on UDP/TCP `53`.
+- Test DNS lookup from an ephemeral `app=cybercheck` Pod and save output to `/tmp/cybercheck-dns.txt`.
 
 ---
 
@@ -339,28 +335,20 @@ Practice fixing real Service, Endpoint, and `NetworkPolicy` failures inside `ord
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Inspect empty EndpointSlices and mismatched targetPort
-kubectl get svc,endpointslices -n order-system
-
-# 2. Fix shipping-svc selector (shipping-service -> shipping)
-kubectl patch svc shipping-svc -n order-system \
-  -p '{"spec":{"selector":{"app":"shipping"}}}'
-
-# 3. Fix ecommerce Service targetPort (80 -> 8080)
-kubectl patch svc ecommerce -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/ports/0/targetPort","value":8080}]'
-
-# 4. Verify EndpointSlices now show Pod IPs on 8080 and 8082
+kubectl edit svc shipping-svc -n order-system
+# Change spec.selector.app: shipping-service -> shipping
+kubectl edit svc ecommerce -n order-system
+# Change spec.ports[0].targetPort: 80 -> 8080
 kubectl get endpointslices -n order-system
 ```
+
+*Tip: Whenever a Service times out or returns 502, check `kubectl get endpointslices` and compare `targetPort` against the Pod's `containerPort` first.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Apply the fixed NetworkPolicy allowing CoreDNS (:53 UDP/TCP) + customer-db (:5432)
-kubectl apply -f labs/day-23/working/00-namespace-and-labels.yaml
 kubectl apply -f - <<'EOF'
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -394,11 +382,11 @@ spec:
         - protocol: TCP
           port: 5432
 EOF
-
-# 2. Verify DNS resolution from a Pod with label app=cybercheck
-kubectl run dns-verify -n order-system --labels="app=cybercheck" \
-  --rm -i --restart=Never --image=busybox:1.36 -- \
-  nslookup customer-db.order-system.svc.cluster.local > /tmp/cybercheck-dns.txt
-cat /tmp/cybercheck-dns.txt
+kubectl run dns-check -n order-system -l app=cybercheck --rm -i --restart=Never \
+  --image=busybox:1.36 -- nslookup customer-db > /tmp/cybercheck-dns.txt
 ```
+
+*Tip: Put `namespaceSelector` and `podSelector` in the **same** list item (no leading `-` before `podSelector`) for a strict AND match to CoreDNS.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → **`cka-005` Q9** (`d09-netpol-dns`), **`cka-005` Q10** (`d10-svc-fix`), and **`cka-004` Q15** (`q15-svc-debug`).

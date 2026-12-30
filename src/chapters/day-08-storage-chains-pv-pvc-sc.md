@@ -414,135 +414,89 @@ Storage tasks on the CKA exam are worth 10% and are usually fast points if you k
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in the `order-system` namespace on your practice cluster before checking the solutions.
+Solve both tasks on your practice cluster before expanding the solutions.
 
-### Task 1: Create a Safe `StorageClass` and Static/Dynamic `PVC` Chain (Target: 7 Minutes)
-- **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Create a `StorageClass` named `fast-ssd` using your cluster's existing CSI or `local-path` provisioner (check `kubectl get sc`), with `reclaimPolicy: Retain`, `volumeBindingMode: WaitForFirstConsumer`, and `allowVolumeExpansion: true`.
-  2. Create a `PersistentVolumeClaim` named `pg-data` in `order-system` requesting `2Gi` with `ReadWriteOnce` access mode and `storageClassName: fast-ssd`.
-  3. Verify `pg-data` status is `Pending` (because of `WaitForFirstConsumer`), then launch a Pod named `db-tester` in `order-system` using image `busybox:1.36` (`sleep 3600`) that mounts `pg-data` at `/var/lib/postgresql/data`.
-  4. Verify `pg-data` transitions to `Bound` and `db-tester` is `Running`.
-
-### Task 2: Protect Data with `Retain` & Resize a `PVC` (Target: 7 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Create a `PersistentVolume` named `inv-backup-pv` with `5Gi` capacity, `ReadWriteOnce` access mode, `persistentVolumeReclaimPolicy: Retain`, `storageClassName: manual`, and `hostPath.path: /mnt/inv-backup`.
-  2. Create a `PersistentVolumeClaim` named `inv-backup-pvc` in `order-system` requesting `3Gi`, `ReadWriteOnce`, and `storageClassName: manual`. Confirm it binds to `inv-backup-pv`.
-  3. Expand the `pg-data` `PVC` from Task 1 from `2Gi` to `4Gi` (note: `rancher.io/local-path` does not support live PVC expansion, so this requires a CSI driver like `ebs.csi.aws.com` or `pd.csi.storage.gke.io`) and save `kubectl get pv,pvc -n order-system` to `/tmp/day08-storage.txt`.
-
----
+### Task 1: Create a Delayed-Binding `StorageClass` and Default It (Target: 3 Minutes)
+- Create a `StorageClass` named `delayed-local` using provisioner `rancher.io/local-path`.
+- Set `volumeBindingMode: WaitForFirstConsumer` and `reclaimPolicy: Retain`.
+- Mark `delayed-local` as the **default** `StorageClass` (if another default exists, remove its default annotation).
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-
-# 1. Inspect your cluster's existing provisioner first
-# (e.g., rancher.io/local-path or k8s.io/minikube-hostpath)
-kubectl get sc
-
-# 2. Apply StorageClass fast-ssd (replace provisioner with your cluster's provisioner)
-cat <<'EOF' | kubectl apply -f -
+kubectl apply -f - <<'EOF'
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
-  name: fast-ssd
+  name: delayed-local
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
 provisioner: rancher.io/local-path
-reclaimPolicy: Retain
 volumeBindingMode: WaitForFirstConsumer
-allowVolumeExpansion: true
+reclaimPolicy: Retain
 EOF
 
-# 3. Create PVC pg-data (stays Pending due to WaitForFirstConsumer)
-cat <<'EOF' | kubectl apply -f -
+# Remove default annotation from any previous default class (example: standard)
+kubectl annotate sc standard \
+  storageclass.kubernetes.io/is-default-class="false" --overwrite
+
+# Verify
+kubectl get sc
+```
+
+**Tip:** Only one `StorageClass` should carry `is-default-class: "true"`—otherwise PVCs without `storageClassName` behave unpredictably.
+
+</div>
+
+### Task 2: Recover a Retained `PV` via a Matching `PVC` (Target: 5 Minutes)
+- In namespace `order-system`, a retained `PersistentVolume` `pg-pv` exists (`1Gi`, `ReadWriteOnce`, `storageClassName: manual`).
+- Create a `PVC` named `pg-data` in `order-system` requesting `1Gi` with `ReadWriteOnce` and `storageClassName: manual`.
+- Attach `pg-data` to a Pod `pg-client` (`nginx:1.27-alpine`) mounted at `/var/lib/postgresql/data`.
+
+### Solution & Verification
+
+<div class="callout-solution">
+
+```bash
+kubectl apply -f - <<'EOF'
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: pg-data
   namespace: order-system
 spec:
-  accessModes: ["ReadWriteOnce"]
-  storageClassName: fast-ssd
+  accessModes: [ReadWriteOnce]
+  storageClassName: manual
   resources:
     requests:
-      storage: 2Gi
-EOF
-kubectl get pvc pg-data -n order-system
-
-# 4. Launch db-tester Pod to trigger binding
-cat <<'EOF' | kubectl apply -f -
+      storage: 1Gi
+---
 apiVersion: v1
 kind: Pod
 metadata:
-  name: db-tester
+  name: pg-client
   namespace: order-system
 spec:
   containers:
-    - name: tester
-      image: busybox:1.36
-      command: ["sh", "-c", "sleep 3600"]
+    - name: app
+      image: nginx:1.27-alpine
       volumeMounts:
-        - name: pg-data
+        - name: data
           mountPath: /var/lib/postgresql/data
   volumes:
-    - name: pg-data
+    - name: data
       persistentVolumeClaim:
         claimName: pg-data
 EOF
 
-kubectl wait --for=condition=Ready pod/db-tester -n order-system --timeout=60s
-kubectl get pvc pg-data -n order-system
-# Expected: STATUS = Bound
+# Verify
+kubectl get pv,pvc,pod -n order-system
 ```
+
+**Tip:** If a `Retain` PV shows `Released`, delete its `spec.claimRef` with `kubectl edit pv pg-pv` so it returns to `Available` before binding.
+
 </div>
 
-<div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
-
-```bash
-# 1. Create static PV inv-backup-pv
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: inv-backup-pv
-spec:
-  capacity:
-    storage: 5Gi
-  accessModes: ["ReadWriteOnce"]
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: manual
-  hostPath:
-    path: /mnt/inv-backup
-EOF
-
-# 2. Create matching PVC inv-backup-pvc
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: inv-backup-pvc
-  namespace: order-system
-spec:
-  accessModes: ["ReadWriteOnce"]
-  storageClassName: manual
-  resources:
-    requests:
-      storage: 3Gi
-EOF
-
-kubectl get pvc inv-backup-pvc -n order-system
-# Expected: STATUS = Bound, VOLUME = inv-backup-pv
-
-# 3. Expand pg-data PVC from 2Gi to 4Gi (requires CSI driver e.g. ebs.csi.aws.com;
-#    rancher.io/local-path does not support live expansion) and record state
-kubectl patch pvc pg-data -n order-system \
-  -p '{"spec":{"resources":{"requests":{"storage":"4Gi"}}}}'
-kubectl get pv,pvc -n order-system > /tmp/day08-storage.txt
-cat /tmp/day08-storage.txt
-```
-</div>
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q1`, `Q12`) or **cka-006** (`Q1`, `Q2`, `Q3`).

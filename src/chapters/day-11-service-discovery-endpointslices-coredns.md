@@ -405,83 +405,50 @@ Service & Networking questions make up 20% of the CKA exam. Keep these fast insp
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Solve both tasks inside `order-system` on your practice cluster before checking the solutions.
+Solve both tasks inside `order-system` before expanding the solutions.
 
-### Task 1: Expose `shipping` & `ecommerce` and Verify `EndpointSlices` (Target: 7 Minutes)
-- **Namespace:** `order-system` (create if missing).
-- **Requirements:**
-  1. Create a Deployment named `shipping` in `order-system` with `2` replicas, image `nginx:1.27-alpine`, and container port `8082`.
-  2. Expose `shipping` with a `ClusterIP` Service named `shipping-svc` on port `80` targeting `8082`.
-  3. Create a Deployment named `ecommerce` in `order-system` with `2` replicas, image `nginx:1.27-alpine`, and container port `8080`.
-  4. Expose `ecommerce` with a `NodePort` Service named `ecommerce-svc` on port `80` targeting `8080`, using `nodePort: 30080`.
-  5. Verify both `EndpointSlices` show `2` ready endpoints.
-
-### Task 2: `CoreDNS` Lookup & Headless Service Verification (Target: 6 Minutes)
-- **Namespace:** `order-system`.
-- **Requirements:**
-  1. Create a Headless Service (`clusterIP: None`) named `customer-db-headless` in `order-system` selecting `app: customer-db` on port `5432`.
-  2. Run a temporary `busybox:1.28` Pod in `order-system` to resolve `shipping-svc.order-system.svc.cluster.local` via `nslookup` and save the output to `/tmp/day11-dns.txt`.
-  3. Inspect `CoreDNS` in `kube-system` and confirm at least 1 `coredns` Pod is `Running`.
-
----
+### Task 1: Expose a Deployment as `NodePort` and Verify `EndpointSlices` (Target: 3 Minutes)
+- Expose Deployment `catalog` in `order-system` as Service `catalog-svc` of type `NodePort` on port `80` targeting container port `80`.
+- Confirm the generated `EndpointSlice` lists ready Pod IP addresses.
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
+kubectl expose deploy/catalog -n order-system \
+  --name=catalog-svc --type=NodePort --port=80 --target-port=80
 
-# 1. Create shipping Deployment and ClusterIP Service shipping-svc
-kubectl create deploy shipping -n order-system \
-  --image=nginx:1.27-alpine --replicas=2 --port=8082
-kubectl expose deploy shipping -n order-system \
-  --name=shipping-svc --port=80 --target-port=8082
-
-# 2. Create ecommerce Deployment and NodePort Service ecommerce-svc (30080)
-kubectl create deploy ecommerce -n order-system \
-  --image=nginx:1.27-alpine --replicas=2 --port=8080
-kubectl expose deploy ecommerce -n order-system \
-  --name=ecommerce-svc --type=NodePort --port=80 --target-port=8080 \
-  --dry-run=client -o yaml | \
-  sed 's/targetPort: 8080/targetPort: 8080\n    nodePort: 30080/' | \
-  kubectl apply -f -
-
-# 3. Wait for Pods and verify EndpointSlices
-kubectl rollout status deploy/shipping -n order-system
-kubectl rollout status deploy/ecommerce -n order-system
-kubectl get svc,endpointslices -n order-system
+# Verify
+kubectl get svc,endpointslices -n order-system \
+  -l kubernetes.io/service-name=catalog-svc
 ```
+
+**Tip:** Empty `EndpointSlices` almost always mean the Service `spec.selector` does not match the Pod template labels.
+
 </div>
+
+### Task 2: Fix Broken Service Selector & Verify CoreDNS Resolution (Target: 4 Minutes)
+- Service `payments-svc` in `order-system` returns no endpoints while Deployment `payments` (`app=payments`) is Running.
+- Update `payments-svc` so its selector matches `app=payments`.
+- Run a one-shot `busybox` DNS lookup against `payments-svc.order-system.svc.cluster.local`.
+
+### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Create Headless Service customer-db-headless
-cat <<'EOF' | kubectl apply -f -
-apiVersion: v1
-kind: Service
-metadata:
-  name: customer-db-headless
-  namespace: order-system
-spec:
-  clusterIP: None
-  selector:
-    app: customer-db
-  ports:
-    - name: postgres
-      port: 5432
-      targetPort: 5432
-EOF
+kubectl get deploy payments -n order-system --show-labels
+kubectl edit svc payments-svc -n order-system
+# Set spec.selector: { app: payments }
 
-# 2. Run nslookup from a temporary busybox Pod and save to /tmp/day11-dns.txt
-kubectl run dns-test -n order-system --image=busybox:1.28 --rm -i --restart=Never -- \
-  nslookup shipping-svc.order-system.svc.cluster.local > /tmp/day11-dns.txt
-cat /tmp/day11-dns.txt
-
-# 3. Verify CoreDNS Pods in kube-system
-kubectl get pods -n kube-system -l k8s-app=kube-dns
+# Verify
+kubectl run dns-check --rm -i --restart=Never --image=busybox:1.36 -n order-system \
+  -- nslookup payments-svc.order-system.svc.cluster.local
 ```
+
+**Tip:** Use `--restart=Never --rm` on a temporary `busybox` Pod for instant DNS checks without leaving stray resources behind.
+
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q13`), **cka-004** (`Q15`), or **cka-005** (`Q1`, `Q2`, `Q10`).

@@ -560,23 +560,21 @@ spec:
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both timed capstone tasks inside `order-system` before checking the solutions.
+Complete both timed capstone tasks inside `order-system` **before** checking the solutions.
 
-### Task 1: Full-Stack Deployment & Cross-Service Connectivity Check (Target: 10 Minutes)
+### Task 1: Live ConfigMap Update & Rollout Restart (Target: 4 Minutes)
 - **Namespace:** `order-system`.
 - **Requirements:**
-  1. Deploy the stateless application tier from `labs/day-07/working/00-namespace.yaml`, `01-serviceaccounts.yaml`, `02-configs-secrets.yaml`, `04-services-apps.yaml`, and `05-nightly-audit.yaml`.
-     > *Why `03-databases.yaml` is skipped here:* `03-databases.yaml` uses `provisioner: kubernetes.io/no-provisioner` (`WaitForFirstConsumer`) with no pre-created `PersistentVolume`, so database Pods would stay `Pending` on clusters without a dynamic `fast-ssd` CSI driver. To test `03-databases.yaml` cleanly on `kind`/`minikube`/`k3s`, swap `storageClassName: fast-ssd` to your cluster's default dynamic StorageClass (e.g., `standard` or `local-path`) and set `PGDATA: /var/lib/postgresql/data/pgdata`.
-  2. Verify that `ecommerce`, `cybercheck`, and `shipping` each show `2/2` Ready Pods and their respective `EndpointSlices` list 2 endpoints on ports `8080`, `8081`, and `8082`.
-  3. Run a one-off test Pod (`restartPolicy: Never`, `--rm`) to curl `http://ecommerce-svc`, `http://cybercheck-svc`, and `http://shipping-svc`, saving the HTTP status lines to `/tmp/capstone-http.txt`.
+  1. Update ConfigMap `ecommerce-config` so `DB_HOST` equals `customer-db-headless`.
+  2. Trigger a rolling restart of `deploy/ecommerce` so running Pods load the new value.
+  3. Confirm the new `DB_HOST` value appears inside a running `ecommerce` Pod.
 
-### Task 2: Live Capstone Audit & Remediation (Target: 8 Minutes)
+### Task 2: Service TargetPort Fix & DNS Smoke Test (Target: 5 Minutes)
 - **Namespace:** `order-system`.
-- **Setup:** Apply `labs/day-07/ai-audit-broken/order-system-broken-capstone.yaml`.
 - **Requirements:**
-  1. Fix `ecommerce-config` so `DB_HOST` points to `customer-db-headless`, and <mark class="attn-highlight">restart `deploy/ecommerce` so running Pods pick up the new env var</mark> (ConfigMap env vars never auto-reload).
-  2. Fix `cybercheck-svc` so `targetPort` is `8081`.
-  3. Fix `deploy/shipping` so `serviceAccountName` is `shipping-sa` and verify `kubectl get pods -n order-system -l app=shipping -o jsonpath='{.items[0].spec.serviceAccountName}'` prints `shipping-sa`.
+  1. Inspect Service `cybercheck-svc` and fix its `targetPort` to `8081` using `kubectl edit svc`.
+  2. Run a one-off `curlimages/curl` Pod (`--rm --restart=Never`) to verify HTTP reachability to `http://ecommerce-svc`.
+  3. Confirm `cybercheck-svc` lists ready endpoints in its `EndpointSlice`.
 
 ---
 
@@ -586,51 +584,30 @@ Complete both timed capstone tasks inside `order-system` before checking the sol
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Apply namespace, SAs, configs/secrets, apps, and CronJob
-kubectl apply -f labs/day-07/working/00-namespace.yaml
-kubectl apply -f labs/day-07/working/01-serviceaccounts.yaml
-kubectl apply -f labs/day-07/working/02-configs-secrets.yaml
-kubectl apply -f labs/day-07/working/04-services-apps.yaml
-kubectl apply -f labs/day-07/working/05-nightly-audit.yaml
-
-# 2. Wait for all 3 Deployments and verify EndpointSlices
+kubectl edit cm ecommerce-config -n order-system
+# Set data.DB_HOST to customer-db-headless, save and exit.
+kubectl rollout restart deploy/ecommerce -n order-system
 kubectl rollout status deploy/ecommerce -n order-system
-kubectl rollout status deploy/cybercheck -n order-system
-kubectl rollout status deploy/shipping -n order-system
-kubectl get endpointslices -n order-system
-
-# 3. Verify HTTP connectivity to all 3 Services
-kubectl run curl-test -n order-system --rm -i --restart=Never \
-  --image=curlimages/curl -- sh -c \
-  "for s in ecommerce-svc cybercheck-svc shipping-svc; do
-     curl -sI http://\$s | head -n1
-   done" > /tmp/capstone-http.txt
-cat /tmp/capstone-http.txt
 ```
+
+Verify: `kubectl exec deploy/ecommerce -n order-system -- printenv DB_HOST`
+
+*Tip: ConfigMaps injected via `env` or `envFrom` never hot-reload—a `rollout restart` is mandatory.*
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Fix ecommerce-config DB_HOST and restart ecommerce Pods
-kubectl patch cm ecommerce-config -n order-system \
-  --type=merge -p '{"data":{"DB_HOST":"customer-db-headless"}}'
-kubectl rollout restart deploy/ecommerce -n order-system
-kubectl rollout status deploy/ecommerce -n order-system
-
-# 2. Fix cybercheck-svc targetPort -> 8081
-kubectl patch svc cybercheck-svc -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/ports/0/targetPort","value":8081}]'
-
-# 3. Fix shipping serviceAccountName -> shipping-sa
-kubectl patch deploy shipping -n order-system --type='json' \
-  -p='[{"op":"replace","path":"/spec/template/spec/serviceAccountName",
-        "value":"shipping-sa"}]'
-kubectl rollout status deploy/shipping -n order-system
-
-# Verify SA
-kubectl get pods -n order-system -l app=shipping \
-  -o jsonpath='{.items[0].spec.serviceAccountName}{"\n"}'
+kubectl edit svc cybercheck-svc -n order-system
+# Set spec.ports[0].targetPort to 8081, save and exit.
+kubectl run curl-test -n order-system --rm -i --restart=Never \
+  --image=curlimages/curl -- curl -sI http://ecommerce-svc
 ```
+
+Verify: `kubectl get endpointslices -n order-system -l kubernetes.io/service-name=cybercheck-svc`
+
+*Tip: `kubectl exec deploy/<name>` picks a healthy Pod automatically—no need to copy random Pod hashes.*
 </div>
+
+> **Practice Live in CK-X:** `http://localhost:30080/` — **cka-005 Q2** (DNS service discovery), **cka-005 Q10** (Service fix), and **cka-006 Q10** (broken Deployments debug).

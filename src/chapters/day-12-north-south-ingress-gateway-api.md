@@ -374,106 +374,69 @@ kubectl create ingress order-ingress -n order-system \
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in `order-system` before checking the solutions below.
+Solve both tasks inside `order-system` before expanding the solutions.
 
-### Task 1: Expose `ecommerce-svc` via Classic Ingress with TLS (Target: 7 Minutes)
-- **Namespace:** `order-system`
-- **Requirements:**
-  1. Create a self-signed TLS certificate for `orders.example.com` (using `openssl`) and store it in a Kubernetes TLS Secret named `order-tls-cert` inside `order-system`.
-  2. Create an `Ingress` named `order-ingress` in `order-system` using `ingressClassName: nginx`.
-  3. Route `https://orders.example.com/` (`pathType: Prefix`) to `ecommerce-svc` on port `80`, terminating TLS with `order-tls-cert`.
-
-### Task 2: Migrate `order-ingress` to Gateway API (Target: 9 Minutes)
-- **Namespace:** `order-system`
-- **Requirements:**
-  1. Create a `GatewayClass` named `order-gw-class` with `controllerName: example.net/order-gateway-controller`.
-  2. Create a `Gateway` named `order-gateway` in `order-system` using `order-gw-class`, listening on `HTTPS` port `443` for `orders.example.com`, terminating TLS with `order-tls-cert`, and allowing routes from the `Same` namespace.
-  3. Create an `HTTPRoute` named `order-httproute` in `order-system` attached to `order-gateway` (`sectionName: https`) for hostname `orders.example.com`, forwarding `/` (`PathPrefix`) to `ecommerce-svc` port `80`.
-
----
+### Task 1: Expose a Service with Classic `Ingress` (Target: 3 Minutes)
+- In namespace `order-system`, create an `Ingress` named `order-ingress` using class `nginx`.
+- Route host `orders.example.com` path `/api` (`Prefix`) to Service `ecommerce-svc` on port `80`.
+- Verify the Ingress rule and address fields.
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Generate a self-signed cert & create the TLS Secret
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-  -keyout /tmp/tls.key -out /tmp/tls.crt -subj "/CN=orders.example.com"
-kubectl create secret tls order-tls-cert -n order-system \
-  --cert=/tmp/tls.crt --key=/tmp/tls.key
-
-# 2. Create the Ingress imperatively
 kubectl create ingress order-ingress -n order-system \
   --class=nginx \
-  --rule="orders.example.com/*=ecommerce-svc:80,tls=order-tls-cert"
+  --rule="orders.example.com/api=ecommerce-svc:80"
 
-# 3. Verify Secret and Ingress
-kubectl get secret order-tls-cert -n order-system
+# Verify
 kubectl describe ingress order-ingress -n order-system
 ```
+
+**Tip:** `kubectl create ingress --rule="host/path=svc:port"` builds valid `networking.k8s.io/v1` Ingress syntax in seconds.
+
 </div>
 
-<div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
+### Task 2: Migrate Path Routing to Gateway API `HTTPRoute` (Target: 5 Minutes)
+- Gateway `api-gateway` already exists in `order-system`.
+- Create an `HTTPRoute` named `order-route` attached to `api-gateway` for hostname `orders.example.com`.
+- Route `/v1` (`PathPrefix`) to `ecommerce-v1-svc:80` and `/v2` to `ecommerce-v2-svc:80`.
 
-> **Prerequisite:** Your cluster must have Gateway API CRDs (`gateway.networking.k8s.io`) and a Gateway controller (such as Envoy Gateway, Cilium, or NGINX Gateway Fabric) installed for `Gateway` and `HTTPRoute` to be accepted and programmed.
+### Solution & Verification
+
+<div class="callout-solution">
 
 ```bash
-# Apply the Gateway API manifests (or create from YAML)
-kubectl apply -f - <<EOF
-apiVersion: gateway.networking.k8s.io/v1
-kind: GatewayClass
-metadata:
-  name: order-gw-class
-spec:
-  controllerName: example.net/order-gateway-controller
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: order-gateway
-  namespace: order-system
-spec:
-  gatewayClassName: order-gw-class
-  listeners:
-    - name: https
-      protocol: HTTPS
-      port: 443
-      hostname: orders.example.com
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - kind: Secret
-            name: order-tls-cert
-      allowedRoutes:
-        namespaces:
-          from: Same
----
+kubectl apply -f - <<'EOF'
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: order-httproute
+  name: order-route
   namespace: order-system
 spec:
   parentRefs:
-    - name: order-gateway
-      sectionName: https
-  hostnames:
-    - "orders.example.com"
+    - name: api-gateway
+  hostnames: ["orders.example.com"]
   rules:
     - matches:
-        - path:
-            type: PathPrefix
-            value: /
+        - path: { type: PathPrefix, value: /v1 }
       backendRefs:
-        - name: ecommerce-svc
+        - name: ecommerce-v1-svc
+          port: 80
+    - matches:
+        - path: { type: PathPrefix, value: /v2 }
+      backendRefs:
+        - name: ecommerce-v2-svc
           port: 80
 EOF
 
-# Verify all 3 Gateway API objects and their status conditions
-kubectl get gatewayclass,gateway,httproute -n order-system
-kubectl describe httproute order-httproute -n order-system
+# Verify
+kubectl get httproute order-route -n order-system -o wide
 ```
+
+**Tip:** If `HTTPRoute` stays unaccepted, check `kubectl describe httproute` for mismatched `parentRefs` or missing Gateway `allowedRoutes`.
+
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q10`, `Q11`) or **cka-005** (`Q3`, `Q4`, `Q5`, `Q6`).

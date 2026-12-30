@@ -412,21 +412,20 @@ ls -la /etc/kubernetes/manifests/
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in your practice cluster before checking the solutions.
+Complete both tasks on a `kubeadm` VM or Killer.sh/Killercoda before checking solutions.
 
-### Task 1: Protect `order-system` with PDBs & Safely Drain a Worker Node (Target: 7 Minutes)
-- **Context:** You are preparing `worker-1` (or your target node) for a Linux kernel patch.
-- **Requirements:**
-  1. Ensure namespace `order-system` has `ecommerce` (`replicas: 3`) with `ecommerce-pdb` (`minAvailable: 2`) and `customer-db` (`replicas: 2`) with `customer-db-pdb` (`minAvailable: 1`).
-  2. Verify `kubectl get pdb -n order-system` shows `ALLOWED DISRUPTIONS: 1` for both PDBs.
-  3. Cordon and drain your target worker node (`--ignore-daemonsets --delete-emptydir-data`), verify the node shows `Ready,SchedulingDisabled`, and then uncordon it.
+### Task 1: Safely Drain & Uncordon a Worker Node (Target: 3 Minutes)
+- Target worker node `<worker-node>` is running workloads including DaemonSets and
+  Pods with `emptyDir` volumes.
+- Safely drain `<worker-node>` for kernel maintenance, confirm it shows
+  `Ready,SchedulingDisabled`, and then uncordon it so new Pods can schedule again.
 
-### Task 2: `kubeadm` Upgrade Readiness, Cert Expiration & Join Token (Target: 6 Minutes)
-- **Context:** You are preparing to add a new worker node and audit a `kubeadm` control plane before upgrading.
-- **Requirements:**
-  1. On a `kubeadm` cluster, check the current `kubeadm` version and run `kubeadm upgrade plan` (or `kubectl version -o yaml` on single-binary/kind labs) and save the cluster `gitVersion` lines to `/tmp/cluster-version.txt`.
-  2. Inspect `/etc/kubernetes/manifests/` (on a `kubeadm` node) and record the list of Static Pod manifest filenames into `/tmp/static-manifests.txt`, and check certificate expiration dates with `sudo kubeadm certs check-expiration`.
-  3. Generate a fresh `kubeadm join` command without modifying existing nodes (or inspect `kubeadm token list`).
+### Task 2: `kubeadm` Control-Plane Upgrade Sequence (Target: 5 Minutes)
+- On a `kubeadm` control-plane node, upgrade `kubeadm`, `kubelet`, and `kubectl` to
+  the exam's target patch version (example: `1.35.0-1.1` / `v1.35.0`).
+- Follow the exact order: unhold/install `kubeadm` → `kubeadm upgrade apply` →
+  unhold/install `kubelet` & `kubectl` → `daemon-reload` + restart `kubelet`.
+- Check cluster certificate expiration dates with `kubeadm certs check-expiration`.
 
 ---
 
@@ -436,47 +435,36 @@ Complete both tasks in your practice cluster before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Create namespace and apply working manifests
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f labs/day-19/working/
-
-# 2. Wait for Pods and verify PDBs
-kubectl rollout status deployment/ecommerce -n order-system
-kubectl rollout status statefulset/customer-db -n order-system
-kubectl get pdb -n order-system
-# Expected: ecommerce-pdb (MIN AVAILABLE 2, ALLOWED DISRUPTIONS 1)
-#           customer-db-pdb (MIN AVAILABLE 1, ALLOWED DISRUPTIONS 1)
-
-# 3. Drain a worker node (replace <worker-node> with an actual node name)
 kubectl drain <worker-node> --ignore-daemonsets --delete-emptydir-data
-kubectl get nodes
-# Expected: <worker-node> shows Ready,SchedulingDisabled
-
-# 4. Uncordon after maintenance
+kubectl get node <worker-node>
 kubectl uncordon <worker-node>
-kubectl get nodes
-# Expected: <worker-node> shows Ready
+
+# Verify (expected: Ready, no SchedulingDisabled)
+kubectl get nodes -o wide
 ```
+
+**Tip:** If a drain stalls on a Pod Disruption Budget (PDB), check
+`kubectl get pdb -A` before forcing anything—never kill healthy replicas blindly.
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Check version and upgrade plan (on a kubeadm control-plane node)
-kubeadm version
-sudo kubeadm upgrade plan
-kubectl version -o yaml | grep gitVersion > /tmp/cluster-version.txt
-cat /tmp/cluster-version.txt
+sudo apt-mark unhold kubeadm && \
+  sudo apt-get install -y kubeadm=1.35.0-1.1 && sudo apt-mark hold kubeadm
+sudo kubeadm upgrade apply v1.35.0 -y
+sudo apt-mark unhold kubelet kubectl && \
+  sudo apt-get install -y kubelet=1.35.0-1.1 kubectl=1.35.0-1.1 && \
+  sudo apt-mark hold kubelet kubectl
+sudo systemctl daemon-reload && sudo systemctl restart kubelet
 
-# 2. List Static Pod manifests & check cert expiration on control plane
-ls -1 /etc/kubernetes/manifests/ > /tmp/static-manifests.txt
-cat /tmp/static-manifests.txt
-# Expected: etcd.yaml, kube-apiserver.yaml,
-#           kube-controller-manager.yaml, kube-scheduler.yaml
-sudo kubeadm certs check-expiration
-
-# 3. Generate a fresh join command (valid 24h)
-sudo kubeadm token create --print-join-command
+# Verify (expected: control-plane node Ready on v1.35.0)
+kubectl get nodes && sudo kubeadm certs check-expiration
 ```
+
+**Tip:** On worker nodes, run `sudo kubeadm upgrade node` instead of
+`upgrade apply`—only the first control-plane node runs `upgrade apply`.
 </div>
+
+> **Practice Live (Node-SSH Required):** `kubeadm` and `systemd` cannot run inside k3d/CK-X; follow `CKA-2026-Practice-Bank/node-admin-drills/README.md` (Drills 1, 2 & 4) or **Handbook Part III Question Bank 4**.

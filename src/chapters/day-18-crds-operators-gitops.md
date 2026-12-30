@@ -286,21 +286,20 @@ kubectl get crd certificates.cert-manager.io -o jsonpath='{.spec.scope}{"\n"}'
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in your practice cluster before checking the solutions.
+Complete both tasks under exam time pressure before checking the solutions.
 
-### Task 1: Create & Inspect a CustomResourceDefinition (CRD) (Target: 7 Minutes)
-- **Context:** Practice creating and inspecting a CRD directly (no third-party Operator install needed).
-- **Requirements:**
-  1. Create a `CustomResourceDefinition` named `orders.ecommerce.example.com` (group: `ecommerce.example.com`, scope: `Namespaced`, plural: `orders`, singular: `order`, kind: `Order`, version: `v1`, served: `true`, storage: `true`) with an OpenAPI v3 schema allowing `spec.item` (string) and `spec.quantity` (integer).
-  2. Verify `kubectl api-resources` lists `orders` and `kubectl explain order.spec` shows `item` and `quantity`.
-  3. Create an `Order` Custom Resource named `sample-order` inside namespace `order-system` with `item: "laptop"` and `quantity: 2`.
+### Task 1: CRD Inventory & `kubectl explain` Documentation (Target: 3 Minutes)
+- Save a list of all `cert-manager.io` CRDs (one per line, no header) to
+  `/root/resources.yaml` (or all cluster CRDs if `cert-manager` is not installed).
+- Use `kubectl explain` to save the `spec.subject` field documentation of
+  `certificate.cert-manager.io` to `/root/subject.yaml`.
 
-### Task 2: Cluster CRD Inventory & Scope Audit (Target: 5 Minutes)
-- **Context:** General cluster inspection.
-- **Requirements:**
-  1. List all `CustomResourceDefinitions` currently installed in your cluster and save their names (one per line, no header) to `/tmp/all-crds.txt`.
-  2. Find the `scope` (`Namespaced` or `Cluster`) of `orders.ecommerce.example.com` and save it to `/tmp/order-crd-scope.txt`.
-  3. Explain in `/tmp/operator-note.txt` (1 sentence) why creating an `Order` CR alone does not start any Pods unless an Operator is running.
+### Task 2: Create a Namespaced CRD and Custom Resource (Target: 5 Minutes)
+- Create CRD `orders.ecommerce.example.com` (`scope: Namespaced`, version `v1`,
+  `kind: Order`, `plural: orders`, `singular: order`) with `spec.item` (`string`)
+  and `spec.quantity` (`integer`).
+- Create an `Order` CR named `sample-order` in `order-system` with `item: "laptop"`
+  and `quantity: 2`.
 
 ---
 
@@ -308,6 +307,21 @@ Complete both tasks in your practice cluster before checking the solutions.
 
 <div class="callout-solution">
 <strong>Task 1 Solution & Verification:</strong>
+
+```bash
+kubectl get crd --no-headers | grep cert-manager > /root/resources.yaml
+kubectl explain certificate.spec.subject > /root/subject.yaml
+
+# Verify (expected: both files exist and are non-empty)
+wc -l /root/resources.yaml /root/subject.yaml
+```
+
+**Tip:** `kubectl explain <kind>.spec.<field>` reads the live OpenAPI schema directly
+from the API server—no web docs needed during the exam.
+</div>
+
+<div class="callout-solution">
+<strong>Task 2 Solution & Verification:</strong>
 
 ```bash
 cat <<'EOF' | kubectl apply -f -
@@ -318,10 +332,7 @@ metadata:
 spec:
   group: ecommerce.example.com
   scope: Namespaced
-  names:
-    plural: orders
-    singular: order
-    kind: Order
+  names: { plural: orders, singular: order, kind: Order }
   versions:
     - name: v1
       served: true
@@ -333,48 +344,22 @@ spec:
             spec:
               type: object
               properties:
-                item:
-                  type: string
-                quantity:
-                  type: integer
+                item: { type: string }
+                quantity: { type: integer }
 EOF
-
-kubectl create ns order-system --dry-run=client -o yaml | kubectl apply -f -
 cat <<'EOF' | kubectl apply -f -
 apiVersion: ecommerce.example.com/v1
 kind: Order
-metadata:
-  name: sample-order
-  namespace: order-system
-spec:
-  item: "laptop"
-  quantity: 2
+metadata: { name: sample-order, namespace: order-system }
+spec: { item: "laptop", quantity: 2 }
 EOF
 
-# Verification
-kubectl explain order.spec
+# Verify (expected: sample-order listed under orders.ecommerce.example.com)
 kubectl get orders -n order-system
 ```
+
+**Tip:** A CRD only registers the schema in `etcd`; nothing runs or creates Pods until
+a matching Operator controller reconciles the Custom Resource.
 </div>
 
-<div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
-
-```bash
-# 1. Save all CRD names
-kubectl get crd -o custom-columns=NAME:.metadata.name --no-headers > /tmp/all-crds.txt
-cat /tmp/all-crds.txt
-
-# 2. Save scope of orders.ecommerce.example.com
-kubectl get crd orders.ecommerce.example.com \
-  -o jsonpath='{.spec.scope}{"\n"}' > /tmp/order-crd-scope.txt
-cat /tmp/order-crd-scope.txt
-# Expected: Namespaced
-
-# 3. Record Operator note
-cat <<'EOF' > /tmp/operator-note.txt
-A CRD only defines the API schema in etcd; an Operator controller must
-run to reconcile the CR into Pods or actions.
-EOF
-```
-</div>
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and run **CKA 2026 Real-Exam Mock #1 (`cka-003`) Q6** (CRDs & `kubectl explain`) and **Q2** (Argo CD GitOps Helm chart).

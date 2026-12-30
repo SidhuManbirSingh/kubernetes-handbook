@@ -420,31 +420,19 @@ And remember to check `kubectl get ns kube-system --show-labels` to confirm `kub
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Solve both tasks inside `order-system` before looking at the solutions.
+Solve both tasks inside `order-system` before expanding the solutions.
 
-### Task 1: Implement Default-Deny & Lock Down `inventory-db` (Target: 7 Minutes)
-- **Namespace:** `order-system`
-- **Requirements:**
-  1. Create a `NetworkPolicy` named `default-deny-all` in `order-system` that blocks **all** Ingress and Egress traffic for every Pod in the namespace.
-  2. Create a `NetworkPolicy` named `inventory-db-ingress` in `order-system` that allows **only** Pods with label `app: shipping` (in `order-system`) to connect to Pods with label `app: inventory-db` on `TCP` port `5432`.
-
-### Task 2: Configure `cybercheck` Egress with CoreDNS & External API Access (Target: 9 Minutes)
-- **Namespace:** `order-system`
-- **Requirements:**
-  1. Create a `NetworkPolicy` named `cybercheck-egress` in `order-system` targeting Pods with `app: cybercheck`.
-  2. Allow Egress to `kube-system` Pods matching `k8s-app: kube-dns` on both `UDP` and `TCP` port `53`.
-  3. Allow Egress to Pods in `order-system` matching `app: customer-db` on `TCP` port `5432`.
-  4. Allow Egress to external IP addresses (`0.0.0.0/0`, excluding `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`) on `TCP` port `443`.
-
----
+### Task 1: Apply Default-Deny Ingress & Egress in a Namespace (Target: 3 Minutes)
+- Create a `NetworkPolicy` named `default-deny-all` in `order-system`.
+- Select all Pods (`podSelector: {}`).
+- Include both `Ingress` and `Egress` in `policyTypes` with no allow rules.
 
 ### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-kubectl apply -f - <<EOF
+kubectl apply -f - <<'EOF'
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -455,84 +443,57 @@ spec:
   policyTypes:
     - Ingress
     - Egress
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: inventory-db-ingress
-  namespace: order-system
-spec:
-  podSelector:
-    matchLabels:
-      app: inventory-db
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app: shipping
-      ports:
-        - protocol: TCP
-          port: 5432
 EOF
 
-kubectl get netpol -n order-system
-kubectl describe netpol inventory-db-ingress -n order-system
+# Verify
+kubectl describe netpol default-deny-all -n order-system
 ```
+
+**Tip:** Forgetting `Egress` in `policyTypes` leaves all outbound traffic open, even under a "default-deny" policy.
+
 </div>
+
+### Task 2: Allow `api` Ingress Only from Matching Namespace + Pod AND DNS Egress (Target: 5 Minutes)
+- In `order-system`, allow Pods labeled `app=api` to accept TCP `8080` ingress **only** from Pods labeled `role=frontend` in namespaces labeled `env=prod`.
+- Allow Pods labeled `app=api` to send UDP/TCP port `53` egress for CoreDNS resolution.
+
+### Solution & Verification
 
 <div class="callout-solution">
-<strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-kubectl apply -f - <<EOF
+kubectl apply -f - <<'EOF'
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: cybercheck-egress
+  name: api-zero-trust
   namespace: order-system
 spec:
   podSelector:
-    matchLabels:
-      app: cybercheck
-  policyTypes:
-    - Egress
+    matchLabels: { app: api }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { env: prod }
+          podSelector:
+            matchLabels: { role: frontend }
+      ports:
+        - { protocol: TCP, port: 8080 }
   egress:
     - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
+        - namespaceSelector: {}
       ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
-    - to:
-        - podSelector:
-            matchLabels:
-              app: customer-db
-      ports:
-        - protocol: TCP
-          port: 5432
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 10.0.0.0/8
-              - 172.16.0.0/12
-              - 192.168.0.0/16
-              - 169.254.0.0/16
-      ports:
-        - protocol: TCP
-          port: 443
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
 EOF
 
-kubectl describe netpol cybercheck-egress -n order-system
-# Test DNS and DB connectivity from cybercheck (requires running Pods):
-# kubectl exec -n order-system deploy/cybercheck -- nslookup customer-db-headless
+# Verify
+kubectl describe netpol api-zero-trust -n order-system
 ```
+
+**Tip:** Omitting the leading `-` before `podSelector` combines it with `namespaceSelector` using **AND**; adding a `-` makes it **OR**.
+
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and drill **cka-003** (`Q8`), **cka-004** (`Q13`), or **cka-005** (`Q7`, `Q8`, `Q9`).

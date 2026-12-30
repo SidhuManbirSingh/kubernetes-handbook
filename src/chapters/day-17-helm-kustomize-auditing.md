@@ -334,21 +334,20 @@ The CKA exam tests Helm (`helm install`, `helm upgrade`, `helm list`, `helm roll
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both tasks in your practice environment before checking the solutions.
+Complete both tasks under exam time pressure before checking the solutions.
 
-### Task 1: Helm Template Audit, Install, Upgrade & Rollback (Target: 7 Minutes)
-- **Context:** Use the `helm-ecommerce` chart in `labs/day-17/working/helm-ecommerce/` (or any local chart).
-- **Requirements:**
-  1. Render the chart offline into `/tmp/ecommerce-rendered.yaml` for namespace `order-system` with release name `ecommerce` and `replicaCount=3` (via `--set`), without installing it yet.
-  2. Verify `/tmp/ecommerce-rendered.yaml` contains `namespace: order-system` and `replicas: 3`.
-  3. Install revision 1 with `helm install` (`replicaCount=2`), upgrade to revision 2 with `helm upgrade --install` (`replicaCount=3`), inspect `helm history ecommerce -n order-system`, then roll back to revision 1 with `helm rollback`.
+### Task 1: Render an Argo CD Helm Chart Without CRDs (Target: 4 Minutes)
+- **Namespace:** `argocd` (create if missing).
+- Add Helm repo `argocd` pointing to `https://argoproj.github.io/argo-helm` and update.
+- Render `argocd/argo-cd` version `7.7.3` into `/root/argo-helm.yaml` with
+  `--set crds.install=false` for namespace `argocd`.
+- Do **not** install the chart into the cluster.
 
-### Task 2: Kustomize Overlay Rendering & Dry-Run Verification (Target: 7 Minutes)
-- **Context:** Use `labs/day-17/working/kustomize-shipping/overlays/prod/`.
-- **Requirements:**
-  1. Run `kubectl kustomize` on the `prod` overlay and save the rendered YAML to `/tmp/shipping-prod.yaml`.
-  2. Confirm `/tmp/shipping-prod.yaml` includes the generated `shipping-config-*` ConfigMap, `namespace: order-system`, `replicas: 3`, and `serviceAccountName: shipping-sa`.
-  3. Apply the Kustomize overlay to your cluster using `kubectl apply -k` and verify the `shipping` Deployment is running `3` Pods.
+### Task 2: Audit & Apply a Kustomize Overlay (Target: 4 Minutes)
+- **Directory:** `./labs/day-17/working/kustomize-shipping/overlays/prod`.
+- Preview the rendered manifests and diff against the live cluster before applying.
+- Apply the overlay with `kubectl apply -k` and confirm Deployment `shipping` is Ready
+  in namespace `order-system`.
 
 ---
 
@@ -358,42 +357,34 @@ Complete both tasks in your practice environment before checking the solutions.
 <strong>Task 1 Solution & Verification:</strong>
 
 ```bash
-# 1. Render offline with --set replicaCount=3
-helm template ecommerce ./labs/day-17/working/helm-ecommerce \
-  -n order-system --set replicaCount=3 > /tmp/ecommerce-rendered.yaml
+kubectl create ns argocd
+helm repo add argocd https://argoproj.github.io/argo-helm
+helm repo update
+helm template argocd argocd/argo-cd --version 7.7.3 \
+  --namespace argocd --set crds.install=false > /root/argo-helm.yaml
 
-# 2. Audit rendered output
-grep -E "namespace:|replicas:|serviceAccountName:" /tmp/ecommerce-rendered.yaml
-# Expected: namespace: order-system, replicas: 3, serviceAccountName: ecommerce-sa
-
-# 3. Install rev 1, upgrade to rev 2, check history, and roll back
-helm install ecommerce ./labs/day-17/working/helm-ecommerce \
-  -n order-system --create-namespace
-helm upgrade --install ecommerce ./labs/day-17/working/helm-ecommerce \
-  -n order-system --set replicaCount=3
-helm list -A
-helm history ecommerce -n order-system
-helm rollback ecommerce 1 -n order-system
+# Verify (expected: zero CustomResourceDefinition matches)
+grep -c "kind: CustomResourceDefinition" /root/argo-helm.yaml
 ```
+
+**Tip:** Remember `--set crds.install=false` whenever a real CKA prompt says CRDs are
+already pre-installed—`helm template` does not talk to the API server.
 </div>
 
 <div class="callout-solution">
 <strong>Task 2 Solution & Verification:</strong>
 
 ```bash
-# 1. Render Kustomize overlay
-kubectl kustomize \
-  ./labs/day-17/working/kustomize-shipping/overlays/prod \
-  > /tmp/shipping-prod.yaml
-
-# 2. Audit rendered output
-grep -E "kind:|name:|namespace:|replicas:|serviceAccountName:" \
-  /tmp/shipping-prod.yaml
-# Expected: ConfigMap shipping-config-*, Deployment shipping,
-#           namespace: order-system, replicas: 3, shipping-sa
-
-# 3. Apply and verify
+kubectl kustomize ./labs/day-17/working/kustomize-shipping/overlays/prod \
+  | grep -E "namespace:|replicas:|serviceAccountName:"
 kubectl apply -k ./labs/day-17/working/kustomize-shipping/overlays/prod
+
+# Verify (expected: shipping Deployment Ready in order-system)
 kubectl get deploy,cm -n order-system
 ```
+
+**Tip:** Always check the `helm show values` or `kubectl kustomize` output before
+applying so wrong namespaces or missing security fields never hit production.
 </div>
+
+> **Practice Live in CK-X:** Open `http://localhost:30080/` and run **CKA 2026 Real-Exam Mock #1 (`cka-003`) Q2** (Argo CD Helm template without CRDs).

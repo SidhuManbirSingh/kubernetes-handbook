@@ -451,19 +451,17 @@ k auth can-i --list --as=system:serviceaccount:order-system:ecommerce-sa -n orde
 
 ## Section G: End-of-Day CKA Practice Exam Questions (2 Tasks)
 
-Complete both graduation tasks in your practice cluster before checking the solutions.
+Complete both graduation verification tasks in `order-system` before sitting the real CKA exam.
 
-### Task 1: Full `order-system` Golden Stack Deployment (Target: 6 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Apply all four manifests in `labs/day-30/working/` cleanly.
-  2. Verify `ecommerce` Deployment has `2/2` Ready Pods, `ecommerce-svc` has `2` endpoints, `ecommerce-hpa` targets `Deployment/ecommerce`, and `ecommerce-pdb` allows `1` disruption.
+### Task 1: Golden Stack Deployment & Readiness Check (Target: 4 Minutes)
+- **Namespace:** `order-system`
+- Apply all manifests in `labs/day-30/working/`.
+- Verify `deploy/ecommerce` (`2/2` Ready), `svc/ecommerce-svc` (2 endpoints), `hpa/ecommerce-hpa`, and `pdb/ecommerce-pdb`.
 
-### Task 2: Final Cluster Audit & Report (Target: 4 Minutes)
-- **Context:** Namespace `order-system`.
-- **Requirements:**
-  1. Verify `ecommerce-sa` can `list` `configmaps` in `order-system` using `kubectl auth can-i` and save the result to `/tmp/final-rbac-check.txt`.
-  2. Save the names of all `NetworkPolicies` and `PodDisruptionBudgets` in `order-system` to `/tmp/final-resilience-check.txt`.
+### Task 2: Final RBAC & Resilience Audit (Target: 3 Minutes)
+- **Namespace:** `order-system`
+- Save `kubectl auth can-i list configmaps` for `ecommerce-sa` to `/tmp/final-rbac-check.txt`.
+- Export all `NetworkPolicy` and `PodDisruptionBudget` names in `order-system` to `/tmp/final-resilience-check.txt`.
 
 ---
 
@@ -474,9 +472,11 @@ Complete both graduation tasks in your practice cluster before checking the solu
 
 ```bash
 kubectl apply -f labs/day-30/working/
-kubectl rollout status deploy/ecommerce -n order-system
+kubectl rollout status deploy/ecommerce -n order-system --timeout=60s
 kubectl get deploy,svc,endpointslices,hpa,pdb,netpol -n order-system
 ```
+
+*Tip: On exam day, run a single comma-separated `kubectl get` to verify every object in a namespace before moving to the next question.*
 </div>
 
 <div class="callout-solution">
@@ -486,10 +486,11 @@ kubectl get deploy,svc,endpointslices,hpa,pdb,netpol -n order-system
 kubectl auth can-i list configmaps \
   --as=system:serviceaccount:order-system:ecommerce-sa \
   -n order-system > /tmp/final-rbac-check.txt
-cat /tmp/final-rbac-check.txt
-# Expected: yes
-
 kubectl get netpol,pdb -n order-system -o name > /tmp/final-resilience-check.txt
-cat /tmp/final-resilience-check.txt
+cat /tmp/final-rbac-check.txt /tmp/final-resilience-check.txt
 ```
+
+*Tip: Never skip the final `auth can-i` check—it catches namespace typos and missing API groups immediately.*
 </div>
+
+> **Practice Live in CK-X:** Launch `http://localhost:30080/` → run **`cka-003`** and **`cka-004`** end-to-end under the 120-minute timer (target **85%+** before exam day).
