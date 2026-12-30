@@ -563,6 +563,10 @@ body.drawer-open .scribble-drawer {
   background: rgba(255, 255, 255, 0.04);
 }
 
+.page-annotate-canvas.pencil-only {
+  touch-action: pan-y pinch-zoom;
+}
+
 body.annotate-mode .page-annotate-canvas {
   display: block;
 }
@@ -1432,11 +1436,36 @@ body.annotate-mode .scroll-top-fab {
     display: flex !important;
   }
 
-  /* Fix desktop negative space: fill full width to the right of sidebar */
+  /* Fix desktop negative space & support collapsible sidebar */
   @media (min-width: 1180px) {
     .screen-sidebar {
       width: 300px !important;
       padding: 14px 12px 28px 12px !important;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s;
+    }
+
+    body.sidebar-collapsed .screen-sidebar {
+      transform: translateX(-100%);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Hide Contents button when sidebar is open on desktop; show when collapsed */
+    .sidebar-toggle-btn {
+      display: none;
+    }
+
+    body.sidebar-collapsed .sidebar-toggle-btn {
+      display: inline-flex;
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+
+    html[data-theme="dark"] body.sidebar-collapsed .sidebar-toggle-btn {
+      background: #2563EB;
+      color: #FFFFFF;
+      border-color: #3B82F6;
     }
 
     .book-shell {
@@ -1452,6 +1481,11 @@ body.annotate-mode .scroll-top-fab {
       border-bottom: none !important;
       border-right: none !important;
       padding: 76px clamp(28px, 4vw, 64px) 72px clamp(28px, 4vw, 64px) !important;
+      transition: margin-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.sidebar-collapsed .book-shell {
+      margin-left: 0 !important;
     }
 
     .book-shell .chapter-block,
@@ -1467,25 +1501,116 @@ body.annotate-mode .scroll-top-fab {
       max-height: none !important;
     }
 
-    body.drawer-open .book-shell,
     body.tracker-open .book-shell {
       margin-right: 400px !important;
       transition: margin-right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    body.drawer-open .study-toolbar,
     body.tracker-open .study-toolbar {
       right: 416px !important;
       transition: right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
   }
 
-  /* Clean Sidebar Top Actions (Home / Index / Print) */
+  /* Clean Sidebar Top Actions (Home / Index / Print / Hide) */
   .sidebar-top-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
     margin-bottom: 12px;
+  }
+
+  @media (max-width: 1179px) {
+    .sidebar-top-actions {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .sidebar-hide-btn {
+      display: none !important;
+    }
+    .sidebar-toggle-btn {
+      display: inline-flex;
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+    }
+    .study-toolbar {
+      top: 0;
+      left: 0;
+      right: 0;
+      border-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+      justify-content: space-between;
+    }
+    .screen-sidebar {
+      top: 0;
+      left: 0;
+      width: min(86vw, 340px) !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0 !important;
+      z-index: 155 !important;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-100%);
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .mobile-sidebar-header {
+      display: flex;
+    }
+    .screen-sidebar .sidebar-inner-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 14px 28px 14px;
+    }
+    body.mobile-toc-open .screen-sidebar {
+      transform: translateX(0);
+      visibility: visible;
+      pointer-events: auto;
+      animation: slideInFromLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .book-shell {
+      margin: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      max-width: none !important;
+      padding: calc(66px + env(safe-area-inset-top)) 16px calc(68px + env(safe-area-inset-bottom)) 16px !important;
+    }
+  }
+
+  .sidebar-part-three {
+    margin-top: 14px;
+    color: #B45309;
+    background: #FFFBEB;
+    border-color: #FCD34D;
+  }
+
+  html[data-theme="dark"] .sidebar-part-three {
+    background: rgba(250, 204, 21, 0.12);
+    border-color: rgba(250, 204, 21, 0.35);
+    color: #FDE047;
+  }
+
+  .qbank-source-note {
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-left: 4px solid #D97706;
+    border-radius: 6px;
+    padding: 9px 13px;
+    margin: 6px 0 16px 0;
+    font-size: 9pt;
+    color: #78350F;
+  }
+
+  html[data-theme="dark"] .qbank-source-note {
+    background: rgba(250, 204, 21, 0.08);
+    border-color: rgba(250, 204, 21, 0.32);
+    border-left-color: #FACC15;
+    color: #FEF08A;
   }
 
   .sidebar-mini-link {
